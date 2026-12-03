@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1124" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pipo 2" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>Pipo 2: Prism Horizon</title>
+</head>
+<body>
+  <div id="app">
+    <div id="rotate-banner" class="hidden">
+      <span>Rotate sideways for widescreen 3D play!</span>
+      <button id="btn-dismiss-rotate" class="ui-btn xs">OK</button>
+    </div>
+
+    <div id="canvas-mount"></div>
+    <div id="popup-layer" aria-hidden="true"></div>
+
+    <!-- Top HUD Overlay -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="hud-left-flex">
+          <canvas id="hud-avatar-canvas" class="hud-avatar" width="64" height="64"></canvas>
+          <div class="hud-left-info">
+            <div class="hud-row">
+              <span id="hud-form-badge" class="pill cyan">Droplet Pipo</span>
+              <span id="hud-level-badge" class="pill gold">LV 1</span>
+              <span id="hud-stage-name" class="stage-label">1-1: Breeze Terrace</span>
+            </div>
+            <div class="hud-bars">
+              <div class="bar-wrap">
+                <span class="bar-label">HP</span>
+                <div class="hearts" id="hud-hearts"></div>
+              </div>
+              <div class="bar-wrap">
+                <span class="bar-label">EN</span>
+                <div class="meter energy-bar"><div id="hud-energy-fill" class="meter-fill"></div></div>
+              </div>
+              <div class="bar-wrap">
+                <span class="bar-label">XP</span>
+                <div class="meter xp-bar"><div id="hud-xp-fill" class="meter-fill"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="resource-strip">
+          <div class="res-item" title="Dewdrops (XP & Leveling)">
+            <span class="res-dot dew"></span><span id="hud-dew">0</span>
+          </div>
+          <div class="res-item" title="Aether Shards (Evolution Essence)">
+            <span class="res-dot shard"></span><span id="hud-shards">0</span>
+          </div>
+          <div class="res-item" title="Unspent Skill Points">
+            <span class="res-dot sp"></span><span id="hud-sp">0</span>
+          </div>
+          <div class="res-item hidden" id="hud-relic-wrap" title="Stage Horizon Relics">
+            <span class="res-dot relic"></span><span id="hud-relics">0/1</span>
+          </div>
+        </div>
+        <div class="ability-strip" id="hud-abilities"></div>
+        <div class="hud-buttons">
+          <button id="btn-evo" class="ui-btn sm accent" title="Evolution & Upgrades (E)">Evolve</button>
+          <button id="btn-mute" class="ui-btn sm" title="Toggle Sound (M)">SFX: ON</button>
+          <button id="btn-quick-reset" class="ui-btn sm" title="Reset Stage (R)">↺</button>
+          <button id="btn-hud-toggle" class="ui-btn sm" title="Collapse/Expand HUD">▲</button>
+          <button id="btn-pause" class="ui-btn sm" title="Pause (Esc)">Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Boss HP Bar Overlay -->
+    <div id="boss-hud" class="hidden">
+      <div class="boss-header">
+        <span id="boss-name">VEX, PRISM RIVAL</span>
+        <span id="boss-phase-tag">PHASE I</span>
+      </div>
+      <div class="boss-bar-outer">
+        <div id="boss-hp-fill" class="boss-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Floating Hint / Toast Banner -->
+    <div id="toast-banner" class="hidden"></div>
+
+    <!-- Dialogue Overlay -->
+    <div id="dialogue-overlay" class="hidden">
+      <div class="dialogue-box glass-panel">
+        <div class="portrait-frame" id="portrait-frame">
+          <canvas id="portrait-canvas" width="96" height="96"></canvas>
+        </div>
+        <div class="dialogue-body">
+          <div class="dialogue-header">
+            <span id="dialogue-speaker">PIPO</span>
+            <span id="dialogue-title" class="dialogue-sub"></span>
+          </div>
+          <p id="dialogue-text"></p>
+          <div class="dialogue-footer">
+            <span class="blink-hint">TAP OR PRESS SPACE ▶</span>
+            <button id="btn-skip-dialogue" class="ui-btn xs">Skip</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title Screen -->
+    <div id="title-screen" class="overlay-screen">
+      <div class="title-card glass-panel">
+        <div class="title-badge">3D SEQUEL ADVENTURE</div>
+        <h1 class="game-title">PIPO <span>2</span></h1>
+        <div class="game-subtitle">PRISM HORIZON</div>
+        <p class="title-tagline">
+          Leap across six floating 3D realms. Master 62 squishy evolutions across 10 elemental paths.<br />
+          Out-evolve your opposite-element rival <strong>Vex</strong> and restore the Prism Core!
+        </p>
+        <div class="title-actions">
+          <button id="btn-new-game" class="ui-btn lg primary">Start New Journey</button>
+          <button id="btn-continue" class="ui-btn lg accent hidden">Continue Journey</button>
+        </div>
+        <div class="title-sub-actions">
+          <button id="btn-difficulty-title" class="ui-btn sm">Mode: Standard</button>
+          <button id="btn-install-app" class="ui-btn sm gold hidden">Install App</button>
+        </div>
+        <div id="ios-install-tip" class="ios-install-tip hidden">
+          <span>Play fullscreen on iPhone/iPad: tap <b>Share</b> → <b>Add to Home Screen</b>!</span>
+        </div>
+        <div class="controls-strip desktop-only">
+          <span><b>WASD / Arrows</b> Move 3D</span>
+          <span><b>Space</b> Jump &amp; Glide</span>
+          <span><b>J / Z</b> Pulse</span>
+          <span><b>K / X / Shift</b> Power</span>
+          <span><b>L / C</b> Apex</span>
+          <span><b>E</b> Evolve</span>
+        </div>
+        <div class="controls-strip mobile-only">
+          <span><b>Left Thumbstick</b> 360° Move</span>
+          <span><b>JUMP</b> Leap &amp; Glide</span>
+          <span><b>PULSE</b> Bonk &amp; Push</span>
+          <span><b>Evolve</b> 62 Forms</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Evolution & Upgrades Modal -->
+    <div id="evo-modal" class="overlay-screen hidden">
+      <div class="modal-card glass-panel wide">
+        <div class="modal-header">
+          <div>
+            <h2 id="evo-modal-title">PRISM EVOLUTION TREE</h2>
+            <p id="evo-modal-sub" class="modal-sub">Shape Pipo's 3D form. Vex evolves into your exact opposite element!</p>
+          </div>
+          <button id="btn-close-evo" class="ui-btn sm">Close [E]</button>
+        </div>
+
+        <div class="evo-tabs">
+          <button class="ui-btn sm tab-btn active" data-tab="tree">Evolution Paths</button>
+          <button class="ui-btn sm tab-btn" data-tab="perks">Tier Perks (<span id="tab-tier-count">T0</span>)</button>
+          <button class="ui-btn sm tab-btn" data-tab="stats">Stat Upgrades (<span id="tab-sp-count">0</span> SP)</button>
+          <button class="ui-btn sm tab-btn" data-tab="rival">Rival: Vex</button>
+        </div>
+
+        <div id="tab-tree" class="tab-panel">
+          <div id="evo-tree-grid" class="evo-tree-grid"></div>
+        </div>
+
+        <div id="tab-perks" class="tab-panel hidden">
+          <div id="tier-perks-grid" class="evo-tree-grid"></div>
+        </div>
+
+        <div id="tab-stats" class="tab-panel hidden">
+          <div class="stats-summary" id="stats-summary"></div>
+          <div class="upgrade-list" id="upgrade-list"></div>
+        </div>
+
+        <div id="tab-rival" class="tab-panel hidden">
+          <div id="rival-dossier" class="rival-dossier"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause / Stage Select Modal -->
+    <div id="pause-modal" class="overlay-screen hidden">
+      <div class="modal-card glass-panel">
+        <div class="modal-header">
+          <h2>PAUSED</h2>
+          <button id="btn-resume" class="ui-btn sm primary">Resume</button>
+        </div>
+        <div class="pause-actions">
+          <button id="btn-restart-stage" class="ui-btn">Restart Stage [R]</button>
+          <button id="btn-open-evo-from-pause" class="ui-btn accent">Evolve &amp; Stats [E]</button>
+          <button id="btn-toggle-mute-pause" class="ui-btn">Audio: ON [M]</button>
+          <button id="btn-difficulty-pause" class="ui-btn">Mode: Standard</button>
+          <button id="btn-toggle-touch" class="ui-btn">Touch Pad: AUTO</button>
+          <button id="btn-quality" class="ui-btn">Graphics: AUTO</button>
+          <button id="btn-fullscreen" class="ui-btn primary">Fullscreen</button>
+          <button id="btn-return-title" class="ui-btn danger">Return to Title</button>
+        </div>
+        <div class="stage-select-wrap">
+          <h3>Horizon Realms &amp; Stages</h3>
+          <div id="stage-select-list" class="stage-select-grid"></div>
+        </div>
+        <div class="controls-help desktop-only">
+          <b>Controls:</b> Move: WASD/Arrows · Jump: Space · Pulse: J/Z · Evo Power: K/X/Shift · Apex Skill: L/C · Camera Nudge: Q/O · Evolve: E · Restart: R · Mute: M
+        </div>
+        <div class="controls-help save-status-line">
+          ★ Progress auto-saves locally on this device (Level, 3D Evolution, Shards, Perks &amp; Unlocked Stages).
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory / Epilogue Modal -->
+    <div id="victory-modal" class="overlay-screen hidden">
+      <div class="modal-card glass-panel victory-card">
+        <div class="victory-crown">★ PRISM HORIZON RESTORED ★</div>
+        <h2 id="victory-heading">THE RADIANT DAWN</h2>
+        <canvas id="victory-canvas" class="victory-canvas" width="260" height="110"></canvas>
+        <p id="victory-epilogue" class="epilogue-text"></p>
+        <div id="victory-stats" class="victory-stats"></div>
+        <div class="victory-actions">
+          <button id="btn-replay-boss" class="ui-btn accent">Rematch Vex</button>
+          <button id="btn-play-again" class="ui-btn primary">New Run (Try Another Path!)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3D Mobile Multi-Touch Controls (Virtual Analog Thumbstick + Action Cluster) -->
+    <div id="touch-controls" class="hidden" aria-label="Touch Controls">
+      <div id="joystick-zone" class="joystick-zone">
+        <div id="joystick-base" class="joystick-base">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <div class="touch-right">
+        <div class="touch-action-row top-row">
+          <button class="touch-btn action-btn power-btn hidden" data-action="power" id="tbtn-power">POWER</button>
+          <button class="touch-btn action-btn apex-btn hidden" data-action="apex" id="tbtn-apex">APEX</button>
+        </div>
+        <div class="touch-action-row bottom-row">
+          <button class="touch-btn action-btn pulse-btn" data-action="pulse" id="tbtn-pulse">PULSE</button>
+          <button class="touch-btn action-btn jump-btn" data-action="jump" id="tbtn-jump">JUMP</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
