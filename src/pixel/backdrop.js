@@ -37,6 +37,22 @@ function drawSky(ctx, b, W, horizon) {
   }
 }
 
+// The banded sky is hundreds of single-pixel fills; it is painted once and kept until the
+// horizon moves or the view is resized.
+let skyCache = null;
+
+function drawSkyCached(ctx, b, W, horizon, artKey) {
+  const key = `${artKey}|${W}|${horizon}`;
+  if (!skyCache || skyCache.key !== key) {
+    const canvas = (skyCache && skyCache.canvas) || document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = horizon;
+    drawSky(canvas.getContext('2d'), b, W, horizon);
+    skyCache = { key, canvas };
+  }
+  ctx.drawImage(skyCache.canvas, 0, 0);
+}
+
 function drawClouds(ctx, camX, time, W, drift, col, colHi) {
   const span = W + 120;
   const count = Math.ceil(span / 96);
@@ -112,7 +128,7 @@ export function drawHorizonBackdrop(ctx, artKey, camX, time, W, H, horizon) {
   const b = ART_BIOMES[artKey] || ART_BIOMES.meadow;
   const hz = Math.max(0, Math.min(H, horizon));
   if (hz > 0) {
-    drawSky(ctx, b, W, hz);
+    drawSkyCached(ctx, b, W, hz, artKey);
     const drift = Math.round((hz - H * 0.36) * SKY_DRIFT);
     if (artKey === 'meadow') meadow(ctx, b, camX, time, W, hz, drift);
     else fallback(ctx, artKey, camX, time, W, hz);

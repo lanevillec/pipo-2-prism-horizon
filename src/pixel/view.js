@@ -29,10 +29,9 @@ export function snapDelta(x, y, z, out) {
  * Picks an internal resolution close to targetH rows that upscales by a whole number of
  * device pixels, so every game pixel is the same size on screen.
  */
-export function computeInternalSize(cssW, cssH, dpr, targetH) {
+export function computeInternalSize(cssW, cssH, dpr, targetH, targetW = (targetH * 16) / 9) {
   const devW = Math.max(1, Math.round(cssW * dpr));
   const devH = Math.max(1, Math.round(cssH * dpr));
-  const targetW = (targetH * 16) / 9;
   const scale = Math.max(1, Math.round(Math.min(devH / targetH, devW / targetW)));
   const even = (n) => n + (n % 2);
   const w = even(Math.ceil(devW / scale));

@@ -387,10 +387,24 @@ export class UIManager {
       drawBlobAvatar(this.el.hudAvatar, evo, false);
     }
 
-    this.el.formBadge.textContent = evo.name;
-    this.el.formBadge.className = `pill ${evo.badgeClass || 'cyan'}`;
-    this.el.levelBadge.textContent = `LV ${prog.level}`;
-    this.el.stageName.textContent = LEVELS[g.stageIndex]?.name || 'Prism Horizon';
+    // This runs every frame: only touch the page when a value has really changed
+    const seen = this._hudSeen || (this._hudSeen = {});
+    const put = (k, el, prop, v) => {
+      if (seen[k] === v) return;
+      seen[k] = v;
+      el[prop] = v;
+    };
+    const putWidth = (k, el, frac) => {
+      const v = `${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%`;
+      if (seen[k] === v) return;
+      seen[k] = v;
+      el.style.width = v;
+    };
+
+    put('form', this.el.formBadge, 'textContent', evo.name);
+    put('formCls', this.el.formBadge, 'className', `pill ${evo.badgeClass || 'cyan'}`);
+    put('lv', this.el.levelBadge, 'textContent', `LV ${prog.level}`);
+    put('stage', this.el.stageName, 'textContent', LEVELS[g.stageIndex]?.name || 'Prism Horizon');
 
     // Hearts and ability chips are only rebuilt when they actually change
     const maxHp = g.getMaxHp();
@@ -403,17 +417,17 @@ export class UIManager {
     }
 
     const maxEn = g.getMaxEnergy();
-    this.el.energyFill.style.width = `${Math.max(0, Math.min(100, (p.energy / maxEn) * 100))}%`;
+    putWidth('en', this.el.energyFill, p.energy / maxEn);
     const needXp = xpForLevel(prog.level);
-    this.el.xpFill.style.width = `${Math.max(0, Math.min(100, (prog.xp / needXp) * 100))}%`;
+    putWidth('xp', this.el.xpFill, prog.xp / needXp);
 
-    this.el.dew.textContent = prog.dewdrops;
-    this.el.shards.textContent = prog.shards;
-    this.el.sp.textContent = prog.skillPoints;
+    put('dew', this.el.dew, 'textContent', String(prog.dewdrops));
+    put('shards', this.el.shards, 'textContent', String(prog.shards));
+    put('sp', this.el.sp, 'textContent', String(prog.skillPoints));
 
     if (g.relicsTotal > 0) {
       this.el.relicWrap.classList.remove('hidden');
-      this.el.relics.textContent = `${g.relicsGot}/${g.relicsTotal}`;
+      put('relics', this.el.relics, 'textContent', `${g.relicsGot}/${g.relicsTotal}`);
     } else {
       this.el.relicWrap.classList.add('hidden');
     }
@@ -422,7 +436,7 @@ export class UIManager {
     const hasUnspent = prog.skillPoints > 0 || g.hasAvailablePerk();
     this.el.btnEvo.classList.toggle('evo-ready', canEvo);
     this.el.btnEvo.classList.toggle('pulse-glow', !canEvo && hasUnspent);
-    this.el.btnEvo.textContent = canEvo ? '★ EVOLVE READY!' : prog.skillPoints > 0 ? `Evolve (+${prog.skillPoints} SP)` : g.hasAvailablePerk() ? '★ Pick Perk!' : 'Evolve';
+    put('evoBtn', this.el.btnEvo, 'textContent', canEvo ? '★ EVOLVE READY!' : prog.skillPoints > 0 ? `Evolve (+${prog.skillPoints} SP)` : hasUnspent ? '★ Pick Perk!' : 'Evolve');
 
     // Dynamic mobile button labels & cooldown states (just like Pipo 1!)
     const hasPower = g.hasEvoPower();
@@ -430,11 +444,11 @@ export class UIManager {
     this.el.tbtnPower.classList.toggle('hidden', !hasPower);
     this.el.tbtnApex.classList.toggle('hidden', !hasApex);
     if (hasPower) {
-      this.el.tbtnPower.textContent = g.getPowerShortLabel();
+      put('pw', this.el.tbtnPower, 'textContent', g.getPowerShortLabel());
       this.el.tbtnPower.classList.toggle('cooling', p.powerCd > 0 || p.energy < 14);
     }
     if (hasApex) {
-      this.el.tbtnApex.textContent = g.getApexShortLabel();
+      put('ax', this.el.tbtnApex, 'textContent', g.getApexShortLabel());
       this.el.tbtnApex.classList.toggle('cooling', p.apexCd > 0 || p.energy < 24);
     }
 
@@ -448,9 +462,9 @@ export class UIManager {
 
     if (g.boss && g.boss.active && !g.boss.defeated) {
       this.el.bossHud.classList.remove('hidden');
-      this.el.bossName.textContent = g.boss.name;
-      this.el.bossPhase.textContent = g.boss.getPhaseLabel();
-      this.el.bossHpFill.style.width = `${Math.max(0, (g.boss.hp / g.boss.maxHp) * 100)}%`;
+      put('bossName', this.el.bossName, 'textContent', g.boss.name);
+      put('bossPhase', this.el.bossPhase, 'textContent', g.boss.getPhaseLabel());
+      putWidth('bossHp', this.el.bossHpFill, g.boss.hp / g.boss.maxHp);
     } else {
       this.el.bossHud.classList.add('hidden');
     }

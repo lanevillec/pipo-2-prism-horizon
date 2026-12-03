@@ -99,13 +99,14 @@ export class InputManager {
       const nx = dist > 0.001 ? (dx / dist) * (clamped / maxR) : 0;
       const ny = dist > 0.001 ? (dy / dist) * (clamped / maxR) : 0;
 
-      // Apply forgiving 12% deadzone
+      // A small dead zone, then full speed by 60% of the throw: a short flick of the thumb is a
+      // run, and only the first part of the travel is a walk
       const mag = Math.hypot(nx, ny);
-      if (mag < 0.12) {
+      if (mag < 0.1) {
         this.joyX = 0;
         this.joyZ = 0;
       } else {
-        const scaled = (mag - 0.12) / 0.88;
+        const scaled = Math.min(1, (mag - 0.1) / 0.5);
         this.joyX = (nx / mag) * scaled;
         this.joyZ = (ny / mag) * scaled;
       }

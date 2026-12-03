@@ -115,9 +115,18 @@ export function releaseSharedSprites() {
   for (const s of sharedReg.values()) s.used = false;
 }
 
+// Sprite animation runs at a pixel-art frame rate, not the display's. Every redraw is a texture
+// upload, which is cheap on a desktop and expensive on a phone, so sprites step ANIM_HZ times a
+// second and take turns doing it instead of all uploading on every frame.
+export const ANIM_HZ = 20;
+
 export function tickSharedSprites(time) {
+  let i = 0;
   for (const s of sharedReg.values()) {
     if (!s.used || !s.animated) continue;
+    const step = Math.floor(time * ANIM_HZ + (i++ % 3) / 3);
+    if (step === s.step) continue;
+    s.step = step;
     s.ctx.clearRect(0, 0, s.w, s.h);
     s.draw(s.ctx, time);
     s.tex.needsUpdate = true;
@@ -226,7 +235,13 @@ export function buildEnemySprite(kind) {
   const phase = Math.random() * 6;
 
   /** `e` is the game's enemy record; `vyPx` is its vertical speed in pixels/s, positive = falling. */
+  let lastKey = '';
   root.userData.update = (time, e, vyPx = 0) => {
+    mat.color.set(e.chill > 0 ? '#9fe8ff' : '#ffffff');
+    // Only redraw (and re-upload) when the picture would actually differ
+    const key = `${Math.floor((time + phase) * ANIM_HZ)}|${e.flash > 0 ? 1 : 0}|${e.faceX || 1}|${Math.round(vyPx / 24)}|${e.hp}|${e.shootCd > 1.5 ? 9 : Math.floor(e.shootCd * 10)}`;
+    if (key === lastKey) return;
+    lastKey = key;
     ent.flash = e.flash;
     ent.shootCd = e.shootCd;
     ent.hp = e.hp;
@@ -236,7 +251,6 @@ export function buildEnemySprite(kind) {
     ctx.clearRect(0, 0, W, H);
     drawEnemy(ctx, ent, time + phase);
     tex.needsUpdate = true;
-    mat.color.set(e.chill > 0 ? '#9fe8ff' : '#ffffff');
   };
   root.userData.update(0, { flash: 0, shootCd: 9, hp: 1, maxHp: 1, chill: 0 });
   return root;

@@ -185,7 +185,15 @@ export class Game3D {
   resize() {
     const w = this.mountEl.clientWidth || window.innerWidth;
     const h = this.mountEl.clientHeight || window.innerHeight;
-    const size = computeInternalSize(w, h, window.devicePixelRatio || 1, TARGET_ROWS[this.quality] || 270);
+    const rows = TARGET_ROWS[this.quality] || 270;
+    const dpr = window.devicePixelRatio || 1;
+    // Phones: the same art has to be read on a screen a fraction of the size, so show a little
+    // less of the world and draw it larger. Held upright, the width decides instead of the height.
+    const compact = Math.min(w, h) < 540;
+    const size = compact
+      ? computeInternalSize(w, h, dpr, rows * 0.8, w < h ? rows * 1.2 : undefined)
+      : computeInternalSize(w, h, dpr, rows);
+    this._bgKey = null;
     this.internalW = size.w;
     this.internalH = size.h;
 
@@ -450,6 +458,7 @@ export class Game3D {
   _applyBiomeAtmosphere(biomeKey, stageBlocks = []) {
     this.currentBiomeKey = biomeKey;
     this.artKey = artKeyFor(biomeKey);
+    this._bgKey = null;
     this.seaY = WATER_REALMS.has(biomeKey) ? SEA_Y : null;
 
     let minX = -8;
@@ -1117,9 +1126,14 @@ export class Game3D {
     const W = this.internalW;
     const H = this.internalH;
     const camPx = PPU * t.x;
+    // Screen row of the far edge of the water: the painted hills stand on it
+    const horizon = this.seaY != null ? Math.round(H / 2 - (screenY(this.seaY, this.horizonZ) - screenY(t.y, t.z))) : 0;
+    // The backdrop only changes when the view scrolls or its own slow animation steps on, so
+    // most frames can keep the last painting
+    const key = `${this.artKey}|${Math.round(camPx * 0.5)}|${horizon}|${Math.floor(this.time * 15)}`;
+    if (key === this._bgKey) return;
+    this._bgKey = key;
     if (this.seaY != null) {
-      // Screen row of the far edge of the water: the painted hills stand on it
-      const horizon = Math.round(H / 2 - (screenY(this.seaY, this.horizonZ) - screenY(t.y, t.z)));
       drawHorizonBackdrop(ctx, this.artKey, camPx, this.time, W, H, horizon);
     } else {
       // Open-sky realms: the original full-height backdrop, pinned to the bottom of the view
@@ -1251,8 +1265,17 @@ export class Game3D {
       const fric = p.onGround ? (p.onIce ? CONST.ICE_FRICTION : CONST.FRICTION) : 6.0;
 
       if (mv.mag > 0.05) {
-        p.vx += (moveX * maxSpd - p.vx) * Math.min(1, dt * (accel / maxSpd));
-        p.vz += (moveZ * maxSpd - p.vz) * Math.min(1, dt * (accel / maxSpd));
+        // Ease toward the stick's speed, but never slower than a firm push, so a start or a
+        // turn-around is felt at once instead of building up (ice stays slippery)
+        const gapX = moveX * maxSpd - p.vx;
+        const gapZ = moveZ * maxSpd - p.vz;
+        const gap = Math.hypot(gapX, gapZ);
+        if (gap > 1e-4) {
+          const push = p.onGround ? (p.onIce ? 0 : accel * 1.5) : accel;
+          const step = Math.min(gap, Math.max(gap * dt * (accel / maxSpd), push * dt));
+          p.vx += (gapX / gap) * step;
+          p.vz += (gapZ / gap) * step;
+        }
         const targetYaw = Math.atan2(moveX, moveZ);
         let dYaw = targetYaw - p.yaw;
         while (dYaw > Math.PI) dYaw -= Math.PI * 2;
@@ -1331,6 +1354,7 @@ export class Game3D {
     const r = CONST.PLAYER_RADIUS;
 
     // Horizontal X + Z
+    const startX = p.x;
     p.x += p.vx * dt;
     for (const b of this.blocks) {
       if (!this._isBlockSolid(b, ignorePhantom)) continue;
@@ -1346,13 +1370,17 @@ export class Game3D {
             this._shatterBlock(b);
             continue;
           }
-          if (p.vx > 0) p.x = b.curX - b.w / 2 - r;
-          else if (p.vx < 0) p.x = b.curX + b.w / 2 + r;
-          p.vx = 0;
+          // Out through the face Pipo was nearer when the frame began: the one he walked into,
+          // or, if a moving platform carried him inside, the one he can step back out of.
+          // (Going by his direction of travel instead could throw him out of the far side.)
+          const side = startX < b.curX ? -1 : 1;
+          p.x = b.curX + side * (b.w / 2 + r);
+          if (p.vx * side < 0) p.vx = 0;
         }
       }
     }
 
+    const startZ = p.z;
     p.z += p.vz * dt;
     for (const b of this.blocks) {
       if (!this._isBlockSolid(b, ignorePhantom)) continue;
@@ -1367,9 +1395,10 @@ export class Game3D {
             this._shatterBlock(b);
             continue;
           }
-          if (p.vz > 0) p.z = b.curZ - b.d / 2 - r;
-          else if (p.vz < 0) p.z = b.curZ + b.d / 2 + r;
-          p.vz = 0;
+          // A gate's flank wall only ends at the gateway; anything else, the nearer face
+          const side = b.side ? -b.side : startZ < b.curZ ? -1 : 1;
+          p.z = b.curZ + side * (b.d / 2 + r);
+          if (p.vz * side < 0) p.vz = 0;
         }
       }
     }
@@ -1390,6 +1419,17 @@ export class Game3D {
           c.vz -= s * 4.5;
           p.z = c.z + s * minD;
         }
+      }
+    }
+
+    // Gate barriers are absolute: whatever shoved Pipo this frame (a crate, a knock, a gate
+    // closing on him), he ends it on the side of the wall he started on
+    for (const b of this.blocks) {
+      if (!b.barrier || !this._isBlockSolid(b, ignorePhantom)) continue;
+      if (this._overlapsBlock(p.x, p.y, p.z, r, b)) {
+        const side = startX < b.curX ? -1 : 1;
+        p.x = b.curX + side * (b.w / 2 + r);
+        if (p.vx * side < 0) p.vx = 0;
       }
     }
 
