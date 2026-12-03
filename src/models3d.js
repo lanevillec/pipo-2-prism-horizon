@@ -2,18 +2,30 @@ import * as THREE from 'three';
 import { getSpecialBlockTexture } from './textures3d.js';
 
 // Shared geometries for smooth mobile WebGL performance
+function shared(geo) {
+  geo.userData.shared = true;
+  return geo;
+}
+
 const GEO = {
-  sphereHi: new THREE.SphereGeometry(0.5, 24, 18),
-  sphereMed: new THREE.SphereGeometry(0.5, 14, 12),
-  sphereSm: new THREE.SphereGeometry(0.12, 10, 8),
-  cone: new THREE.ConeGeometry(0.16, 0.44, 8),
-  octa: new THREE.OctahedronGeometry(0.24, 0),
-  torus: new THREE.TorusGeometry(0.42, 0.055, 8, 22),
-  torusThin: new THREE.TorusGeometry(0.68, 0.032, 8, 24),
-  box: new THREE.BoxGeometry(1, 1, 1),
-  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 16),
-  shadowDisc: new THREE.CircleGeometry(0.55, 20),
-  shadowRing: new THREE.RingGeometry(0.42, 0.54, 24),
+  sphereHi: shared(new THREE.SphereGeometry(0.5, 24, 18)),
+  sphereMed: shared(new THREE.SphereGeometry(0.5, 14, 12)),
+  sphereSm: shared(new THREE.SphereGeometry(0.12, 10, 8)),
+  cone: shared(new THREE.ConeGeometry(0.16, 0.44, 8)),
+  octa: shared(new THREE.OctahedronGeometry(0.24, 0)),
+  torus: shared(new THREE.TorusGeometry(0.42, 0.055, 8, 22)),
+  torusThin: shared(new THREE.TorusGeometry(0.68, 0.032, 8, 24)),
+  box: shared(new THREE.BoxGeometry(1, 1, 1)),
+  cyl: shared(new THREE.CylinderGeometry(0.5, 0.5, 1, 16)),
+  shadowDisc: shared(new THREE.CircleGeometry(0.55, 20)),
+  shadowRing: shared(new THREE.RingGeometry(0.42, 0.54, 24)),
+  // Dedicated shared geometries for Toadstool Mushroom & Boost Ring
+  mushStem: shared(new THREE.CylinderGeometry(0.23, 0.39, 0.86, 12)),
+  mushCollar: shared(new THREE.TorusGeometry(0.26, 0.065, 6, 14)),
+  mushGills: shared(new THREE.CylinderGeometry(0.76, 0.24, 0.14, 16)),
+  mushCap: shared(new THREE.SphereGeometry(0.84, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.54)),
+  boostOuter: shared(new THREE.TorusGeometry(1.18, 0.14, 10, 28)),
+  boostInner: shared(new THREE.TorusGeometry(0.92, 0.055, 8, 24)),
 };
 
 // Gently sculpt a plump, lovable droplet silhouette!
@@ -41,7 +53,7 @@ function createDropletGeometry() {
   return g;
 }
 
-const DROPLET_GEO = createDropletGeometry();
+const DROPLET_GEO = shared(createDropletGeometry());
 
 function makeGlossMat(color, emissive = '#000000', emissiveIntensity = 0.14, roughness = 0.18) {
   return new THREE.MeshStandardMaterial({
@@ -722,10 +734,21 @@ export function buildPropModel(type, accent = '#4de8ff') {
     halo.scale.setScalar(1.32);
     group.add(halo);
   } else if (type === 'boost_ring') {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.15, 10, 28), makeGlowMat('#ffd452'));
+    // Flight-aligned golden Boost Ring (local +Z points along launch trajectory so Pipo flies straight THROUGH it!)
+    const ring = new THREE.Mesh(GEO.boostOuter, makeGlowMat('#ffd452'));
     group.add(ring);
-    const inner = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 8, 24), makeGlowMat('#6effea', 0.85));
+    const inner = new THREE.Mesh(GEO.boostInner, makeGlowMat('#6effea', 0.85));
+    inner.name = 'inner';
     group.add(inner);
+    // Cute golden forward-pointing chevron fins on top & bottom showing flight direction (+Z)!
+    const finMat = makeGlowMat('#fff4a3');
+    for (const side of [-1, 1]) {
+      const fin = new THREE.Mesh(GEO.cone, finMat);
+      fin.scale.set(0.75, 1.0, 0.75);
+      fin.rotation.x = Math.PI / 2;
+      fin.position.set(0, side * 1.24, 0.14);
+      group.add(fin);
+    }
   } else if (type === 'altar') {
     const step = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.6, 0.22, 16), makeGlossMat('#c9b8f5', '#422099', 0.25));
     step.position.y = 0.11;
@@ -824,27 +847,41 @@ export function buildPropModel(type, accent = '#4de8ff') {
     orb.name = 'orb';
     group.add(orb);
   } else if (type === 'bounce') {
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.48, 0.58, 12), makeGlossMat('#fff2dc'));
-    stem.position.y = 0.29;
+    // Unmistakable Super Mario / Kirby Toadstool Bounce Mushroom: tall tapered cream stalk, ruffled collar, underside gills & overhanging polka-dot umbrella cap!
+    const stem = new THREE.Mesh(GEO.mushStem, makeGlossMat('#fff3dc', '#7a5a32', 0.08, 0.42));
+    stem.position.y = 0.43;
+    stem.castShadow = true;
     group.add(stem);
+
+    const collar = new THREE.Mesh(GEO.mushCollar, makeGlossMat('#f7e4be', '#7a5a32', 0.06, 0.45));
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 0.62;
+    group.add(collar);
+
+    const gills = new THREE.Mesh(GEO.mushGills, makeGlossMat('#f2dbb3', '#6b4d24', 0.08, 0.5));
+    gills.position.y = 0.82;
+    group.add(gills);
+
     const cap = new THREE.Mesh(
-      new THREE.SphereGeometry(0.94, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
-      new THREE.MeshPhysicalMaterial({ color: '#ff4f8b', emissive: '#8c1442', emissiveIntensity: 0.24, roughness: 0.18, clearcoat: 0.85 })
+      GEO.mushCap,
+      new THREE.MeshPhysicalMaterial({ color: '#ff477e', emissive: '#8c143d', emissiveIntensity: 0.22, roughness: 0.16, clearcoat: 0.9 })
     );
-    cap.position.y = 0.44;
+    cap.scale.set(1.06, 0.68, 1.06);
+    cap.position.y = 0.8;
     cap.castShadow = true;
     group.add(cap);
-    // Cute mushroom spots!
-    const spotMat = makeGlowMat('#fff7bd');
+
+    // Crisp raised cream polka-dots across the umbrella cap!
+    const spotMat = makeGlowMat('#fff8d6');
     const topSpot = new THREE.Mesh(GEO.sphereSm, spotMat);
-    topSpot.scale.set(1.6, 0.45, 1.6);
-    topSpot.position.y = 1.36;
+    topSpot.scale.set(1.65, 0.42, 1.65);
+    topSpot.position.y = 1.38;
     group.add(topSpot);
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
       const sp = new THREE.Mesh(GEO.sphereSm, spotMat);
-      sp.scale.set(1.1, 0.5, 1.1);
-      sp.position.set(Math.cos(a) * 0.58, 1.05, Math.sin(a) * 0.58);
+      sp.scale.set(1.15, 0.48, 1.15);
+      sp.position.set(Math.cos(a) * 0.56, 1.14, Math.sin(a) * 0.56);
       group.add(sp);
     }
   } else {

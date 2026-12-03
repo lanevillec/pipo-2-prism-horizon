@@ -4,12 +4,19 @@ import { EVOLUTIONS, UPGRADES, xpForLevel } from './evolutions.js';
 import { LEVELS } from './levels3d.js';
 import { buildBlobCharacter, buildEnemyModel, buildPropModel, createDropShadow } from './models3d.js';
 import { getBiomeTopTexture, getSpecialBlockTexture } from './textures3d.js';
-import { buildWhimsicalIsland, buildLandmarkProp, buildSkyCelestials, buildBiomeWorldBackdrop, makeRoundedSlab } from './scenery3d.js';
+import { buildWhimsicalIsland, buildLandmarkProp, buildBiomeWorldBackdrop, makeRoundedSlab } from './scenery3d.js';
+import { getBasicMat, getStdMat, disposeGroup } from './gpuPool.js';
 import { Boss3D } from './boss3d.js';
 import { getStageIntroDialogue, getBossDialogue, getFinalPhaseDialogue } from './story.js';
 
 const PARTICLE_GEO = new THREE.SphereGeometry(0.14, 6, 6);
+PARTICLE_GEO.userData.shared = true;
 const RING_GEO = new THREE.RingGeometry(0.75, 1.0, 28);
+RING_GEO.userData.shared = true;
+const PROJ_PLAYER_GEO = new THREE.OctahedronGeometry(0.32, 0);
+PROJ_PLAYER_GEO.userData.shared = true;
+const PROJ_ENEMY_GEO = new THREE.SphereGeometry(0.34, 10, 8);
+PROJ_ENEMY_GEO.userData.shared = true;
 
 export class Game3D {
   constructor(mountEl, input, audio, ui) {
@@ -452,12 +459,10 @@ export class Game3D {
   }
 
   _clearWorld() {
-    while (this.worldGroup.children.length > 0) {
-      this.worldGroup.remove(this.worldGroup.children[0]);
-    }
-    while (this.vfxGroup.children.length > 0) {
-      this.vfxGroup.remove(this.vfxGroup.children[0]);
-    }
+    disposeGroup(this.worldGroup);
+    disposeGroup(this.vfxGroup);
+    for (const pop of this.popups) pop.el.remove();
+    this.popups = [];
     if (this.boss) {
       this.boss.removeFromScene(this.scene);
       this.boss = null;
@@ -481,7 +486,8 @@ export class Game3D {
     this.skyUniforms.topColor.value.set(b.skyTop);
     this.skyUniforms.midColor.value.set(b.skyMid);
     this.skyUniforms.botColor.value.set(b.skyBot);
-    this.scene.fog = new THREE.FogExp2(b.fogColor, 0.0052);
+    // Soft horizon mist blends distant instanced trees seamlessly into the 2048px painted panorama!
+    this.scene.fog = new THREE.FogExp2(b.fogColor, 0.0085);
     this.hemiLight.color.set(b.ambientColor);
     this.sunLight.color.set(b.sunColor);
 
@@ -684,6 +690,16 @@ export class Game3D {
       } else {
         const mesh = buildPropModel(eCfg.type, biome.groundAccent);
         mesh.position.set(eCfg.x, eCfg.y, eCfg.z);
+        // Orient every Boost Ring perpendicular to its exact launch trajectory so Pipo flies straight THROUGH it!
+        if (eCfg.type === 'boost_ring') {
+          const bvx = eCfg.vx ?? 12;
+          const bvy = eCfg.vy ?? 8.5;
+          const bvz = eCfg.vz ?? 0;
+          const hSpeed = Math.hypot(bvx, bvz) || 1;
+          mesh.rotation.order = 'YXZ';
+          mesh.rotation.y = Math.atan2(bvx, bvz);
+          mesh.rotation.x = -Math.atan2(bvy * 0.25, hSpeed);
+        }
         this.worldGroup.add(mesh);
         if (eCfg.type === 'relic') this.relicsTotal++;
         if (eCfg.type === 'portal' && eCfg.lockedByBoss) this.portalLockedByBoss = true;
@@ -694,6 +710,7 @@ export class Game3D {
           collected: false,
           active: false,
           cooldown: 0,
+          squish: 0,
         });
       }
     }
@@ -863,90 +880,6 @@ export class Game3D {
     });
   }
 
-  _decorateIsland(group, w, h, d, biome) {
-    const topY = h / 2;
-    const corners = [
-      [-w / 2 + 0.85, -d / 2 + 0.85],
-      [w / 2 - 0.85, -d / 2 + 0.85],
-    ];
-    for (const [cx, cz] of corners) {
-      if (biome.music === 'sunpetal' || biome.music === 'moonbloom') {
-        // Multi-puff stylized plush tree / glowing mushroom with blossoms!
-        const trunk = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.16, 0.28, 1.25, 8),
-          new THREE.MeshStandardMaterial({ color: biome.music === 'moonbloom' ? '#f0d8ff' : '#8c5630', roughness: 0.7 })
-        );
-        trunk.position.set(cx, topY + 0.62, cz);
-        trunk.castShadow = true;
-        group.add(trunk);
-
-        const leafMat = new THREE.MeshStandardMaterial({
-          color: biome.groundAccent,
-          emissive: biome.music === 'moonbloom' ? biome.groundTop : '#164d28',
-          emissiveIntensity: biome.music === 'moonbloom' ? 0.45 : 0.12,
-          roughness: 0.32,
-        });
-        const puffs = [
-          [0, 1.48, 0, 0.74],
-          [-0.38, 1.24, 0.22, 0.48],
-          [0.36, 1.28, -0.18, 0.52],
-        ];
-        for (const [px, py, pz, pr] of puffs) {
-          const c = new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), leafMat);
-          c.position.set(cx + px, topY + py, cz + pz);
-          c.castShadow = true;
-          group.add(c);
-        }
-        // Cute glowing blossom/berry dots on canopy!
-        const dotMat = new THREE.MeshStandardMaterial({
-          color: biome.music === 'moonbloom' ? '#5effc8' : '#ff85b8',
-          emissive: biome.music === 'moonbloom' ? '#5effc8' : '#ff85b8',
-          emissiveIntensity: 0.55,
-        });
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 6), dotMat);
-        dot.position.set(cx + 0.25, topY + 1.65, cz + 0.48);
-        group.add(dot);
-      } else {
-        // Multi-crystal cluster or glowing ancient lantern obelisk!
-        const cMat = new THREE.MeshStandardMaterial({
-          color: biome.groundAccent,
-          emissive: biome.groundAccent,
-          emissiveIntensity: 0.48,
-          roughness: 0.18,
-        });
-        const mainSpire = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), cMat);
-        mainSpire.scale.set(0.75, 2.3, 0.75);
-        mainSpire.position.set(cx, topY + 0.95, cz);
-        group.add(mainSpire);
-        const sideSpire = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), cMat);
-        sideSpire.scale.set(0.75, 1.5, 0.75);
-        sideSpire.position.set(cx + 0.36, topY + 0.55, cz + 0.22);
-        sideSpire.rotation.z = -0.35;
-        group.add(sideSpire);
-      }
-    }
-
-    // Subtle plush flowers / crystal pebbles around island borders for vibrant depth
-    const tuftMat = new THREE.MeshStandardMaterial({
-      color: biome.groundAccent,
-      emissive: biome.groundAccent,
-      emissiveIntensity: 0.25,
-      roughness: 0.35,
-    });
-    const tuftGeo = new THREE.SphereGeometry(0.18, 7, 6);
-    const edgeSpots = [
-      [-w * 0.36, d * 0.38],
-      [w * 0.36, d * 0.38],
-      [0, -d * 0.4],
-    ];
-    for (const [tx, tz] of edgeSpots) {
-      const t = new THREE.Mesh(tuftGeo, tuftMat);
-      t.scale.set(1.2, 0.65, 1.2);
-      t.position.set(tx, topY + 0.08, tz);
-      group.add(t);
-    }
-  }
-
   // ===== MODALS & SHORTCUTS =====
   _onGlobalKey(code) {
     if (this.mode === 'dialogue') {
@@ -1023,7 +956,7 @@ export class Game3D {
   }
 
   spawnBurst(x, y, z, color = '#4de8ff', count = 12) {
-    const mat = new THREE.MeshBasicMaterial({ color });
+    const mat = getBasicMat(color);
     for (let i = 0; i < count; i++) {
       const mesh = new THREE.Mesh(PARTICLE_GEO, mat);
       mesh.position.set(x, y, z);
@@ -1066,10 +999,9 @@ export class Game3D {
   }
 
   spawnPlayerProjectile(x, y, z, vx, vy, vz, color, dmg, opts = {}) {
-    const mesh = new THREE.Mesh(
-      new THREE.OctahedronGeometry(opts.radius || 0.28, 0),
-      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.85, roughness: 0.15 })
-    );
+    const mesh = new THREE.Mesh(PROJ_PLAYER_GEO, getStdMat(color, 0.15, 0.1, color, 0.85));
+    const s = (opts.radius || 0.32) / 0.32;
+    mesh.scale.setScalar(s);
     mesh.position.set(x, y, z);
     this.vfxGroup.add(mesh);
     this.projectiles.push({
@@ -1085,10 +1017,8 @@ export class Game3D {
   }
 
   spawnEnemyProjectile(x, y, z, vx, vy, vz, color, radius = 0.34) {
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(radius, 10, 8),
-      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.85, roughness: 0.15 })
-    );
+    const mesh = new THREE.Mesh(PROJ_ENEMY_GEO, getStdMat(color, 0.15, 0.1, color, 0.85));
+    mesh.scale.setScalar(radius / 0.34);
     mesh.position.set(x, y, z);
     this.vfxGroup.add(mesh);
     this.enemyProjectiles.push({ mesh, x, y, z, vx, vy, vz, color, radius, life: 2.8 });
@@ -2015,6 +1945,13 @@ export class Game3D {
           sw.rotation.z += dt * 2.4;
           sw.material.opacity = this.portalLockedByBoss ? 0.14 : 0.65;
         }
+      } else if (pr.type === 'boost_ring') {
+        const inner = pr.mesh.getObjectByName('inner');
+        if (inner) inner.scale.setScalar(0.95 + Math.sin(this.time * 6 + pr.x) * 0.08);
+      } else if (pr.type === 'bounce' && pr.squish > 0) {
+        pr.squish = Math.max(0, pr.squish - dt * 3.8);
+        const s = Math.sin(pr.squish * Math.PI * 2.5) * pr.squish * 0.32;
+        pr.mesh.scale.set(1 + s, 1 - s * 1.1, 1 + s);
       } else if (pr.type === 'pylon' && pr.cooldown > 0) {
         pr.cooldown -= dt;
         if (pr.cooldown <= 0) {
@@ -2088,15 +2025,16 @@ export class Game3D {
         this.audio.play('switch');
         this.spawnBurst(pr.x, pr.y + 2, pr.z, '#5effb4', 12);
         this.showToast('Checkpoint Reached!');
-      } else if (pr.type === 'bounce' && Math.hypot(dx, dz) < 1.15 && Math.abs(p.y - pr.y) < 1.35 && p.vy <= 2) {
+      } else if (pr.type === 'bounce' && Math.hypot(dx, dz) < 1.15 && Math.abs(p.y - pr.y) < 1.5 && p.vy <= 2) {
         const bMult = this.hasPerk('sticky_grip') ? 1.12 : 1;
         p.vy = CONST.BOUNCE_VEL * bMult;
         p.onGround = false;
         p.jumpsLeft = evo.abilities.maxJumps || 1;
         p.squashX = 0.7;
         p.squashY = 1.4;
+        pr.squish = 1.0;
         this.audio.play('bounce');
-        this.spawnBurst(pr.x, pr.y + 0.8, pr.z, '#ff78cb', 10);
+        this.spawnBurst(pr.x, pr.y + 1.1, pr.z, '#ff78cb', 10);
       } else if (pr.type === 'boost_ring' && dist < 1.65 && pr.cooldown <= 0) {
         pr.cooldown = 0.6;
         p.vx = pr.vx ?? 12;
@@ -2457,6 +2395,7 @@ export class Game3D {
       }
 
       if (sw.life <= 0) {
+        sw.mesh.material.dispose();
         this.vfxGroup.remove(sw.mesh);
         this.shockwaves.splice(i, 1);
       }
