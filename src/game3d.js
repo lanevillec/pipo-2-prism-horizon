@@ -4,7 +4,7 @@ import { EVOLUTIONS, UPGRADES, xpForLevel } from './evolutions.js';
 import { LEVELS } from './levels3d.js';
 import { buildBlobCharacter, buildEnemyModel, buildPropModel, createDropShadow } from './models3d.js';
 import { getBiomeTopTexture, getSpecialBlockTexture } from './textures3d.js';
-import { buildWhimsicalIsland, buildLandmarkProp, buildSkyCelestials, makeRoundedSlab } from './scenery3d.js';
+import { buildWhimsicalIsland, buildLandmarkProp, buildSkyCelestials, buildBiomeWorldBackdrop, makeRoundedSlab } from './scenery3d.js';
 import { Boss3D } from './boss3d.js';
 import { getStageIntroDialogue, getBossDialogue, getFinalPhaseDialogue } from './story.js';
 
@@ -475,87 +475,42 @@ export class Game3D {
     this.animatedScenery = [];
   }
 
-  _applyBiomeAtmosphere(biomeKey) {
+  _applyBiomeAtmosphere(biomeKey, stageBlocks = []) {
     this.currentBiomeKey = biomeKey;
     const b = CONST.BIOMES[biomeKey] || CONST.BIOMES.sunpetal;
     this.skyUniforms.topColor.value.set(b.skyTop);
     this.skyUniforms.midColor.value.set(b.skyMid);
     this.skyUniforms.botColor.value.set(b.skyBot);
-    this.scene.fog = new THREE.FogExp2(b.fogColor, 0.0065);
+    this.scene.fog = new THREE.FogExp2(b.fogColor, 0.0052);
     this.hemiLight.color.set(b.ambientColor);
     this.sunLight.color.set(b.sunColor);
 
-    // Radiant Sun / Enchanted Moon + Shimmering Rainbow / Aurora Sky Ribbons!
-    this.worldGroup.add(buildSkyCelestials(biomeKey, b));
+    // LUSH GROUND-LEVEL LIVING BIOME + 2048px HAND-PAINTED STORYBOOK PANORAMA BACKDROP!
+    this.worldGroup.add(buildBiomeWorldBackdrop(biomeKey, b, this.animatedScenery, stageBlocks));
 
-    // Towering Prism Horizon Rainbow Beam shimmering in the far distance!
-    const beamGroup = new THREE.Group();
-    beamGroup.position.set(68, 6, -46);
-    const beamCols = ['#ff78cb', '#ffd452', '#5effb4', '#4de8ff'];
-    beamCols.forEach((col, i) => {
-      const beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.1 + i * 0.6, 1.5 + i * 0.7, 95, 12, 1, true),
-        new THREE.MeshBasicMaterial({
-          color: col,
-          transparent: true,
-          opacity: 0.12 - i * 0.018,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        })
-      );
-      beamGroup.add(beam);
-    });
-    this.worldGroup.add(beamGroup);
-
-    // Distant Floating Scenic Archipelago Islands (soft, sunlit & cloud-cradled!)
-    const bgTopMat = new THREE.MeshStandardMaterial({ color: b.groundTop, roughness: 0.65 });
-    const bgRockMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(b.groundSide).lerp(new THREE.Color(b.skyMid), 0.45), roughness: 0.85 });
-    const bgCloudMat = new THREE.MeshStandardMaterial({ color: b.skyBot, roughness: 0.9, transparent: true, opacity: 0.72 });
-    for (let i = 0; i < 8; i++) {
-      const distIsl = new THREE.Group();
-      const rad = 2.4 + (i % 3) * 1.1;
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.9, 0.75, 12), bgTopMat);
-      distIsl.add(cap);
-      const under = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * 0.85, 0), bgRockMat);
-      under.scale.set(1, 0.75, 1);
-      under.position.y = -rad * 0.45;
-      distIsl.add(under);
-      const cloudHug = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.8, 9, 7), bgCloudMat);
-      cloudHug.scale.set(1.4, 0.42, 1.2);
-      cloudHug.position.y = -rad * 0.75;
-      distIsl.add(cloudHug);
-      const spire = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.75, 0),
-        new THREE.MeshStandardMaterial({ color: b.groundAccent, emissive: b.groundAccent, emissiveIntensity: 0.35 })
-      );
-      spire.scale.set(0.7, 1.7, 0.7);
-      spire.position.y = 1.3;
-      distIsl.add(spire);
-      distIsl.position.set(-18 + i * 16, -3.5 + (i % 3) * 2.2, -32 - (i % 2) * 14);
-      this.worldGroup.add(distIsl);
-    }
-
-    // Plush floating horizon clouds underneath the archipelago!
-    const cloudMat = new THREE.MeshStandardMaterial({
-      color: b.skyBot,
-      emissive: b.skyMid,
-      emissiveIntensity: 0.18,
-      roughness: 0.9,
-      transparent: true,
-      opacity: 0.8,
-    });
-    const puffGeo = new THREE.SphereGeometry(2.4, 10, 8);
-    for (let i = 0; i < 18; i++) {
-      const cg = new THREE.Group();
-      for (let p = 0; p < 3; p++) {
-        const m = new THREE.Mesh(puffGeo, cloudMat);
-        m.scale.set(1.35 - p * 0.2, 0.55, 1.15);
-        m.position.set((p - 1) * 2.0, (p === 1 ? 0.5 : 0), (p % 2) * 0.6);
-        cg.add(m);
+    // Plush low mist/clouds hovering softly in Nimbus Archipelago (the sky-cloud realm!)
+    if (biomeKey === 'nimbus') {
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color: b.skyBot,
+        emissive: b.skyMid,
+        emissiveIntensity: 0.18,
+        roughness: 0.9,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const puffGeo = new THREE.SphereGeometry(2.6, 10, 8);
+      for (let i = 0; i < 20; i++) {
+        const cg = new THREE.Group();
+        for (let p = 0; p < 3; p++) {
+          const m = new THREE.Mesh(puffGeo, cloudMat);
+          m.scale.set(1.4 - p * 0.2, 0.55, 1.15);
+          m.position.set((p - 1) * 2.2, p === 1 ? 0.5 : 0, (p % 2) * 0.6);
+          cg.add(m);
+        }
+        cg.position.set(-16 + i * 6.8 + (Math.random() - 0.5) * 4, -6.5 - Math.random() * 3.0, -24 + Math.random() * 44);
+        this.worldGroup.add(cg);
+        this.clouds.push({ mesh: cg, baseX: cg.position.x, speed: 0.4 + Math.random() * 0.5 });
       }
-      cg.position.set(-16 + i * 7.2 + (Math.random() - 0.5) * 5, -7.2 - Math.random() * 5.5, -24 + Math.random() * 48);
-      this.worldGroup.add(cg);
-      this.clouds.push({ mesh: cg, baseX: cg.position.x, speed: 0.4 + Math.random() * 0.5 });
     }
 
     // Floating Biome Ambient Sparkles (sun-pollen / snow / fireflies / embers!)
@@ -580,16 +535,15 @@ export class Game3D {
 
   _buildTitleDiorama() {
     this._clearWorld();
-    this._applyBiomeAtmosphere('sunpetal');
     const b = CONST.BIOMES.sunpetal;
-    this._addBlock({ x: 0, y: -1.4, z: 0, w: 9.5, h: 2.8, d: 9.0, kind: 'island' }, b);
-    this._addBlock({ x: -9.5, y: -0.2, z: -5.5, w: 5.5, h: 2.4, d: 5.5, kind: 'island' }, b);
-    this._addBlock({ x: 9.5, y: 0.4, z: -4.5, w: 5.8, h: 2.4, d: 5.8, kind: 'island' }, b);
+    const dioramaBlocks = [
+      { x: 0, y: -1.4, z: 0, w: 9.5, h: 2.8, d: 9.0, kind: 'island' },
+    ];
+    this._applyBiomeAtmosphere('sunpetal', dioramaBlocks);
+    this._addBlock(dioramaBlocks[0], b);
 
-    // Whimsical Title Diorama Landmarks: Windmill, Waterfall, Arch, Butterflies, Altar!
     const titleMarks = [
       { kind: 'windmill', x: -3.4, y: 0, z: -2.8, rotY: 0.4 },
-      { kind: 'waterfall', x: 1.8, y: 0, z: 4.4, width: 1.8, height: 7.2 },
       { kind: 'butterfly', x: -1.6, y: 1.6, z: 1.2, color: '#ff9ce6' },
       { kind: 'butterfly', x: 2.0, y: 1.9, z: -0.6, color: '#ffe55c' },
       { kind: 'signpost', x: -2.6, y: 0, z: 2.2, rotY: 0.4 },
@@ -647,7 +601,19 @@ export class Game3D {
 
     this._clearWorld();
     const biome = CONST.BIOMES[lvl.biome] || CONST.BIOMES.sunpetal;
-    this._applyBiomeAtmosphere(lvl.biome);
+    this._applyBiomeAtmosphere(lvl.biome, lvl.blocks);
+
+    // Determine whether this stage is a continuous Ground-Level Biome or a Sky-Island Biome!
+    this.isGroundBiome = (lvl.biome === 'sunpetal' || lvl.biome === 'sunken' || lvl.biome === 'glacier' || lvl.biome === 'moonbloom');
+    // Compute gentle natural forest clearing bounds for Ground-Level Biomes
+    let minX = -6, maxX = 60, minZ = -8.5, maxZ = 8.5;
+    for (const b of lvl.blocks) {
+      minX = Math.min(minX, b.x - b.w / 2 - 2.5);
+      maxX = Math.max(maxX, b.x + b.w / 2 + 2.5);
+      minZ = Math.min(minZ, b.z - b.d / 2 - 1.5);
+      maxZ = Math.max(maxZ, b.z + b.d / 2 + 1.5);
+    }
+    this.groundBounds = { minX, maxX, minZ, maxZ };
 
     // Build all 3D blocks/islands/gates
     for (const bCfg of lvl.blocks) {
@@ -809,6 +775,20 @@ export class Game3D {
       );
       rim.position.y = -h / 2 - 0.08;
       group.add(rim);
+
+      // Grounded wooden/stone support stilts under static elevated platforms (only down to y = 0!)
+      if (kind === 'platform' && (this.currentBiomeKey === 'sunpetal' || this.currentBiomeKey === 'sunken' || this.currentBiomeKey === 'glacier' || this.currentBiomeKey === 'moonbloom')) {
+        const postH = Math.max(1.2, (y + h / 2) + 0.4);
+        const postMat = new THREE.MeshStandardMaterial({ color: biome.groundSide, roughness: 0.78 });
+        const postGeo = new THREE.CylinderGeometry(0.22, 0.28, postH, 8);
+        const insetX = Math.max(0.4, w * 0.34);
+        const insetZ = Math.max(0.4, d * 0.34);
+        for (const [px, pz] of [[-insetX, -insetZ], [insetX, -insetZ], [-insetX, insetZ], [insetX, insetZ]]) {
+          const post = new THREE.Mesh(postGeo, postMat);
+          post.position.set(px, -postH / 2 - h / 2 + 0.15, pz);
+          group.add(post);
+        }
+      }
     } else if (kind === 'crumble') {
       const mat = new THREE.MeshStandardMaterial({
         map: getSpecialBlockTexture('crumble'),
@@ -1253,6 +1233,8 @@ export class Game3D {
         anim.mesh.scale.setScalar(0.92 + Math.sin(this.time * 5.2 + anim.phase) * 0.12);
         anim.sheet.material.opacity = 0.74 + Math.sin(this.time * 8 + anim.phase) * 0.08;
         if (anim.tex) anim.tex.offset.y += clampedDt * 1.45;
+      } else if (anim.type === 'cloudDrift') {
+        anim.mesh.position.x = anim.baseX + Math.sin(this.time * 0.14 * anim.speed) * 5.0;
       } else if (anim.type === 'butterfly') {
         const a = this.time * 1.1 + anim.phase;
         const flap = Math.sin(this.time * 16 + anim.phase) * 0.85;
@@ -1269,9 +1251,9 @@ export class Game3D {
 
     if (this.mode === 'title') {
       this.playerRig.updateAnim(clampedDt, this.time, 1, 1, 0, false);
-      const a = this.time * 0.34;
-      this.camera.position.set(Math.sin(a) * 9.5, 5.2 + Math.sin(this.time * 0.7) * 0.4, Math.cos(a) * 9.5);
-      this.camera.lookAt(0, -1.6, 0);
+      const a = this.time * 0.28;
+      this.camera.position.set(Math.sin(a) * 9.5, 4.1 + Math.sin(this.time * 0.7) * 0.35, Math.cos(a) * 9.5);
+      this.camera.lookAt(0, -0.4, 0);
       this.renderer.render(this.scene, this.camera);
       return;
     }
@@ -1606,7 +1588,27 @@ export class Game3D {
       p.z += standingBlock.curZ - standingBlock.prevZ;
     }
 
-    // Void fall recovery
+    // Seamless Ground-Level Terrain Floor (y = 0) & natural forest-edge bounds for Ground Biomes!
+    if (this.isGroundBiome) {
+      if (p.y <= 0) {
+        p.y = 0;
+        if (!wasOnGround && p.vy < -5) {
+          p.squashX = 1.28;
+          p.squashY = 0.72;
+          if (p.slamActive) this._finishSlam();
+        }
+        p.vy = 0;
+        p.onGround = true;
+        p.coyote = CONST.COYOTE_TIME;
+        p.jumpsLeft = maxJumps;
+      }
+      if (this.groundBounds) {
+        p.x = Math.max(this.groundBounds.minX, Math.min(this.groundBounds.maxX, p.x));
+        p.z = Math.max(this.groundBounds.minZ, Math.min(this.groundBounds.maxZ, p.z));
+      }
+    }
+
+    // Void fall recovery (for Sky-Island biomes: Nimbus, Citadel, Summit)
     if (p.y < this.voidY) {
       p.slamActive = false;
       this.damagePlayer(1);
@@ -1654,7 +1656,7 @@ export class Game3D {
   }
 
   _updateDropShadow(shadow, x, y, z) {
-    let bestY = -999;
+    let bestY = this.isGroundBiome ? 0 : -999;
     for (const b of this.blocks) {
       if (!this._isBlockSolid(b, false)) continue;
       const top = b.curY + b.h / 2;
@@ -2487,18 +2489,18 @@ export class Game3D {
   _updateCamera(dt) {
     const p = this.player;
     let targetX = p.x + p.vx * 0.24;
-    let targetY = p.y + 1.1;
+    let targetY = p.y + 1.85;
     let targetZ = p.z + p.vz * 0.16;
-    let camDist = 13.0;
-    let camHeight = 8.4;
+    let camDist = 13.6;
+    let camHeight = 5.6;
 
     // Smart Arena Framing during active Boss Fights!
     if (this.boss && this.boss.active && !this.boss.defeated) {
       targetX = p.x * 0.55 + this.boss.centerX * 0.45;
-      targetY = this.boss.floorY + 1.4;
+      targetY = this.boss.floorY + 2.0;
       targetZ = p.z * 0.55 + this.boss.centerZ * 0.45;
       camDist = 16.5;
-      camHeight = 10.6;
+      camHeight = 8.2;
     }
 
     const desiredPos = new THREE.Vector3(

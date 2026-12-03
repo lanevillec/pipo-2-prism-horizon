@@ -348,3 +348,290 @@ export function getSpecialBlockTexture(kind) {
     }
   });
 }
+
+/**
+ * Richly Illustrated 2048x512 Painted Storybook Panorama Backdrop for every Biome!
+ * Joins smoothly to the 3D terrain & trees like Kirby / Ori / Studio Ghibli concept art.
+ */
+export function getPaintedPanoramaTexture(biomeKey, biome) {
+  const key = `pano_v1_${biomeKey}`;
+  if (cache.has(key)) return cache.get(key);
+
+  const W = 2048;
+  const H = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const r = rng(biomeKey.length * 1337 + 42);
+
+  // 1. Rich Multi-Stop Painterly Sky Gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0.0, biome.skyTop);
+  sky.addColorStop(0.42, biome.skyMid);
+  sky.addColorStop(0.76, biome.skyBot);
+  sky.addColorStop(1.0, biome.groundTop);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  const isNight = biomeKey === 'glacier' || biomeKey === 'moonbloom' || biomeKey === 'citadel' || biomeKey === 'summit';
+
+  // 2. Radiant Painted Sun / Moon + Diagonal Sunbeams OR Starry Sky + Aurora!
+  if (isNight) {
+    // Twinkling painted starfield
+    for (let i = 0; i < 160; i++) {
+      const sx = r() * W;
+      const sy = r() * H * 0.55;
+      const sr = 0.8 + r() * 2.2;
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.35 + r() * 0.65).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Luminous painted Crescent/Full Moon
+    const mx = W * 0.68;
+    const my = H * 0.24;
+    const mg = ctx.createRadialGradient(mx, my, 10, mx, my, 115);
+    mg.addColorStop(0, '#ffffff');
+    mg.addColorStop(0.3, biome.groundAccent);
+    mg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(mx, my, 115, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f5fdff';
+    ctx.beginPath();
+    ctx.arc(mx, my, 32, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sweeping Painted Aurora Ribbons (Glacier & Moonbloom & Summit!)
+    const aurCols = biomeKey === 'citadel'
+      ? ['rgba(255, 92, 130, 0.28)', 'rgba(255, 212, 82, 0.2)']
+      : ['rgba(94, 255, 200, 0.32)', 'rgba(130, 232, 255, 0.26)', 'rgba(197, 125, 255, 0.24)'];
+    aurCols.forEach((col, aIdx) => {
+      ctx.save();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 28 + aIdx * 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 48) {
+        const y = H * (0.2 + aIdx * 0.06) + Math.sin(x * 0.006 + aIdx * 1.4) * 34 + Math.cos(x * 0.013) * 14;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    });
+  } else {
+    // Warm Radiant Storybook Sun + Soft Diagonal God-Rays!
+    const sx = W * 0.62;
+    const sy = H * 0.25;
+    const sg = ctx.createRadialGradient(sx, sy, 12, sx, sy, 170);
+    sg.addColorStop(0, '#fffef0');
+    sg.addColorStop(0.22, 'rgba(255, 240, 165, 0.85)');
+    sg.addColorStop(0.55, 'rgba(255, 224, 150, 0.28)');
+    sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 170, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Diagonal golden sunbeams slanting across the valley!
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const bx = W * (0.22 + i * 0.13);
+      const grad = ctx.createLinearGradient(bx, 0, bx - 120, H * 0.9);
+      grad.addColorStop(0, 'rgba(255, 248, 200, 0.18)');
+      grad.addColorStop(1, 'rgba(255, 248, 200, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(bx, 0);
+      ctx.lineTo(bx + 70, 0);
+      ctx.lineTo(bx - 130, H);
+      ctx.lineTo(bx - 210, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 3. Soft Watercolor Painted Cumulus Clouds (fluffy sunlit tops, pastel undersides!)
+  const drawPaintedCloud = (cx, cy, sc) => {
+    const puffs = [[-36, 6, 26], [-12, -8, 34], [20, -4, 30], [46, 8, 22], [4, 12, 26]];
+    ctx.fillStyle = isNight ? 'rgba(170, 200, 255, 0.16)' : 'rgba(255, 255, 255, 0.84)';
+    for (const [ox, oy, rad] of puffs) {
+      ctx.beginPath();
+      ctx.arc(cx + ox * sc, cy + oy * sc, rad * sc, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = isNight ? 'rgba(80, 100, 170, 0.14)' : 'rgba(170, 215, 245, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(cx + 4 * sc, cy + 16 * sc, 64 * sc, 13 * sc, 0, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (let i = 0; i < 14; i++) {
+    drawPaintedCloud(i * 155 + r() * 70, H * (0.14 + r() * 0.24), 0.75 + r() * 0.8);
+  }
+
+  // 4. Distant Misty Painted Mountain Range (soft atmospheric perspective!)
+  const drawMountainLayer = (baseY, amp, colTop, colBot, snowCap = false, jagged = false) => {
+    const mg = ctx.createLinearGradient(0, baseY - amp, 0, H);
+    mg.addColorStop(0, colTop);
+    mg.addColorStop(1, colBot);
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    const pts = [];
+    for (let x = 0; x <= W; x += 32) {
+      const wave = jagged
+        ? Math.abs(Math.sin(x * 0.0055 + baseY)) * amp + Math.abs(Math.cos(x * 0.013)) * amp * 0.35
+        : (Math.sin(x * 0.0045 + baseY) * 0.5 + 0.5) * amp + Math.sin(x * 0.011) * amp * 0.24;
+      const y = baseY - wave;
+      pts.push([x, y]);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+
+    if (snowCap) {
+      ctx.fillStyle = 'rgba(242, 252, 255, 0.75)';
+      for (let i = 1; i < pts.length - 1; i++) {
+        const [px, py] = pts[i];
+        if (py < pts[i - 1][1] && py < pts[i + 1][1] && py < baseY - amp * 0.58) {
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px + 28, py + 30);
+          ctx.lineTo(px + 10, py + 24);
+          ctx.lineTo(px, py + 34);
+          ctx.lineTo(px - 12, py + 24);
+          ctx.lineTo(px - 28, py + 30);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+  };
+
+  if (biomeKey === 'sunpetal') {
+    drawMountainLayer(H * 0.64, 110, '#6aa6c9', '#94d6e8', true, true);
+    drawMountainLayer(H * 0.74, 68, '#46a875', '#2c7858', false, false);
+    drawMountainLayer(H * 0.84, 44, '#3ab868', '#236e45', false, false);
+  } else if (biomeKey === 'sunken') {
+    drawMountainLayer(H * 0.64, 100, '#6e5c94', '#a87d99', false, true);
+    drawMountainLayer(H * 0.76, 62, '#8c7278', '#544663', false, false);
+    // Painted distant temple aqueduct arches & silhouettes!
+    ctx.fillStyle = '#5c4b6e';
+    for (let x = 80; x < W; x += 260) {
+      ctx.fillRect(x, H * 0.58, 170, 14);
+      for (let p = 0; p < 3; p++) ctx.fillRect(x + 12 + p * 68, H * 0.58, 18, 95);
+    }
+    drawMountainLayer(H * 0.86, 36, '#528f66', '#2e5e4a', false, false);
+  } else if (biomeKey === 'glacier') {
+    drawMountainLayer(H * 0.66, 130, '#3a6ba8', '#1b3566', true, true);
+    drawMountainLayer(H * 0.78, 72, '#2d5c94', '#17325e', true, true);
+    drawMountainLayer(H * 0.87, 38, '#5ebce0', '#2b6da3', false, false);
+  } else if (biomeKey === 'nimbus') {
+    // Painted sunlit sky-palace spires & giant glowing cloud banks!
+    drawMountainLayer(H * 0.78, 55, '#ffe0cc', '#ffd1ba', false, false);
+    for (let i = 0; i < 18; i++) {
+      drawPaintedCloud(i * 120 + 20, H * (0.76 + r() * 0.14), 1.3 + r() * 0.9);
+    }
+    // Distant golden sky-spires
+    ctx.fillStyle = 'rgba(255, 240, 210, 0.65)';
+    for (let x = 160; x < W; x += 380) {
+      ctx.beginPath();
+      ctx.moveTo(x, H * 0.44);
+      ctx.lineTo(x + 22, H * 0.74);
+      ctx.lineTo(x - 22, H * 0.74);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (biomeKey === 'moonbloom') {
+    drawMountainLayer(H * 0.68, 95, '#3b1e6e', '#1e0e40', false, false);
+    drawMountainLayer(H * 0.8, 58, '#592478', '#28104a', false, false);
+    // Colossal glowing painted twilight mushroom silhouettes!
+    for (let x = 60; x < W; x += 150) {
+      const mh = 55 + r() * 60;
+      const my = H * 0.88 - mh;
+      ctx.fillStyle = '#361557';
+      ctx.fillRect(x - 7, my + 12, 14, mh + 30);
+      ctx.fillStyle = r() > 0.5 ? '#c452b8' : '#4ad6c8';
+      ctx.beginPath();
+      ctx.arc(x, my + 18, 28 + r() * 18, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    drawMountainLayer(H * 0.64, 125, '#4d1936', '#210b1c', false, true);
+    drawMountainLayer(H * 0.78, 68, '#6e203e', '#260d21', false, true);
+    // Distant Gothic Prism Citadel Spires!
+    ctx.fillStyle = '#240c21';
+    for (let x = 120; x < W; x += 240) {
+      ctx.beginPath();
+      ctx.moveTo(x, H * 0.4);
+      ctx.lineTo(x + 26, H * 0.85);
+      ctx.lineTo(x - 26, H * 0.85);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // 5. Lush Painted Foreground Tree-Line & Blossoms along the lower horizon so 3D trees blend seamlessly!
+  if (biomeKey === 'sunpetal' || biomeKey === 'sunken' || biomeKey === 'glacier' || biomeKey === 'moonbloom') {
+    for (let x = 0; x < W; x += 26) {
+      const th = 32 + r() * 44;
+      const ty = H * 0.88 - th * 0.4;
+      if (biomeKey === 'glacier') {
+        ctx.fillStyle = r() > 0.5 ? '#1f5e6e' : '#2a7a85';
+        ctx.beginPath();
+        ctx.moveTo(x, ty - th * 0.7);
+        ctx.lineTo(x + 20, H * 0.96);
+        ctx.lineTo(x - 20, H * 0.96);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(235, 252, 255, 0.75)';
+        ctx.beginPath();
+        ctx.moveTo(x, ty - th * 0.7);
+        ctx.lineTo(x + 8, ty - th * 0.35);
+        ctx.lineTo(x - 8, ty - th * 0.35);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        const treeCols = biomeKey === 'moonbloom'
+          ? ['#6e2b8f', '#8c3ba6', '#3ca69c']
+          : ['#2e8f52', '#3aa85e', '#4ec46e', '#287a48'];
+        ctx.fillStyle = treeCols[Math.floor(r() * treeCols.length)];
+        ctx.beginPath();
+        ctx.arc(x, ty, 22 + r() * 16, 0, Math.PI * 2);
+        ctx.fill();
+        // Tiny painted sunlit highlight & blossoms on painted treetops!
+        ctx.fillStyle = biomeKey === 'moonbloom' ? 'rgba(94, 255, 200, 0.5)' : 'rgba(180, 255, 160, 0.32)';
+        ctx.beginPath();
+        ctx.arc(x - 5, ty - 7, 10 + r() * 6, 0, Math.PI * 2);
+        ctx.fill();
+        if (biomeKey === 'sunpetal' && r() > 0.62) {
+          ctx.fillStyle = r() > 0.5 ? '#ff9cd4' : '#ffe875';
+          ctx.beginPath();
+          ctx.arc(x + 4, ty - 4, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  // 6. Soft Horizon Mist Veil so the 3D ground fades into the painted panorama like magic!
+  const mist = ctx.createLinearGradient(0, H * 0.72, 0, H);
+  mist.addColorStop(0, 'rgba(255,255,255,0)');
+  mist.addColorStop(0.55, isNight ? 'rgba(60, 40, 110, 0.25)' : 'rgba(220, 248, 255, 0.28)');
+  mist.addColorStop(1, biome.groundTop);
+  ctx.fillStyle = mist;
+  ctx.fillRect(0, H * 0.72, W, H * 0.28);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  cache.set(key, tex);
+  return tex;
+}

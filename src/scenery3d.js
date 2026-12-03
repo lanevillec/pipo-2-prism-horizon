@@ -1,13 +1,11 @@
 import * as THREE from 'three';
-import { getBiomeTopTexture, getBiomeSideTexture, getWaterfallTexture } from './textures3d.js';
+import { getBiomeTopTexture, getBiomeSideTexture, getWaterfallTexture, getPaintedPanoramaTexture } from './textures3d.js';
 
-// Deterministic pseudo-random helper so every island's decor is consistent & tasteful
 function hash(x, z, i = 0) {
   const v = Math.sin(x * 12.9898 + z * 78.233 + i * 43.12) * 43758.5453;
   return v - Math.floor(v);
 }
 
-// Create a smoothly rounded rectangle THREE.Shape centered at (0,0)
 function makeRoundedRectShape(w, d, radius) {
   const r = Math.min(radius, w * 0.42, d * 0.42);
   const hw = w / 2;
@@ -36,12 +34,10 @@ export function makeRoundedSlab(w, depthY, d, radius, bevel = 0.14) {
     curveSegments: 8,
   });
   geo.rotateX(Math.PI / 2);
-  // Center vertically around Y = 0
   geo.computeBoundingBox();
   const cy = (geo.boundingBox.min.y + geo.boundingBox.max.y) * 0.5;
   geo.translate(0, -cy, 0);
 
-  // Normalize top/side UVs cleanly into world-unit tiling (~3m per repeat)
   const pos = geo.attributes.position;
   const norm = geo.attributes.normal;
   const uv = geo.attributes.uv;
@@ -58,21 +54,18 @@ export function makeRoundedSlab(w, depthY, d, radius, bevel = 0.14) {
 }
 
 /**
- * Builds an organic, Kirby / Mario 3D World–style rounded floating island with:
- * - Plush overhanging beveled turf/snow/sandstone cap
- * - Sculpted stepped rocky/stone cliff walls
- * - Multi-lobe rocky floating island underbelly + hanging vines / icicles / glowing crystals
- * - Subtle sunlit cobblestone path stones & perimeter whimsy!
+ * Builds a grounded natural BIOME TERRACE / GRASSY KNOLL / TEMPLE DAIS / ICE POND
+ * rising smoothly out of the continuous ground floor (never a detached floating box!).
  */
 export function buildWhimsicalIsland(cfg, biomeKey, biome, animatedList) {
   const group = new THREE.Group();
-  const { x, z, w, h, d, kind } = cfg;
+  const { x, y, z, w, h, d, kind } = cfg;
   const isIce = kind === 'ice';
   const effectiveKey = isIce ? 'glacier' : biomeKey;
+  const topWorldY = y + h / 2;
 
-  const capH = Math.min(0.58, h * 0.34);
-  const baseH = Math.max(0.5, h - capH * 0.72);
-  const cornerR = Math.min(1.15, Math.min(w, d) * 0.24);
+  const capH = Math.min(0.46, h * 0.3);
+  const cornerR = Math.min(1.4, Math.min(w, d) * 0.28);
 
   const topTex = getBiomeTopTexture(effectiveKey, biome, 3.4, 3.4);
   const sideTex = getBiomeSideTexture(biomeKey, biome, 3.6, 2.6);
@@ -81,116 +74,82 @@ export function buildWhimsicalIsland(cfg, biomeKey, biome, animatedList) {
     map: topTex,
     color: '#ffffff',
     emissive: isIce ? '#32a8e8' : biomeKey === 'moonbloom' ? '#3d1054' : '#000000',
-    emissiveIntensity: isIce ? 0.24 : biomeKey === 'moonbloom' ? 0.22 : 0,
-    roughness: isIce ? 0.12 : 0.44,
+    emissiveIntensity: isIce ? 0.22 : biomeKey === 'moonbloom' ? 0.2 : 0,
+    roughness: isIce ? 0.12 : 0.52,
     metalness: isIce ? 0.14 : 0.02,
   });
   const sideMat = new THREE.MeshStandardMaterial({
     map: sideTex,
     color: '#ffffff',
-    roughness: 0.76,
-    metalness: 0.02,
+    roughness: 0.78,
   });
 
-  // 1. Plush overhanging rounded-bevel grass/turf cap
-  const capGeo = makeRoundedSlab(w + 0.32, capH, d + 0.32, cornerR, 0.15);
-  const capMesh = new THREE.Mesh(capGeo, topMat);
-  capMesh.position.y = h / 2 - capH / 2 + 0.03;
-  capMesh.receiveShadow = true;
-  capMesh.castShadow = true;
-  group.add(capMesh);
+  // Ground-level clearing (topWorldY <= 0.15) merges seamlessly into the biome floor as a lush clearing!
+  if (biomeKey !== 'nimbus' && topWorldY <= 0.2 && !isIce) {
+    // Soft plush clearing rim barely raised above the continuous forest floor + natural border stones!
+    const turfGeo = makeRoundedSlab(w + 0.4, 0.24, d + 0.4, cornerR, 0.08);
+    const turfMesh = new THREE.Mesh(turfGeo, topMat);
+    turfMesh.position.y = h / 2 - 0.12;
+    turfMesh.receiveShadow = true;
+    group.add(turfMesh);
+  } else {
+    // Elevated natural hillside terrace / stone plateau / raised ice mound rooted smoothly into y = 0!
+    const capGeo = makeRoundedSlab(w + 0.26, capH, d + 0.26, cornerR, 0.14);
+    const capMesh = new THREE.Mesh(capGeo, topMat);
+    capMesh.position.y = h / 2 - capH / 2 + 0.02;
+    capMesh.receiveShadow = true;
+    capMesh.castShadow = true;
+    group.add(capMesh);
 
-  // 2. Sculpted rounded cliff body beneath the overhang
-  const baseGeo = makeRoundedSlab(w * 0.94, baseH, d * 0.94, cornerR * 0.85, 0.12);
-  const baseMesh = new THREE.Mesh(baseGeo, sideMat);
-  baseMesh.position.y = -capH * 0.38;
-  baseMesh.receiveShadow = true;
-  baseMesh.castShadow = true;
-  group.add(baseMesh);
-
-  // 3. Organic tapered floating-island rock underbelly (clustered low-poly boulders, not one sharp cone!)
-  const rockMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(biome.groundSide).multiplyScalar(0.84),
-    roughness: 0.85,
-  });
-  const subRockMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(biome.groundSide).multiplyScalar(0.68),
-    roughness: 0.9,
-  });
-
-  if (w >= 4.5 && d >= 4.5) {
-    const midGeo = makeRoundedSlab(w * 0.72, 1.1, d * 0.72, cornerR * 0.7, 0.18);
-    const midMesh = new THREE.Mesh(midGeo, rockMat);
-    midMesh.position.y = -h / 2 - 0.45;
-    group.add(midMesh);
-
-    // Organic sculpted rock lobes underneath!
-    const lobeGeo = new THREE.DodecahedronGeometry(1, 0);
-    const lobes = [
-      [0, -h / 2 - 1.55, 0, Math.min(w, d) * 0.28, 1.35, Math.min(w, d) * 0.25],
-      [-w * 0.22, -h / 2 - 1.15, d * 0.12, w * 0.16, 0.95, d * 0.16],
-      [w * 0.22, -h / 2 - 1.2, -d * 0.1, w * 0.15, 1.0, d * 0.15],
-    ];
-    for (const [lx, ly, lz, sx, sy, sz] of lobes) {
-      const m = new THREE.Mesh(lobeGeo, subRockMat);
-      m.position.set(lx, ly, lz);
-      m.scale.set(sx, sy, sz);
-      m.rotation.set(0.2, hash(x + lx, z + lz) * 3, 0.15);
-      group.add(m);
-    }
-
-    // Hanging vines (Sunpetal/Sunken/Moonbloom) OR sparkling icicles (Glacier) OR fluffy cloud collar (Nimbus)
-    if (biomeKey === 'nimbus') {
-      const cloudMat = new THREE.MeshStandardMaterial({ color: '#fff8ec', roughness: 0.9, transparent: true, opacity: 0.88 });
-      const puffGeo = new THREE.SphereGeometry(0.95, 9, 7);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        const puff = new THREE.Mesh(puffGeo, cloudMat);
-        puff.scale.set(1.25, 0.65, 1.1);
-        puff.position.set(Math.cos(a) * w * 0.36, -h / 2 - 0.4, Math.sin(a) * d * 0.36);
-        group.add(puff);
-      }
-    } else if (biomeKey === 'glacier' || isIce) {
-      const iceMat = new THREE.MeshStandardMaterial({ color: '#b5f7ff', emissive: '#38a8e8', emissiveIntensity: 0.4, roughness: 0.1, transparent: true, opacity: 0.85 });
-      const icGeo = new THREE.ConeGeometry(0.22, 1.6, 6);
-      for (let i = 0; i < 5; i++) {
-        const vx = (hash(x, z, i) - 0.5) * w * 0.72;
-        const vz = d * 0.44;
-        const ic = new THREE.Mesh(icGeo, iceMat);
-        ic.rotation.x = Math.PI;
-        ic.scale.setScalar(0.7 + hash(x, z, i + 10) * 0.7);
-        ic.position.set(vx, -h / 2 - 0.5, vz);
-        group.add(ic);
-      }
-    } else if (biomeKey === 'sunpetal' || biomeKey === 'sunken' || biomeKey === 'moonbloom') {
-      const vineCol = biomeKey === 'moonbloom' ? '#5effc8' : '#3eb85d';
-      const vineMat = new THREE.MeshStandardMaterial({
-        color: vineCol,
-        emissive: biomeKey === 'moonbloom' ? '#1fa87a' : '#000000',
-        emissiveIntensity: biomeKey === 'moonbloom' ? 0.4 : 0,
-        roughness: 0.5,
-      });
-      const leafGeo = new THREE.SphereGeometry(0.16, 6, 5);
-      for (let i = 0; i < 4; i++) {
-        const vx = (hash(x, z, i + 3) - 0.5) * w * 0.72;
-        const vz = d * 0.47;
-        const len = 3 + Math.floor(hash(x, z, i + 9) * 3);
-        for (let k = 0; k < len; k++) {
-          const leaf = new THREE.Mesh(leafGeo, vineMat);
-          leaf.scale.set(0.85, 1.35, 0.55);
-          leaf.position.set(vx + Math.sin(k * 0.9) * 0.12, h / 2 - 0.45 - k * 0.42, vz);
-          group.add(leaf);
+    if (biomeKey === 'nimbus' || biomeKey === 'citadel' || biomeKey === 'summit') {
+      // Cloud-cradled or dramatic sky-fortress terrace for true sky realms!
+      const baseGeo = makeRoundedSlab(w * 0.92, Math.max(0.8, h), d * 0.92, cornerR * 0.85, 0.14);
+      const baseMesh = new THREE.Mesh(baseGeo, sideMat);
+      baseMesh.position.y = -capH * 0.35;
+      group.add(baseMesh);
+      if (biomeKey === 'nimbus') {
+        const cloudMat = new THREE.MeshStandardMaterial({ color: '#fff8ec', roughness: 0.9, transparent: true, opacity: 0.9 });
+        const puffGeo = new THREE.SphereGeometry(1.15, 9, 7);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const puff = new THREE.Mesh(puffGeo, cloudMat);
+          puff.scale.set(1.3, 0.65, 1.15);
+          puff.position.set(Math.cos(a) * w * 0.36, -h / 2 - 0.4, Math.sin(a) * d * 0.36);
+          group.add(puff);
         }
+      }
+    } else {
+      // Sloped natural earthen/rocky terrace skirt anchoring seamlessly down into the ground floor (y = 0)!
+      const skirtH = Math.max(1.2, topWorldY + 1.2);
+      const skirtGeo = makeRoundedSlab(w * 1.02, skirtH, d * 1.02, cornerR * 0.9, 0.18);
+      const skirtMesh = new THREE.Mesh(skirtGeo, sideMat);
+      skirtMesh.position.y = h / 2 - capH * 0.6 - skirtH / 2;
+      skirtMesh.receiveShadow = true;
+      skirtMesh.castShadow = true;
+      group.add(skirtMesh);
+
+      // Natural mossy boulders / grass tufts tucked around the terrace base where it meets the ground!
+      const rockMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(biome.groundSide).multiplyScalar(0.95),
+        roughness: 0.85,
+      });
+      const bGeo = new THREE.DodecahedronGeometry(0.65, 0);
+      for (let i = 0; i < 4; i++) {
+        const bx = (i % 2 === 0 ? -1 : 1) * (w * 0.44);
+        const bz = (i < 2 ? 1 : -1) * (d * 0.46);
+        const b = new THREE.Mesh(bGeo, rockMat);
+        b.scale.set(1.2, 0.75, 1.0);
+        b.position.set(bx, h / 2 - topWorldY + 0.15, bz);
+        group.add(b);
       }
     }
   }
 
-  // 4. Whimsical Island Surface Dressing (cobblestone stepping path, fences, lanterns, trees, flowers, mushrooms!)
+  // Lush surface dressing (stepping stones, wildflowers, mini-toadstools, perimeter fences/lanterns/trees!)
   const topY = h / 2;
   if (w >= 6 && d >= 6) {
-    _dressIslandSurface(group, w, d, topY, x, z, biomeKey, biome, animatedList);
+    _dressTerraceSurface(group, w, d, topY, x, z, biomeKey, biome, animatedList);
   } else if (w >= 3.5 && d >= 3.5) {
-    // Small stepping islands get cute corner flowers/pebbles
     _addFlowerCluster(group, -w * 0.34, topY, -d * 0.34, biomeKey, biome);
     _addFlowerCluster(group, w * 0.34, topY, -d * 0.34, biomeKey, biome);
   }
@@ -198,33 +157,33 @@ export function buildWhimsicalIsland(cfg, biomeKey, biome, animatedList) {
   return group;
 }
 
-function _dressIslandSurface(group, w, d, topY, wx, wz, biomeKey, biome, animatedList) {
-  // Subtle cobbled stepping-stone trail running across the island!
+function _dressTerraceSurface(group, w, d, topY, wx, wz, biomeKey, biome, animatedList) {
+  // Natural cobblestone / sandy stepping stones guiding Pipo along the trail!
   const stoneMat = new THREE.MeshStandardMaterial({
-    color: biomeKey === 'sunpetal' ? '#e8d8b8' : biomeKey === 'glacier' ? '#d4fbff' : biomeKey === 'moonbloom' ? '#9e70cc' : '#d6c6a8',
-    roughness: 0.6,
+    color: biomeKey === 'sunpetal' ? '#eadab8' : biomeKey === 'glacier' ? '#d4fbff' : biomeKey === 'moonbloom' ? '#9e70cc' : '#d6c6a8',
+    roughness: 0.62,
   });
-  const stoneGeo = new THREE.CylinderGeometry(0.42, 0.48, 0.08, 8);
-  const steps = Math.max(2, Math.floor(w / 2.6));
+  const stoneGeo = new THREE.CylinderGeometry(0.45, 0.52, 0.08, 8);
+  const steps = Math.max(2, Math.floor(w / 2.4));
   for (let i = 0; i < steps; i++) {
     const t = steps === 1 ? 0.5 : i / (steps - 1);
-    const sx = -w * 0.35 + t * w * 0.7;
-    const sz = Math.sin(t * Math.PI * 1.4 + wx * 0.2) * Math.min(1.1, d * 0.16);
+    const sx = -w * 0.36 + t * w * 0.72;
+    const sz = Math.sin(t * Math.PI * 1.3 + wx * 0.2) * Math.min(1.0, d * 0.14);
     const st = new THREE.Mesh(stoneGeo, stoneMat);
-    st.scale.set(1.15, 1, 0.82);
+    st.scale.set(1.2, 1, 0.85);
     st.position.set(sx, topY + 0.03, sz);
     st.receiveShadow = true;
     group.add(st);
   }
 
-  // Back-edge charming wooden fence / stone balustrade (leaves gameplay lane 100% open!)
+  // Rustic wooden trail fence along back edge
   if (w >= 8 && (biomeKey === 'sunpetal' || biomeKey === 'nimbus' || biomeKey === 'sunken')) {
     const postMat = new THREE.MeshStandardMaterial({
       color: biomeKey === 'sunpetal' ? '#9e683b' : biomeKey === 'nimbus' ? '#fff3d6' : '#a89b82',
-      roughness: 0.62,
+      roughness: 0.65,
     });
-    const fz = -d / 2 + 0.42;
-    const span = Math.min(w * 0.44, 4.2);
+    const fz = -d / 2 + 0.45;
+    const span = Math.min(w * 0.42, 4.2);
     const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 0.82, 7);
     for (let px = -span / 2; px <= span / 2 + 0.01; px += span / 3) {
       const post = new THREE.Mesh(postGeo, postMat);
@@ -240,90 +199,105 @@ function _dressIslandSurface(group, w, d, topY, wx, wz, biomeKey, biome, animate
     group.add(rail2);
   }
 
-  // Left & Right back-corner signature Biome Trees / Lanterns / Crystal Spires / Toadstools!
+  // Framing Trees / Pines / Toadstools / Columns on back corners
   const backCorners = [
-    [-w / 2 + 1.05, -d / 2 + 1.05, 1.05],
-    [w / 2 - 1.05, -d / 2 + 1.05, 0.9],
+    [-w / 2 + 1.0, -d / 2 + 1.0, 1.05],
+    [w / 2 - 1.0, -d / 2 + 1.0, 0.92],
   ];
   backCorners.forEach(([cx, cz, sc], idx) => {
-    if (biomeKey === 'sunpetal') {
-      const tree = buildStylizedTree(biome.groundAccent, '#8f5830', idx === 0 ? '#ff85c4' : '#ffe45c', sc);
-      tree.position.set(cx, topY, cz);
-      group.add(tree);
-      if (animatedList) animatedList.push({ type: 'sway', mesh: tree, phase: wx + idx * 2 });
-    } else if (biomeKey === 'moonbloom') {
-      const shroom = buildGiantToadstool(idx === 0 ? '#ff6ec7' : '#80f5ff', '#ffe875', sc * 1.15);
-      shroom.position.set(cx, topY, cz);
-      group.add(shroom);
-    } else if (biomeKey === 'glacier') {
-      const pine = buildSnowyPine(sc * 1.05);
-      pine.position.set(cx, topY, cz);
-      group.add(pine);
-    } else if (biomeKey === 'sunken') {
-      const col = buildRuinColumn(sc * (idx === 0 ? 1.1 : 0.85));
-      col.position.set(cx, topY, cz);
-      group.add(col);
-    } else if (biomeKey === 'nimbus') {
-      const col = buildNimbusPillar(sc);
-      col.position.set(cx, topY, cz);
-      group.add(col);
-    } else {
-      const spire = buildCitadelSpire(biome.groundAccent, sc);
-      spire.position.set(cx, topY, cz);
-      group.add(spire);
+    const prop = _makeBiomeTreeOrPillar(biomeKey, biome, sc, idx);
+    prop.position.set(cx, topY, cz);
+    group.add(prop);
+    if (biomeKey === 'sunpetal' && animatedList) {
+      animatedList.push({ type: 'sway', mesh: prop, phase: wx + idx * 2 });
     }
   });
 
-  // Cozy warm glowing Lantern Post near front-left edge on wider islands!
+  // Cozy lantern post
   if (w >= 9) {
     const lantern = buildLanternPost(biomeKey === 'moonbloom' ? '#5effc8' : biomeKey === 'glacier' ? '#78f5ff' : '#ffe370');
     lantern.position.set(-w / 2 + 0.9, topY, d / 2 - 0.9);
     group.add(lantern);
   }
 
-  // Lush foreground & corner wildflower / tiny mushroom / crystal pebble tufts!
+  // Stemmed wildflowers & mini-toadstools
   _addFlowerCluster(group, -w * 0.36, topY, d * 0.36, biomeKey, biome);
   _addFlowerCluster(group, w * 0.36, topY, d * 0.36, biomeKey, biome);
-  if (w >= 9) {
-    _addFlowerCluster(group, 0, topY, -d * 0.36, biomeKey, biome);
+  if (w >= 9) _addFlowerCluster(group, 0, topY, -d * 0.36, biomeKey, biome);
+}
+
+function _makeBiomeTreeOrPillar(biomeKey, biome, scale = 1, variant = 0) {
+  if (biomeKey === 'sunpetal') {
+    const leafCols = ['#5ce67e', '#47cc6b', '#7bf586', '#3eb85d'];
+    const blosCols = ['#ff85c4', '#ffe55c', '#ffffff'];
+    return buildStylizedTree(leafCols[variant % leafCols.length], '#8c5630', blosCols[variant % blosCols.length], scale);
   }
+  if (biomeKey === 'glacier') return buildSnowyPine(scale * 1.08);
+  if (biomeKey === 'moonbloom') return buildGiantToadstool(variant % 2 === 0 ? '#ff6ec7' : '#80f5ff', '#ffe875', scale * 1.15);
+  if (biomeKey === 'sunken') {
+    return variant % 2 === 0 ? buildRuinColumn(scale) : buildStylizedTree('#49b86c', '#70492b', '#ffd452', scale * 0.95);
+  }
+  if (biomeKey === 'nimbus') return buildNimbusPillar(scale);
+  return buildCitadelSpire(biome.groundAccent, scale);
 }
 
 export function buildStylizedTree(leafCol = '#7bf586', trunkCol = '#8f5830', blossomCol = '#ff85c4', scale = 1) {
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.32, 1.45, 8),
-    new THREE.MeshStandardMaterial({ color: trunkCol, roughness: 0.72 })
+    new THREE.CylinderGeometry(0.18, 0.34, 1.5, 8),
+    new THREE.MeshStandardMaterial({ color: trunkCol, roughness: 0.75 })
   );
-  trunk.position.y = 0.72;
+  trunk.position.y = 0.75;
   trunk.castShadow = true;
   g.add(trunk);
 
-  const lMat = new THREE.MeshStandardMaterial({ color: leafCol, emissive: '#144d24', emissiveIntensity: 0.14, roughness: 0.34 });
-  const lMatHi = new THREE.MeshStandardMaterial({ color: new THREE.Color(leafCol).offsetHSL(0.03, 0, 0.1), roughness: 0.3 });
+  const lMat = new THREE.MeshStandardMaterial({ color: leafCol, emissive: '#144d24', emissiveIntensity: 0.14, roughness: 0.36 });
+  const lMatHi = new THREE.MeshStandardMaterial({ color: new THREE.Color(leafCol).offsetHSL(0.03, 0, 0.1), roughness: 0.32 });
   const puffs = [
-    [0, 1.72, 0, 0.86, lMat],
-    [-0.48, 1.44, 0.25, 0.56, lMatHi],
-    [0.46, 1.48, -0.22, 0.6, lMat],
-    [0.12, 1.56, 0.44, 0.48, lMatHi],
-    [-0.18, 2.08, -0.1, 0.52, lMatHi],
+    [0, 1.78, 0, 0.88, lMat],
+    [-0.48, 1.48, 0.25, 0.58, lMatHi],
+    [0.46, 1.52, -0.22, 0.62, lMat],
+    [0.12, 1.6, 0.44, 0.5, lMatHi],
+    [-0.18, 2.15, -0.1, 0.54, lMatHi],
   ];
   for (const [px, py, pz, pr, mat] of puffs) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(pr, 11, 9), mat);
+    const m = new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), mat);
     m.position.set(px, py, pz);
     m.castShadow = true;
     g.add(m);
   }
 
-  // Cute glowing fruit/blossom dots!
-  const bMat = new THREE.MeshStandardMaterial({ color: blossomCol, emissive: blossomCol, emissiveIntensity: 0.5 });
-  const bGeo = new THREE.SphereGeometry(0.14, 7, 6);
-  for (const [bx, by, bz] of [[0.35, 1.78, 0.52], [-0.45, 1.62, 0.48], [0.1, 2.25, 0.3]]) {
+  const bMat = new THREE.MeshStandardMaterial({ color: blossomCol, emissive: blossomCol, emissiveIntensity: 0.45 });
+  const bGeo = new THREE.SphereGeometry(0.14, 6, 6);
+  for (const [bx, by, bz] of [[0.35, 1.82, 0.52], [-0.45, 1.66, 0.48], [0.1, 2.3, 0.3]]) {
     const b = new THREE.Mesh(bGeo, bMat);
     b.position.set(bx, by, bz);
     g.add(b);
   }
+  g.scale.setScalar(scale);
+  return g;
+}
 
+export function buildBush(col = '#49c969', berryCol = '#ff85c4', scale = 1) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.48 });
+  const m1 = new THREE.Mesh(new THREE.SphereGeometry(0.58, 9, 7), mat);
+  m1.position.y = 0.4;
+  m1.scale.set(1.2, 0.85, 1.1);
+  g.add(m1);
+  const m2 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), mat);
+  m2.position.set(0.44, 0.32, 0.14);
+  g.add(m2);
+  const m3 = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), mat);
+  m3.position.set(-0.42, 0.3, -0.1);
+  g.add(m3);
+  const bm = new THREE.MeshStandardMaterial({ color: berryCol, emissive: berryCol, emissiveIntensity: 0.45 });
+  const bg = new THREE.SphereGeometry(0.1, 6, 5);
+  for (const [bx, by, bz] of [[0.18, 0.65, 0.42], [-0.25, 0.55, 0.35], [0.42, 0.48, 0.38]]) {
+    const d = new THREE.Mesh(bg, bm);
+    d.position.set(bx, by, bz);
+    g.add(d);
+  }
   g.scale.setScalar(scale);
   return g;
 }
@@ -481,7 +455,6 @@ function _addFlowerCluster(group, x, topY, z, biomeKey, biome) {
     group.add(m);
   }
 
-  // Cute tiny mossy stone / spotted mini-toadstool beside flowerbed!
   if (biomeKey === 'sunpetal' || biomeKey === 'moonbloom') {
     const mStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.18, 6), new THREE.MeshStandardMaterial({ color: '#fff4df', roughness: 0.5 }));
     mStem.position.set(x + 0.36, topY + 0.09, z - 0.18);
@@ -495,15 +468,11 @@ function _addFlowerCluster(group, x, topY, z, biomeKey, biome) {
   }
 }
 
-/**
- * Handcrafted World Set-Pieces & Landmarks placed in levels3d.js!
- */
 export function buildLandmarkProp(cfg, biome, animatedList) {
   const g = new THREE.Group();
   const kind = cfg.kind;
 
   if (kind === 'arch') {
-    // Grand Gateway Arch with carved pedestals, accent rings, and hanging fairy lanterns!
     const mat = new THREE.MeshStandardMaterial({ color: biome.platformColor, roughness: 0.38 });
     const trimMat = new THREE.MeshStandardMaterial({ color: '#ffe570', emissive: '#a86e10', emissiveIntensity: 0.35, roughness: 0.25 });
     const glow = new THREE.MeshStandardMaterial({ color: biome.groundAccent, emissive: biome.groundAccent, emissiveIntensity: 0.72 });
@@ -530,8 +499,8 @@ export function buildLandmarkProp(cfg, biome, animatedList) {
     keystone.position.y = height + span / 2;
     g.add(keystone);
   } else if (kind === 'waterfall') {
-    // Sparkling animated scrolling-foam waterfall with cliff-lip crest & soft mist puffs!
-    const height = cfg.height || 7.5;
+    // Sparkling terraced hillside waterfall splashing into a sunlit pond right on the ground floor!
+    const height = Math.max(1.2, cfg.y > 0.3 ? cfg.y + 0.1 : 1.4);
     const width = cfg.width || 2.0;
     const wfTex = getWaterfallTexture().clone();
     wfTex.needsUpdate = true;
@@ -541,30 +510,32 @@ export function buildLandmarkProp(cfg, biome, animatedList) {
       emissive: '#1fa8e8',
       emissiveIntensity: 0.45,
       transparent: true,
-      opacity: 0.84,
+      opacity: 0.86,
       roughness: 0.1,
     });
     const sheet = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.26), waterMat);
     sheet.position.y = -height / 2;
     g.add(sheet);
 
-    // Smooth curved waterfall lip at cliff edge
-    const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, width, 10), waterMat);
-    lip.rotation.z = Math.PI / 2;
-    lip.position.set(0, -0.05, -0.05);
-    g.add(lip);
+    // Sparkling splash pond right where the waterfall meets the ground!
+    const pool = new THREE.Mesh(
+      new THREE.CircleGeometry(width * 0.95, 18),
+      new THREE.MeshStandardMaterial({ color: '#4ee8ff', emissive: '#1484c4', emissiveIntensity: 0.45, roughness: 0.1, transparent: true, opacity: 0.84 })
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(0, -height + 0.05, 0.7);
+    g.add(pool);
 
-    const mistMat = new THREE.MeshBasicMaterial({ color: '#f0feff', transparent: true, opacity: 0.62 });
+    const mistMat = new THREE.MeshBasicMaterial({ color: '#f0feff', transparent: true, opacity: 0.65 });
     const mistGroup = new THREE.Group();
     for (let i = 0; i < 5; i++) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.36 + (i % 2) * 0.16, 8, 7), mistMat);
-      puff.position.set((i - 2) * (width * 0.24), -0.08 + (i % 2) * 0.12, 0.18);
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.32 + (i % 2) * 0.12, 8, 7), mistMat);
+      puff.position.set((i - 2) * (width * 0.22), -height + 0.22, 0.3);
       mistGroup.add(puff);
     }
     g.add(mistGroup);
     if (animatedList) animatedList.push({ type: 'waterfall', mesh: mistGroup, sheet, tex: wfTex, phase: cfg.x });
   } else if (kind === 'windmill') {
-    // Charming cottage sky-windmill with stone base, cozy round window, doorway & spinning sails!
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.96, 0.7, 10), new THREE.MeshStandardMaterial({ color: '#9c8c7c', roughness: 0.75 }));
     base.position.y = 0.35;
     g.add(base);
@@ -634,21 +605,13 @@ export function buildLandmarkProp(cfg, biome, animatedList) {
   return g;
 }
 
-/**
- * Builds a radiant Sun / Crescent Moon & glowing Sky Horizon Rings + Aurora!
- */
 export function buildSkyCelestials(biomeKey, biome) {
   const g = new THREE.Group();
-
-  // Radiant Sun or Enchanted Moon high in the vista!
   const isNight = biomeKey === 'glacier' || biomeKey === 'moonbloom' || biomeKey === 'citadel' || biomeKey === 'summit';
   const sunCol = isNight ? '#d8f6ff' : '#fff8c9';
   const haloCol = isNight ? biome.groundAccent : '#ffd452';
 
-  const orb = new THREE.Mesh(
-    new THREE.SphereGeometry(5.5, 16, 12),
-    new THREE.MeshBasicMaterial({ color: sunCol })
-  );
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(5.5, 16, 12), new THREE.MeshBasicMaterial({ color: sunCol }));
   orb.position.set(42, 34, -74);
   g.add(orb);
 
@@ -659,7 +622,6 @@ export function buildSkyCelestials(biomeKey, biome) {
   halo.position.copy(orb.position);
   g.add(halo);
 
-  // Shimmering Rainbow / Aurora Ribbon arching across the sky!
   const ribbonCols = biomeKey === 'glacier' || biomeKey === 'moonbloom'
     ? ['#5effc8', '#78f5ff', '#c57dff']
     : ['#ff85c4', '#ffd452', '#78f5ff'];
@@ -674,4 +636,173 @@ export function buildSkyCelestials(biomeKey, biome) {
   });
 
   return g;
+}
+
+/**
+ * CONTINUOUS GROUND-LEVEL LIVING BIOME WORLD!
+ * Pipo traverses a true lush forest floor, overgrown temple courtyard, snowy pine valley,
+ * twilight mushroom woodland, or obsidian citadel road — surrounded by dense trees, bushes,
+ * mossy boulders, winding dirt/stone paths, streams, hills, mountains, and sunlit clouds!
+ * (Nimbus Archipelago remains the one dreamy sunset sky-cloud kingdom.)
+ */
+export function buildBiomeWorldBackdrop(biomeKey, biome, animatedList, blocks = []) {
+  const world = new THREE.Group();
+  const isSkyRealm = biomeKey === 'nimbus' || biomeKey === 'citadel' || biomeKey === 'summit';
+  const groundY = isSkyRealm ? -7.5 : -0.04;
+
+  // 0. GORGEOUS 2048x512 HAND-PAINTED STORYBOOK PANORAMA BACKDROP CURVING AROUND THE HORIZON!
+  const panoTex = getPaintedPanoramaTexture(biomeKey, biome);
+  const panoMat = new THREE.MeshBasicMaterial({
+    map: panoTex,
+    side: THREE.BackSide,
+    fog: false,
+    depthWrite: false,
+  });
+  // Wide curved panorama cylinder positioned so painted mountains, sunbeams & watercolor clouds shine right above the 3D treeline!
+  const panoCyl = new THREE.Mesh(new THREE.CylinderGeometry(86, 86, 32, 48, 1, true), panoMat);
+  panoCyl.position.set(26, isSkyRealm ? 6.5 : 8.5, -2);
+  world.add(panoCyl);
+
+  // 1. CONTINUOUS GROUND-LEVEL TERRAIN FLOOR SPANNING THE ENTIRE HORIZON!
+  if (isSkyRealm) {
+    const sea = new THREE.Mesh(
+      new THREE.PlaneGeometry(240, 160),
+      new THREE.MeshStandardMaterial({ color: '#fff3e0', emissive: '#e8a88a', emissiveIntensity: 0.25, roughness: 0.9 })
+    );
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set(28, groundY, -8);
+    world.add(sea);
+  } else {
+    const floorTex = getBiomeTopTexture(biomeKey, biome, 46, 32);
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: floorTex,
+      color: new THREE.Color('#ffffff').lerp(new THREE.Color(biome.groundTop), 0.12),
+      roughness: biomeKey === 'glacier' ? 0.25 : 0.68,
+    });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(240, 150), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(28, groundY, -10);
+    floor.receiveShadow = true;
+    world.add(floor);
+
+    // Winding sunlit dirt / sandstone / frost path along the ground-level trail!
+    const pathCol =
+      biomeKey === 'sunpetal' ? '#e0c088' :
+      biomeKey === 'sunken' ? '#d9c49e' :
+      biomeKey === 'glacier' ? '#b8f4ff' :
+      biomeKey === 'moonbloom' ? '#7a4ca8' : '#5e385c';
+    const pathMat = new THREE.MeshStandardMaterial({ color: pathCol, roughness: 0.8 });
+    const patchGeo = new THREE.CircleGeometry(2.3, 14);
+    for (let x = -4; x <= 62; x += 2.2) {
+      const z = Math.sin(x * 0.14) * 1.4;
+      const p = new THREE.Mesh(patchGeo, pathMat);
+      p.rotation.x = -Math.PI / 2;
+      p.scale.set(1.25, 0.9, 1);
+      p.position.set(x, groundY + 0.03, z);
+      p.receiveShadow = true;
+      world.add(p);
+    }
+
+    // Sparkling shallow forest stream / brook meandering gently across the valley floor behind/between clearings!
+    if (biomeKey === 'sunpetal' || biomeKey === 'sunken' || biomeKey === 'moonbloom') {
+      const streamCol = biomeKey === 'moonbloom' ? '#5ef2ff' : '#3ad6f5';
+      const streamMat = new THREE.MeshStandardMaterial({
+        color: streamCol,
+        emissive: '#147eb8',
+        emissiveIntensity: 0.4,
+        roughness: 0.12,
+        transparent: true,
+        opacity: 0.82,
+      });
+      const segGeo = new THREE.CircleGeometry(1.7, 12);
+      for (let x = -22; x <= 84; x += 2.1) {
+        const sz = -8.8 + Math.sin(x * 0.16) * 1.6;
+        const seg = new THREE.Mesh(segGeo, streamMat);
+        seg.rotation.x = -Math.PI / 2;
+        seg.scale.set(1.3, 0.95, 1);
+        seg.position.set(x, groundY + 0.04, sz);
+        world.add(seg);
+      }
+    }
+  }
+
+  // Helper to check if a spot (x, z) is safely outside playable islands/arenas so dense forest wraps RIGHT up to the trail!
+  const isClearOfPlayable = (tx, tz, pad = 2.6) => {
+    for (const b of blocks) {
+      if (Math.abs(tx - b.x) < b.w / 2 + pad && Math.abs(tz - b.z) < b.d / 2 + pad) return false;
+    }
+    return true;
+  };
+
+  // 2. DENSE LIVING FOREST / RUIN / PINE / MUSHROOM WOODLAND SURROUNDING THE TRAIL AT GROUND LEVEL!
+  const bushCol =
+    biomeKey === 'sunpetal' ? '#3ec462' :
+    biomeKey === 'glacier' ? '#62c4d9' :
+    biomeKey === 'moonbloom' ? '#8c32a8' :
+    biomeKey === 'sunken' ? '#52a866' : '#5c2445';
+  const rockMat = new THREE.MeshStandardMaterial({ color: biome.groundSide, roughness: 0.85 });
+  const boulderGeo = new THREE.DodecahedronGeometry(0.85, 0);
+
+  if (!isSkyRealm) {
+    // Rich multi-row ground-level forest wrapping behind the trail (z = -7..-26)
+    for (let row = 0; row < 4; row++) {
+      const baseZ = -7.2 - row * 4.4;
+      const stepX = row === 0 ? 4.4 : 5.2;
+      for (let x = -22; x <= 82; x += stepX) {
+        const jx = x + (hash(x, row, 1) - 0.5) * 2.6;
+        const jz = baseZ + (hash(x, row, 2) - 0.5) * 2.2;
+        if (!isClearOfPlayable(jx, jz, 2.2)) continue;
+
+        const sc = 0.95 + row * 0.2 + hash(x, row, 3) * 0.55;
+        const tree = _makeBiomeTreeOrPillar(biomeKey, biome, sc, Math.floor(Math.abs(x + row)));
+        tree.position.set(jx, groundY, jz);
+        world.add(tree);
+        if (biomeKey === 'sunpetal' && animatedList && (Math.round(x) + row) % 3 === 0) {
+          animatedList.push({ type: 'sway', mesh: tree, phase: jx * 0.5 });
+        }
+
+        // Tuck lush bushes, boulders & wildflowers right around the base of trees!
+        if (row <= 1 && hash(x, row, 7) > 0.35) {
+          const bush = buildBush(bushCol, biome.groundAccent, 0.75 + hash(x, row, 8) * 0.55);
+          bush.position.set(jx + 1.3, groundY, jz + 1.1);
+          world.add(bush);
+        }
+        if (row === 0 && hash(x, row, 11) > 0.55) {
+          const boulder = new THREE.Mesh(boulderGeo, rockMat);
+          boulder.scale.set(1.1, 0.7, 0.95);
+          boulder.position.set(jx - 1.4, groundY + 0.35, jz + 0.9);
+          world.add(boulder);
+        }
+      }
+    }
+
+    // Subtle foreground greenery & bushes framing the bottom edge (z = +8.5..+14) without blocking Pipo!
+    for (let x = -14; x <= 74; x += 6.5) {
+      const fx = x + (hash(x, 99, 1) - 0.5) * 2.5;
+      const fz = 9.2 + (hash(x, 99, 2)) * 4.0;
+      if (!isClearOfPlayable(fx, fz, 2.5)) continue;
+      const bush = buildBush(bushCol, biome.groundAccent, 0.85 + hash(x, 99, 3) * 0.45);
+      bush.position.set(fx, groundY, fz);
+      world.add(bush);
+      if (hash(x, 99, 4) > 0.58) {
+        const fgTree = _makeBiomeTreeOrPillar(biomeKey, biome, 0.85, Math.floor(Math.abs(x)));
+        fgTree.position.set(fx + 1.6, groundY, fz + 2.2);
+        world.add(fgTree);
+      }
+    }
+
+    // Left & Right forest-edge framing trees so the glade feels cozy and continuous!
+    for (const sideX of [-11, -15, 64, 69]) {
+      for (let z = -6; z <= 6; z += 4.2) {
+        if (!isClearOfPlayable(sideX, z, 2.5)) continue;
+        const t = _makeBiomeTreeOrPillar(biomeKey, biome, 1.25, Math.abs(Math.round(sideX + z)));
+        t.position.set(sideX, groundY, z);
+        world.add(t);
+      }
+    }
+  }
+
+  // 3. No clunky low-poly distant cones/spheres needed—the 2048px painted storybook panorama renders
+  //    crisp watercolor mountains, sunlit clouds, aurora, and distant treelines right behind our 3D forest!
+  return world;
 }
