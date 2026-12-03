@@ -52,22 +52,41 @@ window.addEventListener('DOMContentLoaded', () => {
     window.matchMedia?.('(display-mode: standalone)').matches ||
     window.navigator.standalone === true;
 
+  // "Add to Home Screen": the game still runs in the browser, but from its own icon, fullscreen
   const btnInstall = document.getElementById('btn-install-app');
-  const iosTip = document.getElementById('ios-install-tip');
+  const steps = document.getElementById('install-steps');
+  const stepsList = document.getElementById('install-steps-list');
   let deferredPrompt = null;
 
-  if (!isStandalone) {
+  if (!isStandalone && btnInstall && steps) {
     const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (isIOS && iosTip) iosTip.classList.remove('hidden');
+    const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    const setLabel = (text) => { btnInstall.lastChild.textContent = text; };
+
+    // Phones always get the button. Where the browser can install on request it does; where it
+    // cannot (Safari, Firefox, in-app browsers), the button shows how to do it by hand.
+    if (isTouchDevice) btnInstall.classList.remove('hidden');
+    else setLabel('Install App');
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      btnInstall?.classList.remove('hidden');
+      btnInstall.classList.remove('hidden');
     });
 
-    btnInstall?.addEventListener('click', async () => {
-      if (!deferredPrompt) return;
+    const showSteps = () => {
+      const lines = isIOS
+        ? ['Tap the <b>Share</b> button (the square with an arrow) in the browser toolbar.', 'Scroll down and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>.']
+        : ['Open the browser menu (<b>⋮</b> or <b>☰</b>).', 'Tap <b>Add to Home screen</b> or <b>Install app</b>.', 'Confirm with <b>Add</b> or <b>Install</b>.'];
+      stepsList.innerHTML = lines.map((l) => `<li>${l}</li>`).join('');
+      steps.classList.remove('hidden');
+    };
+
+    btnInstall.addEventListener('click', async () => {
+      if (!deferredPrompt) {
+        showSteps();
+        return;
+      }
       deferredPrompt.prompt();
       try {
         const res = await deferredPrompt.userChoice;
@@ -75,10 +94,11 @@ window.addEventListener('DOMContentLoaded', () => {
       } catch {}
       deferredPrompt = null;
     });
+    document.getElementById('btn-install-close')?.addEventListener('click', () => steps.classList.add('hidden'));
 
     window.addEventListener('appinstalled', () => {
-      btnInstall?.classList.add('hidden');
-      iosTip?.classList.add('hidden');
+      btnInstall.classList.add('hidden');
+      steps.classList.add('hidden');
     });
   }
 

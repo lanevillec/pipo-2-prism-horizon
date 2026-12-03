@@ -1,7 +1,8 @@
 {
   "name": "Pipo 2: Prism Horizon",
   "short_name": "Pipo 2",
-  "description": "A 3D stylized blob platformer, puzzle, and branching-evolution adventure.",
+  "description": "A pixel-diorama blob platformer with puzzles and branching evolutions.",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
@@ -9,11 +10,8 @@
   "background_color": "#0b1124",
   "theme_color": "#0b1124",
   "icons": [
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

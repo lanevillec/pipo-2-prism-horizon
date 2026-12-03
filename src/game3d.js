@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONST } from './constants.js';
 import { EVOLUTIONS, ELEMENTS, UPGRADES, xpForLevel } from './evolutions.js';
+import { hintText } from './hints.js';
 import { FxLayer, buildElementShot, particleMotion, particleColors, fxPalette } from './pixel/fx.js';
 import { LEVELS } from './levels3d.js';
 import { getBasicMat, disposeGroup } from './gpuPool.js';
@@ -769,7 +770,7 @@ export class Game3D {
     if (code === 'KeyM') {
       const m = this.audio.toggleMute();
       this.ui.el.btnMute.textContent = m ? 'SFX: OFF' : 'SFX: ON';
-      this.ui.el.btnToggleMutePause.textContent = m ? 'Audio: OFF [M]' : 'Audio: ON [M]';
+      this.ui.el.btnToggleMutePause.textContent = hintText(m ? 'Audio: OFF [M]' : 'Audio: ON [M]');
       return;
     }
     if (this.mode === 'title' || this.mode === 'victory') return;
@@ -829,7 +830,7 @@ export class Game3D {
     if (!this.popupLayer) return;
     const el = document.createElement('div');
     el.className = 'world-popup';
-    el.textContent = text;
+    el.textContent = hintText(text);
     el.style.color = color;
     this.popupLayer.appendChild(el);
     this.popups.push({ el, x, y, z, vy: 2.0, life: 0.85, maxLife: 0.85 });

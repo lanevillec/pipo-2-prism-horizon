@@ -1,3 +1,4 @@
+import { hintText } from './hints.js';
 import { EVOLUTIONS, ELEMENTS, UPGRADES, TIER_PERKS, getVexForm, getVexRoadmap, xpForLevel } from './evolutions.js';
 import { AREAS, LEVELS } from './levels3d.js';
 import { drawBlobAvatar, drawSpeakerPortrait, drawVictoryDuo } from './avatars.js';
@@ -154,7 +155,7 @@ export class UIManager {
     const toggleMute = () => {
       const m = game.audio.toggleMute();
       this.el.btnMute.textContent = m ? 'SFX: OFF' : 'SFX: ON';
-      this.el.btnToggleMutePause.textContent = m ? 'Audio: OFF [M]' : 'Audio: ON [M]';
+      this.el.btnToggleMutePause.textContent = hintText(m ? 'Audio: OFF [M]' : 'Audio: ON [M]');
     };
     this.el.btnMute.addEventListener('click', toggleMute);
     this.el.btnToggleMutePause.addEventListener('click', toggleMute);
@@ -275,7 +276,7 @@ export class UIManager {
   }
 
   showToast(text, durationMs = 3400) {
-    this.el.toast.textContent = text;
+    this.el.toast.textContent = hintText(text);
     this.el.toast.classList.remove('hidden');
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => this.el.toast.classList.add('hidden'), durationMs);
@@ -579,7 +580,7 @@ export class UIManager {
             <span class="pill ${e.badgeClass}">${isCurrent ? 'ACTIVE' : `T${e.tier}`}</span>
           </div>
           <div class="evo-desc">${e.desc}</div>
-          <div class="evo-power">${e.powerSummary}</div>
+          <div class="evo-power">${hintText(e.powerSummary)}</div>
           <div class="evo-card-foot">
             <span class="evo-meta">From: ${pNames || 'Origin'} · Lv.${e.reqLevel} · ${e.costShards} Shards${g.progress.maxUnlockedStage < (e.unlockStage || 0) ? ` · <b style="color:#ffd452">Opens in Realm ${Math.floor(e.unlockStage / 3) + 1}</b>` : ''}</span>
             <div class="evo-action-slot"></div>

@@ -8,8 +8,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Pipo 2" />
-  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <title>Pipo 2: Prism Horizon</title>
 </head>
@@ -105,7 +105,7 @@
           </div>
           <p id="dialogue-text"></p>
           <div class="dialogue-footer">
-            <span class="blink-hint">TAP OR PRESS SPACE ▶</span>
+            <span class="blink-hint"><span class="desktop-only">CLICK OR PRESS SPACE ▶</span><span class="mobile-only">TAP ▶</span></span>
             <button id="btn-skip-dialogue" class="ui-btn xs">Skip</button>
           </div>
         </div>
@@ -128,10 +128,16 @@
         </div>
         <div class="title-sub-actions">
           <button id="btn-difficulty-title" class="ui-btn sm">Mode: Standard</button>
-          <button id="btn-install-app" class="ui-btn sm gold hidden">Install App</button>
+          <button id="btn-install-app" class="ui-btn sm gold hidden"><img src="./icon-192.png" alt="" class="install-icon" />Add to Home Screen</button>
         </div>
-        <div id="ios-install-tip" class="ios-install-tip hidden">
-          <span>Play fullscreen on iPhone/iPad: tap <b>Share</b> → <b>Add to Home Screen</b>!</span>
+        <div id="install-steps" class="install-steps hidden" role="dialog" aria-label="Add Pipo 2 to your home screen">
+          <img src="./icon-192.png" alt="" class="install-steps-icon" />
+          <div class="install-steps-body">
+            <b>Play Pipo 2 like an app</b>
+            <ol id="install-steps-list"></ol>
+            <span class="install-steps-note">It opens fullscreen from its own icon and keeps your save.</span>
+          </div>
+          <button id="btn-install-close" class="ui-btn xs" aria-label="Close">✕</button>
         </div>
         <div class="controls-strip desktop-only">
           <span><b>WASD / Arrows</b> Move 3D</span>
@@ -158,7 +164,7 @@
             <h2 id="evo-modal-title">PRISM EVOLUTION TREE</h2>
             <p id="evo-modal-sub" class="modal-sub">Shape Pipo's 3D form. Vex evolves into your exact opposite element!</p>
           </div>
-          <button id="btn-close-evo" class="ui-btn sm">Close [E]</button>
+          <button id="btn-close-evo" class="ui-btn sm">Close<span class="desktop-only"> [E]</span></button>
         </div>
 
         <div class="evo-tabs">
@@ -195,9 +201,9 @@
           <button id="btn-resume" class="ui-btn sm primary">Resume</button>
         </div>
         <div class="pause-actions">
-          <button id="btn-restart-stage" class="ui-btn">Restart Stage [R]</button>
-          <button id="btn-open-evo-from-pause" class="ui-btn accent">Evolve &amp; Stats [E]</button>
-          <button id="btn-toggle-mute-pause" class="ui-btn">Audio: ON [M]</button>
+          <button id="btn-restart-stage" class="ui-btn">Restart Stage<span class="desktop-only"> [R]</span></button>
+          <button id="btn-open-evo-from-pause" class="ui-btn accent">Evolve &amp; Stats<span class="desktop-only"> [E]</span></button>
+          <button id="btn-toggle-mute-pause" class="ui-btn">Audio: ON</button>
           <button id="btn-difficulty-pause" class="ui-btn">Mode: Standard</button>
           <button id="btn-toggle-touch" class="ui-btn">Touch Pad: AUTO</button>
           <button id="btn-quality" class="ui-btn">Pixels: AUTO</button>
