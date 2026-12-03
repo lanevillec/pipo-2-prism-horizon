@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getBiomeTopTexture, getBiomeSideTexture, getWaterfallTexture, getPaintedPanoramaTexture } from './textures3d.js';
+import { getBiomeTopTexture, getOuterGroundTexture, getBiomeSideTexture, getWaterfallTexture, getPaintedPanoramaTexture } from './textures3d.js';
 import { getBasicMat, getStdMat } from './gpuPool.js';
 
 function hash(x, z, i = 0) {
@@ -202,9 +202,16 @@ export function buildWhimsicalIsland(cfg, biomeKey, biome, animatedList) {
   });
 
   if (!isSkyRealm && topWorldY <= 0.2 && !isIce) {
-    const turfGeo = makeRoundedSlab(w + 0.4, 0.24, d + 0.4, cornerR, 0.08);
+    // Distinct sunlit clearing bordered by a warm natural earthen/stone bevel lip so playable ground reads effortlessly!
+    const rimGeo = makeRoundedSlab(w + 0.62, 0.14, d + 0.62, cornerR + 0.1, 0.06);
+    const rimMesh = new THREE.Mesh(rimGeo, getStdMat(biome.groundSide, 0.82));
+    rimMesh.position.y = h / 2 - 0.16;
+    rimMesh.receiveShadow = true;
+    group.add(rimMesh);
+
+    const turfGeo = makeRoundedSlab(w + 0.36, 0.22, d + 0.36, cornerR, 0.08);
     const turfMesh = new THREE.Mesh(turfGeo, topMat);
-    turfMesh.position.y = h / 2 - 0.12;
+    turfMesh.position.y = h / 2 - 0.1;
     turfMesh.receiveShadow = true;
     group.add(turfMesh);
   } else {
@@ -728,6 +735,13 @@ export function buildBiomeWorldBackdrop(biomeKey, biome, animatedList, blocks = 
   const isSkyRealm = biomeKey === 'nimbus' || biomeKey === 'citadel' || biomeKey === 'summit';
   const groundY = isSkyRealm ? -7.5 : -0.04;
 
+  let maxStageX = 56;
+  for (const b of blocks) {
+    if (b.kind === 'solid_wall') continue;
+    maxStageX = Math.max(maxStageX, b.x + b.w / 2);
+  }
+  const midStageX = Math.max(26, maxStageX * 0.5);
+
   // 1. 2048x512 Painted Storybook Panorama Backdrop curving cleanly behind the distant treeline!
   const panoTex = getPaintedPanoramaTexture(biomeKey, biome);
   const panoMat = new THREE.MeshBasicMaterial({
@@ -736,33 +750,60 @@ export function buildBiomeWorldBackdrop(biomeKey, biome, animatedList, blocks = 
     fog: false,
     depthWrite: false,
   });
-  const panoCyl = new THREE.Mesh(new THREE.CylinderGeometry(86, 86, 34, 48, 1, true), panoMat);
-  panoCyl.position.set(26, isSkyRealm ? 6.5 : 8.8, -2);
+  const panoCyl = new THREE.Mesh(new THREE.CylinderGeometry(98, 98, 36, 48, 1, true), panoMat);
+  panoCyl.position.set(midStageX, isSkyRealm ? 6.5 : 8.8, -2);
   world.add(panoCyl);
 
-  // 2. Continuous Ground-Level Biome Floor + Winding Dirt Trail + Sparkling Brook
+  // 2. Continuous Outer Biome Floor (softly shaded so sunlit playable clearings & trails stand out cleanly!)
   if (isSkyRealm) {
     const sea = new THREE.Mesh(
-      new THREE.PlaneGeometry(240, 160),
+      new THREE.PlaneGeometry(260, 160),
       getStdMat(biomeKey === 'nimbus' ? '#fff3e0' : '#2a1230', 0.9, 0, biomeKey === 'nimbus' ? '#e8a88a' : '#ff4733', 0.25)
     );
     sea.rotation.x = -Math.PI / 2;
-    sea.position.set(28, groundY, -8);
+    sea.position.set(midStageX, groundY, -8);
     world.add(sea);
+
+    // Distinct 3D Background Architecture for Sky Realms (Nimbus golden marble sky-spires / Citadel obsidian monoliths!)
+    const spireCount = 38;
+    const dummy = new THREE.Object3D();
+    const isNimbus = biomeKey === 'nimbus';
+    const baseGeo = isNimbus ? SGEO.ruinShaft : SGEO.spireCone;
+    const gemGeo = SGEO.spireGem;
+    const baseMesh = new THREE.InstancedMesh(baseGeo, getStdMat(isNimbus ? '#fff4dc' : '#261438', 0.42, 0.15), spireCount);
+    const gemMesh = new THREE.InstancedMesh(gemGeo, getStdMat(biome.groundAccent, 0.18, 0.15, biome.groundAccent, 0.8), spireCount);
+    for (let i = 0; i < spireCount; i++) {
+      const sx = -20 + (i % 19) * 6.8 + (hash(i, 1) - 0.5) * 3;
+      const sz = -14 - Math.floor(i / 19) * 18 + (hash(i, 2) - 0.5) * 6;
+      const sc = 1.6 + hash(i, 3) * 1.8;
+      dummy.position.set(sx, groundY + 1.8 * sc, sz);
+      dummy.rotation.set(0, hash(i, 4) * 6, 0);
+      dummy.scale.set(sc * 0.9, sc * 1.4, sc * 0.9);
+      dummy.updateMatrix();
+      baseMesh.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(sx, groundY + 3.8 * sc, sz);
+      dummy.scale.setScalar(sc * 0.85);
+      dummy.updateMatrix();
+      gemMesh.setMatrixAt(i, dummy.matrix);
+    }
+    baseMesh.instanceMatrix.needsUpdate = true;
+    gemMesh.instanceMatrix.needsUpdate = true;
+    world.add(baseMesh, gemMesh);
     return world;
   }
 
-  const floorTex = getBiomeTopTexture(biomeKey, biome, 46, 32);
+  const floorTex = getOuterGroundTexture(biomeKey, biome, 24, 16);
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 170),
+    new THREE.PlaneGeometry(280, 170),
     new THREE.MeshStandardMaterial({
       map: floorTex,
-      color: new THREE.Color('#ffffff').lerp(new THREE.Color(biome.groundTop), 0.1),
-      roughness: biomeKey === 'glacier' ? 0.25 : 0.68,
+      color: '#ffffff',
+      roughness: biomeKey === 'glacier' ? 0.25 : 0.78,
     })
   );
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(28, groundY, -16);
+  floor.position.set(midStageX, groundY, -16);
   floor.receiveShadow = true;
   world.add(floor);
 
@@ -773,7 +814,7 @@ export function buildBiomeWorldBackdrop(biomeKey, biome, animatedList, blocks = 
     biomeKey === 'glacier' ? '#b8f4ff' : '#7a4ca8';
   const pathMat = getStdMat(pathCol, 0.82);
   const patchGeo = new THREE.CircleGeometry(2.3, 12);
-  for (let x = -4; x <= 62; x += 2.2) {
+  for (let x = -4; x <= maxStageX + 6; x += 2.2) {
     const p = new THREE.Mesh(patchGeo, pathMat);
     p.rotation.x = -Math.PI / 2;
     p.scale.set(1.25, 0.9, 1);
@@ -786,7 +827,7 @@ export function buildBiomeWorldBackdrop(biomeKey, biome, animatedList, blocks = 
   if (biomeKey === 'sunpetal' || biomeKey === 'sunken' || biomeKey === 'moonbloom') {
     const streamMat = getStdMat(biomeKey === 'moonbloom' ? '#5ef2ff' : '#3ad6f5', 0.12, 0.1, '#147eb8', 0.4, 0.82);
     const segGeo = new THREE.CircleGeometry(1.75, 10);
-    for (let x = -22; x <= 84; x += 2.1) {
+    for (let x = -22; x <= maxStageX + 28; x += 2.1) {
       const seg = new THREE.Mesh(segGeo, streamMat);
       seg.rotation.x = -Math.PI / 2;
       seg.scale.set(1.3, 0.95, 1);
@@ -811,7 +852,7 @@ export function buildBiomeWorldBackdrop(biomeKey, biome, animatedList, blocks = 
   const depthRows = [-7.2, -11.4, -15.8, -20.5, -25.6, -31.2, -37.2, -43.6, -50.2, -57.0, -64.0];
   depthRows.forEach((baseZ, rIdx) => {
     const xMin = -28 - rIdx * 3;
-    const xMax = 88 + rIdx * 3;
+    const xMax = maxStageX + 34 + rIdx * 3;
     const stepX = rIdx < 3 ? 4.4 : rIdx < 7 ? 5.2 : 6.2;
     for (let x = xMin; x <= xMax; x += stepX) {
       const jx = x + (hash(x, rIdx, 1) - 0.5) * stepX * 0.72;
@@ -831,21 +872,21 @@ export function buildBiomeWorldBackdrop(biomeKey, biome, animatedList, blocks = 
     }
   });
 
-  // Left, right & foreground edge framing (nested right inside the forest!)
-  for (const sideX of [-11.5, -16.5, 64.5, 69.5]) {
+  // Left, right & foreground edge framing (nested right inside the biome!)
+  for (const sideX of [-11.5, -16.5, maxStageX + 5.5, maxStageX + 10.5]) {
     for (let z = -5.5; z <= 6.5; z += 4.2) {
       if (!isClearOfPlayable(sideX, z, 2.4)) continue;
       treeSpots.push({ x: sideX, y: groundY, z, sc: 1.2 + hash(sideX, z) * 0.35, rot: hash(sideX, z, 2) * 6, variant: Math.abs(Math.round(sideX + z)) });
     }
   }
-  for (let x = -14; x <= 74; x += 6.2) {
+  for (let x = -14; x <= maxStageX + 14; x += 6.2) {
     const fx = x + (hash(x, 99, 1) - 0.5) * 2.4;
     const fz = 9.4 + hash(x, 99, 2) * 3.8;
     if (!isClearOfPlayable(fx, fz, 2.5)) continue;
     bushSpots.push({ x: fx, y: groundY, z: fz, sc: 0.85 + hash(x, 99, 3) * 0.45, rot: hash(x, 99, 4) * 6 });
   }
 
-  // Batch ALL forest trees into 3 ultra-fast InstancedMeshes (trunks + lower boughs + upper boughs)!
+  // Batch ALL forest / ruin / crystal / toadstool scenery into ultra-fast InstancedMeshes!
   const dummy = new THREE.Object3D();
   const tmpCol = new THREE.Color();
 
@@ -853,26 +894,27 @@ export function buildBiomeWorldBackdrop(biomeKey, biome, animatedList, blocks = 
     const n = treeSpots.length;
     const isPine = biomeKey === 'glacier';
     const isShroom = biomeKey === 'moonbloom';
+    const isRuin = biomeKey === 'sunken';
 
-    const trunkGeo = isPine ? SGEO.pineTrunk : isShroom ? SGEO.mushStem : SGEO.trunk;
-    const trunkCol = isShroom ? '#fff0dc' : '#7d4d2a';
-    const trunkMesh = new THREE.InstancedMesh(trunkGeo, getStdMat(trunkCol, 0.75), n);
+    const trunkGeo = isPine ? SGEO.pineTrunk : isShroom ? SGEO.mushStem : isRuin ? SGEO.ruinShaft : SGEO.trunk;
+    const trunkCol = isShroom ? '#fff0dc' : isRuin ? '#baa88f' : '#7d4d2a';
+    const trunkMesh = new THREE.InstancedMesh(trunkGeo, getStdMat(trunkCol, isRuin ? 0.62 : 0.75), n);
     trunkMesh.receiveShadow = true;
 
-    const canopyGeo1 = isPine ? SGEO.pineCone : isShroom ? SGEO.mushCap : SGEO.boughA;
-    const canopyGeo2 = isPine ? SGEO.pineCone : isShroom ? SGEO.mushGills : SGEO.boughB;
+    const canopyGeo1 = isPine ? SGEO.pineCone : isShroom ? SGEO.mushCap : isRuin ? SGEO.ruinBase : SGEO.boughA;
+    const canopyGeo2 = isPine ? SGEO.spireGem : isShroom ? SGEO.mushGills : isRuin ? SGEO.ruinRing : SGEO.boughB;
 
     const canopyMat1 = new THREE.MeshStandardMaterial({
       color: '#ffffff',
-      roughness: isShroom ? 0.28 : 0.44,
+      roughness: isShroom ? 0.26 : isRuin ? 0.6 : 0.44,
       emissive: isShroom ? '#541470' : '#0c2e16',
-      emissiveIntensity: isShroom ? 0.35 : 0.1,
+      emissiveIntensity: isShroom ? 0.38 : 0.1,
     });
     const canopyMat2 = new THREE.MeshStandardMaterial({
       color: '#ffffff',
-      roughness: isShroom ? 0.45 : 0.38,
-      emissive: isShroom ? '#241442' : '#143d1f',
-      emissiveIntensity: 0.1,
+      roughness: isPine || isRuin ? 0.22 : isShroom ? 0.45 : 0.38,
+      emissive: isPine ? '#4de8ff' : isRuin ? '#ffd452' : isShroom ? '#241442' : '#143d1f',
+      emissiveIntensity: isPine || isRuin ? 0.65 : 0.1,
     });
 
     const canopyMesh1 = new THREE.InstancedMesh(canopyGeo1, canopyMat1, n);
@@ -880,33 +922,63 @@ export function buildBiomeWorldBackdrop(biomeKey, biome, animatedList, blocks = 
 
     const sunpetalPal = ['#49d46b', '#3bc25f', '#60e677', '#52cf66', '#ff9cd4'];
     const sunpetalHi = ['#75f286', '#5fe078', '#8cf792', '#70e37e', '#ffc7e6'];
-    const sunkenPal = ['#42a862', '#52ba6e', '#389459', '#9c8f78'];
+    const sunkenPal = ['#c9b79c', '#b3a188', '#68a86f'];
     const glacierPal = ['#227a78', '#2b8f8c', '#1e6b6e'];
     const moonPal = ['#ff6ec7', '#78f5ff', '#c26eff', '#ff94d6'];
 
     treeSpots.forEach((sp, i) => {
-      // Trunk
-      dummy.position.set(sp.x, sp.y + (isPine ? 0.5 * sp.sc : isShroom ? 0.82 * sp.sc : 0), sp.z);
-      dummy.rotation.set(0, sp.rot, 0);
-      dummy.scale.set(sp.sc, sp.sc, sp.sc);
-      dummy.updateMatrix();
-      trunkMesh.setMatrixAt(i, dummy.matrix);
+      if (isRuin) {
+        // Ancient Temple Columns + Capital Stones + Glowing Golden Rune Halos (NOT plain trees!)
+        const hM = 0.8 + (sp.variant % 3) * 0.35;
+        dummy.position.set(sp.x, sp.y + 1.0 * sp.sc * hM, sp.z);
+        dummy.rotation.set(0, sp.rot, 0);
+        dummy.scale.set(sp.sc, sp.sc * hM, sp.sc);
+        dummy.updateMatrix();
+        trunkMesh.setMatrixAt(i, dummy.matrix);
 
-      // Lower canopy / mushroom cap / pine lower bough
-      if (isPine) {
-        dummy.position.set(sp.x, sp.y + 1.2 * sp.sc, sp.z);
-        dummy.scale.set(0.95 * sp.sc, 1.1 * sp.sc, 0.95 * sp.sc);
+        dummy.position.set(sp.x, sp.y + 2.05 * sp.sc * hM, sp.z);
+        dummy.scale.set(sp.sc * 1.1, sp.sc, sp.sc * 1.1);
         dummy.updateMatrix();
         canopyMesh1.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(sp.x, sp.y + 1.95 * sp.sc, sp.z);
-        dummy.scale.set(0.66 * sp.sc, 0.95 * sp.sc, 0.66 * sp.sc);
+        dummy.position.set(sp.x, sp.y + 1.45 * sp.sc * hM, sp.z);
+        dummy.rotation.set(Math.PI / 2, 0, sp.rot);
+        dummy.scale.setScalar(sp.sc * 1.15);
+        dummy.updateMatrix();
+        canopyMesh2.setMatrixAt(i, dummy.matrix);
+
+        canopyMesh1.setColorAt(i, tmpCol.set(sunkenPal[sp.variant % sunkenPal.length]));
+        canopyMesh2.setColorAt(i, tmpCol.set('#ffd452'));
+      } else if (isPine) {
+        // Frosted Alpine Pines interleaved with Towering Glowing Sapphire Prism Crystals!
+        const isCrystal = sp.variant % 3 === 0;
+        dummy.position.set(sp.x, sp.y + 0.5 * sp.sc, sp.z);
+        dummy.rotation.set(0, sp.rot, 0);
+        dummy.scale.set(isCrystal ? 0.01 : sp.sc, isCrystal ? 0.01 : sp.sc, isCrystal ? 0.01 : sp.sc);
+        dummy.updateMatrix();
+        trunkMesh.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(sp.x, sp.y + 1.35 * sp.sc, sp.z);
+        dummy.scale.set(isCrystal ? 0.01 : 0.95 * sp.sc, isCrystal ? 0.01 : 1.35 * sp.sc, isCrystal ? 0.01 : 0.95 * sp.sc);
+        dummy.updateMatrix();
+        canopyMesh1.setMatrixAt(i, dummy.matrix);
+
+        // Glowing towering sapphire prism crystal spire!
+        dummy.position.set(sp.x, sp.y + (isCrystal ? 1.55 : 2.25) * sp.sc, sp.z);
+        dummy.scale.set(isCrystal ? 1.45 * sp.sc : 0.55 * sp.sc, isCrystal ? 3.4 * sp.sc : 0.65 * sp.sc, isCrystal ? 1.45 * sp.sc : 0.55 * sp.sc);
         dummy.updateMatrix();
         canopyMesh2.setMatrixAt(i, dummy.matrix);
 
         canopyMesh1.setColorAt(i, tmpCol.set(glacierPal[sp.variant % glacierPal.length]));
-        canopyMesh2.setColorAt(i, tmpCol.set('#d9f8ff'));
+        canopyMesh2.setColorAt(i, tmpCol.set(isCrystal ? '#78f5ff' : '#eefaff'));
       } else if (isShroom) {
+        // Colossal Glowing Moonbloom Toadstools with visible tall cream stalks & luminous gills!
+        dummy.position.set(sp.x, sp.y + 0.82 * sp.sc, sp.z);
+        dummy.rotation.set(0, sp.rot, 0);
+        dummy.scale.set(sp.sc, sp.sc, sp.sc);
+        dummy.updateMatrix();
+        trunkMesh.setMatrixAt(i, dummy.matrix);
+
         dummy.position.set(sp.x, sp.y + 1.6 * sp.sc, sp.z);
         dummy.scale.set(1.05 * sp.sc, 0.64 * sp.sc, 1.05 * sp.sc);
         dummy.updateMatrix();
@@ -920,7 +992,13 @@ export function buildBiomeWorldBackdrop(biomeKey, biome, animatedList, blocks = 
         canopyMesh1.setColorAt(i, tmpCol.set(moonPal[sp.variant % moonPal.length]));
         canopyMesh2.setColorAt(i, tmpCol.set('#f2dcbe'));
       } else {
-        // Sculpted non-spherical leafy oak / woodland boughs!
+        // Sunpetal Forest — sculpted non-spherical oak, tall woodland & sakura blossom trees!
+        dummy.position.set(sp.x, sp.y, sp.z);
+        dummy.rotation.set(0, sp.rot, 0);
+        dummy.scale.set(sp.sc, sp.sc, sp.sc);
+        dummy.updateMatrix();
+        trunkMesh.setMatrixAt(i, dummy.matrix);
+
         const tall = sp.variant % 3 === 0;
         dummy.position.set(sp.x, sp.y + 1.95 * sp.sc, sp.z);
         dummy.scale.set((tall ? 1.05 : 1.26) * sp.sc, 0.74 * sp.sc, (tall ? 1.02 : 1.18) * sp.sc);
@@ -933,12 +1011,9 @@ export function buildBiomeWorldBackdrop(biomeKey, biome, animatedList, blocks = 
         dummy.updateMatrix();
         canopyMesh2.setMatrixAt(i, dummy.matrix);
 
-        const pal1 = biomeKey === 'sunken' ? sunkenPal : sunpetalPal;
-        const pal2 = biomeKey === 'sunken' ? sunkenPal : sunpetalHi;
-        // Occasional blossom tree (1 in 9 in Sunpetal!)
-        const pIdx = biomeKey === 'sunpetal' ? (sp.variant % 9 === 0 ? 4 : sp.variant % 4) : sp.variant % pal1.length;
-        canopyMesh1.setColorAt(i, tmpCol.set(pal1[pIdx]));
-        canopyMesh2.setColorAt(i, tmpCol.set(pal2[pIdx]));
+        const pIdx = sp.variant % 9 === 0 ? 4 : sp.variant % 4;
+        canopyMesh1.setColorAt(i, tmpCol.set(sunpetalPal[pIdx]));
+        canopyMesh2.setColorAt(i, tmpCol.set(sunpetalHi[pIdx]));
       }
     });
 

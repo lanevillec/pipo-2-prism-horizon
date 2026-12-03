@@ -393,9 +393,11 @@ export class UIManager {
     this.el.stageName.textContent = LEVELS[g.stageIndex]?.name || 'Prism Horizon';
 
     const maxHp = g.getMaxHp();
+    const HEART_SVG = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20.5C12 20.5 2 14.2 2 7.2C2 3.8 4.7 1.2 7.8 1.2C9.8 1.2 11.4 2.3 12 3.8C12.6 2.3 14.2 1.2 16.2 1.2C19.3 1.2 22 3.8 22 7.2C22 14.2 12 20.5 12 20.5Z" fill="currentColor" stroke="#ffd8e4" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="7.4" cy="6.4" rx="2.1" ry="1.3" transform="rotate(-28 7.4 6.4)" fill="#ffffff" opacity="0.6"/></svg>';
     let heartsHtml = '';
     for (let i = 0; i < maxHp; i++) {
-      heartsHtml += `<span class="heart ${i < p.hp ? 'full' : ''}"></span>`;
+      const full = i < p.hp;
+      heartsHtml += `<span class="heart ${full ? 'full' : ''}" style="color:${full ? '#ff3b73' : '#59425e'}">${HEART_SVG}</span>`;
     }
     this.el.hearts.innerHTML = heartsHtml;
 
@@ -417,8 +419,9 @@ export class UIManager {
 
     const canEvo = g.hasAvailableEvolution();
     const hasUnspent = prog.skillPoints > 0 || g.hasAvailablePerk();
-    this.el.btnEvo.classList.toggle('pulse-glow', canEvo || hasUnspent);
-    this.el.btnEvo.textContent = canEvo ? '★ EVOLVE!' : prog.skillPoints > 0 ? `Evolve (+${prog.skillPoints})` : 'Evolve';
+    this.el.btnEvo.classList.toggle('evo-ready', canEvo);
+    this.el.btnEvo.classList.toggle('pulse-glow', !canEvo && hasUnspent);
+    this.el.btnEvo.textContent = canEvo ? '★ EVOLVE READY!' : prog.skillPoints > 0 ? `Evolve (+${prog.skillPoints} SP)` : g.hasAvailablePerk() ? '★ Pick Perk!' : 'Evolve';
 
     // Dynamic mobile button labels & cooldown states (just like Pipo 1!)
     const hasPower = g.hasEvoPower();
@@ -488,9 +491,9 @@ export class UIManager {
     );
 
     const tierHeadings = {
-      1: 'TIER 1 — 10 ELEMENTAL PATHS (LV 2 · 4 SHARDS)',
-      2: 'TIER 2 — 20 MASTERY & HYBRID FORMS (LV 4 · 7 SHARDS)',
-      3: 'TIER 3 — 13 ASCENDED SOVEREIGNS & FUSIONS (LV 6 · 9 SHARDS)',
+      1: 'TIER 1 — 10 ELEMENTAL PATHS (LV 2 · 5 SHARDS)',
+      2: 'TIER 2 — 20 MASTERY & HYBRID FORMS (LV 4 · 8 SHARDS)',
+      3: 'TIER 3 — 13 ASCENDED SOVEREIGNS & FUSIONS (LV 6 · 10 SHARDS)',
       4: 'TIER 4 — 10 RADIANT PARAGONS (LV 8 · 10 SHARDS)',
       5: 'TIER 5 — 8 ULTIMATE PRISM APEX FORMS (LV 10 · 10 SHARDS)',
     };

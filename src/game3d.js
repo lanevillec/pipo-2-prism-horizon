@@ -3,7 +3,7 @@ import { CONST } from './constants.js';
 import { EVOLUTIONS, UPGRADES, xpForLevel } from './evolutions.js';
 import { LEVELS } from './levels3d.js';
 import { buildBlobCharacter, buildEnemyModel, buildPropModel, createDropShadow } from './models3d.js';
-import { getBiomeTopTexture, getSpecialBlockTexture } from './textures3d.js';
+import { getBiomeTopTexture, getBiomeSideTexture, getSpecialBlockTexture } from './textures3d.js';
 import { buildWhimsicalIsland, buildLandmarkProp, buildBiomeWorldBackdrop, makeRoundedSlab } from './scenery3d.js';
 import { getBasicMat, getStdMat, disposeGroup } from './gpuPool.js';
 import { Boss3D } from './boss3d.js';
@@ -340,6 +340,7 @@ export class Game3D {
 
   resetCrates() {
     for (const c of this.crates) {
+      if (c.locked) continue;
       c.x = c.homeX;
       c.y = c.homeY + 0.2;
       c.z = c.homeZ;
@@ -614,6 +615,7 @@ export class Game3D {
     // Compute gentle natural forest clearing bounds for Ground-Level Biomes
     let minX = -6, maxX = 60, minZ = -8.5, maxZ = 8.5;
     for (const b of lvl.blocks) {
+      if (b.kind === 'solid_wall') continue;
       minX = Math.min(minX, b.x - b.w / 2 - 2.5);
       maxX = Math.max(maxX, b.x + b.w / 2 + 2.5);
       minZ = Math.min(minZ, b.z - b.d / 2 - 1.5);
@@ -690,7 +692,7 @@ export class Game3D {
       } else {
         const mesh = buildPropModel(eCfg.type, biome.groundAccent);
         mesh.position.set(eCfg.x, eCfg.y, eCfg.z);
-        // Orient every Boost Ring perpendicular to its exact launch trajectory so Pipo flies straight THROUGH it!
+        // Orient Boost Rings along launch trajectory & End-of-Level Portals perpendicular to the incoming trail!
         if (eCfg.type === 'boost_ring') {
           const bvx = eCfg.vx ?? 12;
           const bvy = eCfg.vy ?? 8.5;
@@ -699,6 +701,8 @@ export class Game3D {
           mesh.rotation.order = 'YXZ';
           mesh.rotation.y = Math.atan2(bvx, bvz);
           mesh.rotation.x = -Math.atan2(bvy * 0.25, hSpeed);
+        } else if (eCfg.type === 'portal') {
+          mesh.rotation.y = eCfg.rotY ?? Math.PI / 2;
         }
         this.worldGroup.add(mesh);
         if (eCfg.type === 'relic') this.relicsTotal++;
@@ -849,6 +853,24 @@ export class Game3D {
       });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       group.add(mesh);
+    } else if (kind === 'solid_wall') {
+      // Solid natural stone / temple / glacier barrier wall flanking puzzle gates so gates cannot be walked around!
+      const wallTex = getBiomeSideTexture(this.currentBiomeKey, biome, Math.max(1, d * 0.45), Math.max(1, h * 0.45));
+      const mat = new THREE.MeshStandardMaterial({
+        map: wallTex,
+        color: '#ffffff',
+        roughness: 0.72,
+      });
+      const mesh = new THREE.Mesh(makeRoundedSlab(w, h, d, Math.min(0.42, Math.min(w, d) * 0.35), 0.08), mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      const cap = new THREE.Mesh(
+        makeRoundedSlab(w + 0.16, 0.3, d + 0.16, Math.min(0.42, Math.min(w, d) * 0.35), 0.06),
+        new THREE.MeshStandardMaterial({ color: biome.groundTop, roughness: 0.55 })
+      );
+      cap.position.y = h / 2 - 0.1;
+      group.add(cap);
     } else if (kind.startsWith('gate_')) {
       const col = kind === 'gate_key' ? '#ffd452' : kind === 'gate_b' ? '#ff6b98' : '#4de8ff';
       const mat = new THREE.MeshStandardMaterial({
@@ -861,6 +883,19 @@ export class Game3D {
       });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       group.add(mesh);
+      // Glowing rune bars across the gate face so it reads instantly as a locked puzzle barrier!
+      const barMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        emissive: col,
+        emissiveIntensity: 0.9,
+        roughness: 0.2,
+      });
+      const barGeo = new THREE.BoxGeometry(w + 0.12, 0.14, d + 0.04);
+      for (const frac of [-0.26, 0, 0.26]) {
+        const bar = new THREE.Mesh(barGeo, barMat);
+        bar.position.y = h * frac;
+        group.add(bar);
+      }
     }
 
     group.position.set(x, y, z);
@@ -1026,6 +1061,7 @@ export class Game3D {
 
   // ===== GAIN XP / RESOURCES / DAMAGE =====
   gainXp(amount) {
+    const hadEvo = this.hasAvailableEvolution();
     const mult = 1 + (this.progress.upgrades.fortune || 0) * 0.12;
     this.progress.xp += Math.round(amount * mult);
     let leveled = false;
@@ -1041,8 +1077,12 @@ export class Game3D {
       this.audio.play('levelUp');
       this.spawnBurst(this.player.x, this.player.y + 1, this.player.z, '#ffd452', 22);
       this.spawnPopup(this.player.x, this.player.y + 1.8, this.player.z, `★ LEVEL ${this.progress.level}!`, '#ffe875');
-      this.showToast(`LEVEL UP! Lv ${this.progress.level} (+1 Skill Point) — Press [E] to Evolve/Upgrade!`);
+      this.showToast(`LEVEL UP! Lv ${this.progress.level} (+1 Skill Point) — Press [E] to Upgrade!`);
       this.saveGame();
+    }
+    if (!hadEvo && this.hasAvailableEvolution()) {
+      this.spawnPopup(this.player.x, this.player.y + 2.3, this.player.z, '★ NEW FORM READY! [E]', '#ffe866');
+      this.showToast('★ NEW EVOLUTION UNLOCKED! Tap ★ EVOLVE READY! (or press [E])!', 4800);
     }
   }
 
@@ -1253,6 +1293,8 @@ export class Game3D {
           this.audio.play('gateOpen');
           this.spawnBurst(b.curX, b.curY, b.curZ, '#4de8ff', 14);
           this.showToast('Gate Opened!');
+        } else if (!shouldOpen && b.open) {
+          b.open = false;
         }
         const targetY = b.open ? b.baseY - b.h - 0.5 : b.baseY;
         b.curY += (targetY - b.curY) * Math.min(1, dt * 6);
@@ -1450,8 +1492,9 @@ export class Game3D {
       }
     }
 
-    // Push crates directly by walking into them!
+    // Locked crates stay snapped firmly onto their pressure plates!
     for (const c of this.crates) {
+      if (c.locked) continue;
       const dx = p.x - c.x;
       const dz = p.z - c.z;
       const minD = r + c.half;
@@ -1624,8 +1667,9 @@ export class Game3D {
     if (!isFree) this.audio.play('pulse');
     this.spawnShockwave(p.x, p.y + 0.35, p.z, evo.accent || '#4de8ff', radius, false);
 
-    // Push crates smoothly!
+    // Push unlocked crates smoothly!
     for (const c of this.crates) {
+      if (c.locked) continue;
       const dx = c.x - p.x;
       const dz = c.z - p.z;
       const d = Math.hypot(dx, dz);
@@ -1981,7 +2025,7 @@ export class Game3D {
         pr.mesh.visible = false;
         this.progress.dewdrops++;
         this.dewStreak++;
-        this.gainXp(28);
+        this.gainXp(20);
         this.gainEnergy(8 + ((this.progress.upgrades.aether || 0) >= 2 ? 8 : 0));
         if (this.hasPerk('bloom_mend') && this.dewStreak % 5 === 0) {
           p.hp = Math.min(this.getMaxHp(), p.hp + 1);
@@ -1989,16 +2033,21 @@ export class Game3D {
         this.audio.play('dew');
         this.spawnBurst(pr.x, pr.y, pr.z, '#5ef2ff', 5);
       } else if (pr.type === 'shard' && dist < 1.25) {
+        const hadEvo = this.hasAvailableEvolution();
         pr.collected = true;
         pr.mesh.visible = false;
         this.progress.shards++;
         this.progress.totalShards++;
-        this.gainXp(95);
+        this.gainXp(60);
         this.gainEnergy(25);
         this.audio.play('shard');
         this.spawnBurst(pr.x, pr.y, pr.z, '#d678ff', 14);
         this.spawnPopup(pr.x, pr.y + 0.9, pr.z, '+1 SHARD ★', '#e6a8ff');
-        this.showToast(`+1 Aether Shard! (${this.progress.shards} Shards)`);
+        if (!hadEvo && this.hasAvailableEvolution()) {
+          this.showToast('★ NEW EVOLUTION UNLOCKED! Tap ★ EVOLVE READY! (or press [E])!', 4800);
+        } else {
+          this.showToast(`+1 Aether Shard! (${this.progress.shards} Shards)`);
+        }
       } else if (pr.type === 'berry' && dist < 1.15) {
         pr.collected = true;
         pr.mesh.visible = false;
@@ -2010,7 +2059,7 @@ export class Game3D {
         pr.collected = true;
         pr.mesh.visible = false;
         this.relicsGot++;
-        this.gainXp(120);
+        this.gainXp(85);
         this.audio.play('relic');
         this.spawnBurst(pr.x, pr.y, pr.z, '#ffe566', 18);
         this.showToast(`Horizon Relic ${this.relicsGot}/${this.relicsTotal} collected!`);
@@ -2045,23 +2094,48 @@ export class Game3D {
         this.audio.play('bounce');
         this.spawnShockwave(pr.x, pr.y, pr.z, '#ffd452', 2.8, false);
       } else if (pr.type === 'plate') {
-        let pressed = Math.hypot(dx, dz) < 1.1 && Math.abs(p.y - pr.y) < 0.8;
-        if (!pressed) {
-          for (const c of this.crates) {
-            if (Math.hypot(c.x - pr.x, c.z - pr.z) < 1.15 && Math.abs(c.y - pr.y) < 0.9) {
-              pressed = true;
-              break;
+        // TRUE 3D PUZZLE RULE: Stepping on a Plate with Pipo only holds it down temporarily —
+        // you MUST push a heavy Rune Crate onto the Plate to lock it permanently open!
+        const playerOn = Math.hypot(dx, dz) < 1.05 && Math.abs(p.y - pr.y) < 0.85;
+        let crateOn = false;
+        for (const c of this.crates) {
+          if (Math.hypot(c.x - pr.x, c.z - pr.z) < 1.15 && Math.abs(c.y - pr.y) < 0.95) {
+            crateOn = true;
+            if (!c.locked) {
+              c.locked = true;
+              c.x = pr.x;
+              c.z = pr.z;
+              c.vx = 0;
+              c.vz = 0;
+              c.mesh.position.set(c.x, c.y, c.z);
+              this.audio.play('switch');
+              this.spawnBurst(pr.x, pr.y + 0.8, pr.z, '#5effb4', 16);
+              this.spawnPopup(pr.x, pr.y + 1.5, pr.z, 'PLATE LOCKED!', '#5effb4');
             }
+            break;
           }
         }
-        if (pressed && pr.channel) {
+        const pad = pr.mesh.getObjectByName('pad');
+        if (crateOn && pr.channel) {
           this.channels[pr.channel] = true;
           this.latchedChannels[pr.channel] = true;
-          const pad = pr.mesh.getObjectByName('pad');
           if (pad?.material) {
             pad.material.color.set('#5effb4');
             pad.material.emissive.set('#5effb4');
           }
+        } else if (playerOn && pr.channel) {
+          this.channels[pr.channel] = true;
+          if (pad?.material) {
+            pad.material.color.set('#ffd452');
+            pad.material.emissive.set('#ffd452');
+          }
+          if (pr.cooldown <= 0 && !this.latchedChannels[pr.channel]) {
+            pr.cooldown = 3.5;
+            this.showToast('Push a heavy Rune Crate onto this Plate to lock the Gate open!');
+          }
+        } else if (!this.latchedChannels[pr.channel] && pad?.material) {
+          pad.material.color.set('#ff6b8b');
+          pad.material.emissive.set('#ff6b8b');
         }
       } else if (pr.type === 'altar' && dist < 1.8 && !pr.active && this.hasAvailableEvolution()) {
         pr.active = true;
@@ -2097,7 +2171,7 @@ export class Game3D {
       e.dead = true;
       e.mesh.visible = false;
       e.shadow.visible = false;
-      this.gainXp(65);
+      this.gainXp(45);
       this.gainEnergy(14);
       if ((this.progress.upgrades.fortune || 0) >= 4) {
         this.progress.dewdrops += 2;
@@ -2126,7 +2200,7 @@ export class Game3D {
       e.chill = Math.max(0, e.chill - dt);
       const slow = e.chill > 0 ? 0.55 : 1.0;
 
-      e.phase += dt * (e.kind === 'hopper' ? 2.4 : 1.5) * slow;
+      e.phase += dt * (e.kind === 'hopper' ? 2.8 : 1.85) * slow;
       if (e.kind === 'jelly') {
         e.x = e.homeX + Math.cos(e.phase) * e.range;
         e.y = e.homeY + Math.sin(e.phase * 1.8) * 0.75;
@@ -2135,17 +2209,17 @@ export class Game3D {
         e.mesh.rotation.y = Math.atan2(p.x - e.x, p.z - e.z);
         e.shootCd -= dt * slow;
         const dP = Math.hypot(p.x - e.x, p.z - e.z);
-        if (e.shootCd <= 0 && dP < 14) {
-          e.shootCd = this.isHeroic() ? 1.8 : 2.5;
+        if (e.shootCd <= 0 && dP < 15.5) {
+          e.shootCd = this.isHeroic() ? 1.5 : 2.05;
           const a = Math.atan2(p.x - e.x, p.z - e.z);
-          this.spawnEnemyProjectile(e.x, e.y + 0.65, e.z, Math.sin(a) * 7.5, 0, Math.cos(a) * 7.5, '#c57dff', 0.3);
+          this.spawnEnemyProjectile(e.x, e.y + 0.65, e.z, Math.sin(a) * 8.4, 0, Math.cos(a) * 8.4, '#c57dff', 0.3);
           this.audio.play('shoot');
         }
       } else {
         e.x = e.homeX + Math.sin(e.phase) * e.range;
         e.z = e.homeZ + Math.cos(e.phase * 0.7) * (e.range * 0.5);
         if (e.kind === 'hopper') {
-          e.y = e.homeY + Math.abs(Math.sin(e.phase * 2.2)) * 1.35;
+          e.y = e.homeY + Math.abs(Math.sin(e.phase * 2.2)) * 1.45;
         }
         e.mesh.rotation.y = Math.atan2(Math.cos(e.phase), -Math.sin(e.phase * 0.7));
       }
@@ -2156,17 +2230,22 @@ export class Game3D {
         e.mesh.userData.mat.color.set(e.flash > 0 ? '#ffffff' : e.chill > 0 ? '#8cf2ff' : e.mesh.userData.baseColor);
       }
 
-      // Player vs Enemy collision (Stomp or Dash hit or Damage!)
+      // Player vs Enemy collision (Stomp, Armored Beetle check, Dash hit, or Damage!)
       const dx = p.x - e.x;
       const dz = p.z - e.z;
       const hd = Math.hypot(dx, dz);
       if (hd < 1.05 && Math.abs(p.y - e.y) < 1.1) {
         if (p.vy < -1.0 && p.y > e.y + 0.35) {
-          // Stomp!
           const bounceBoost = this.hasPerk('bouncy_stomp') ? 1.18 : 1.0;
           p.vy = this.getJumpVel() * 0.92 * bounceBoost;
           p.jumpsLeft = this.getEvo().abilities.maxJumps || 1;
-          this._hitEnemy(e, this.rollDamage(1.15));
+          if (e.kind === 'beetle') {
+            this.audio.play('switch');
+            this.spawnPopup(e.x, e.y + 1.2, e.z, 'ARMORED!', '#a6bce0');
+            this._hitEnemy(e, 1);
+          } else {
+            this._hitEnemy(e, this.rollDamage(1.15));
+          }
           if (this.hasPerk('siphon_spark')) this.gainEnergy(6);
           if ((this.progress.upgrades.spring || 0) >= 2 || this.hasPerk('bouncy_stomp')) {
             this.spawnShockwave(e.x, e.y + 0.2, e.z, '#ffd452', 2.8, false);
@@ -2230,7 +2309,7 @@ export class Game3D {
     this.portalLockedByBoss = false;
     this.progress.shards += 3;
     this.progress.totalShards += 3;
-    this.gainXp(260);
+    this.gainXp(180);
     this.saveGame();
 
     if (boss.isFinal) {

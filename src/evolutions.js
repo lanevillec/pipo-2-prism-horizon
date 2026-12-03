@@ -588,9 +588,9 @@ export const EVOLUTIONS = {
 };
 
 const TIER_PACING = {
-  1: { reqLevel: 2, costShards: 4, maxHp: 1, maxDmg: 1, maxSpeed: 10, maxJump: 6 },
-  2: { reqLevel: 4, costShards: 7, maxHp: 2, maxDmg: 2, maxSpeed: 14, maxJump: 8 },
-  3: { reqLevel: 6, costShards: 9, maxHp: 2, maxDmg: 2, maxSpeed: 16, maxJump: 9 },
+  1: { reqLevel: 2, costShards: 5, maxHp: 1, maxDmg: 1, maxSpeed: 10, maxJump: 6 },
+  2: { reqLevel: 4, costShards: 8, maxHp: 2, maxDmg: 2, maxSpeed: 14, maxJump: 8 },
+  3: { reqLevel: 6, costShards: 10, maxHp: 2, maxDmg: 2, maxSpeed: 16, maxJump: 9 },
   4: { reqLevel: 8, costShards: 10, maxHp: 3, maxDmg: 3, maxSpeed: 18, maxJump: 10 },
   5: { reqLevel: 10, costShards: 10, maxHp: 4, maxDmg: 4, maxSpeed: 20, maxJump: 11 },
 };
@@ -842,5 +842,5 @@ export const TIER_PERKS = {
 };
 
 export function xpForLevel(lv) {
-  return Math.floor(420 + (lv - 1) * 60);
+  return Math.floor(540 + (lv - 1) * 75);
 }

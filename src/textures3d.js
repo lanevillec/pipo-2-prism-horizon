@@ -635,3 +635,33 @@ export function getPaintedPanoramaTexture(biomeKey, biome) {
   cache.set(key, tex);
   return tex;
 }
+
+/**
+ * Deeper, softly dappled outer biome floor texture so the playable sunlit trail &
+ * clearings pop cleanly without clashing tile scales!
+ */
+export function getOuterGroundTexture(biomeKey, biome, rx = 18, ry = 14) {
+  return makeCanvasTex(`outer_v1_${biomeKey}`, 256, (ctx, s) => {
+    const r = rng(biomeKey.length * 733 + 19);
+    const base = new THREE.Color(biome.groundTop).multiplyScalar(biomeKey === 'sunpetal' ? 0.78 : 0.8);
+    ctx.fillStyle = base.getStyle();
+    ctx.fillRect(0, 0, s, s);
+
+    // Soft painterly shaded woodland/snow/stone dapples (no competing foreground flowers!)
+    for (let i = 0; i < 28; i++) {
+      const x = r() * s;
+      const y = r() * s;
+      const rad = 18 + r() * 36;
+      const col = r() > 0.5 ? 'rgba(255, 255, 255, 0.08)' : 'rgba(8, 24, 18, 0.14)';
+      tileDraw(ctx, s, x, y, (tx, ty) => {
+        const g = ctx.createRadialGradient(tx, ty, 3, tx, ty, rad);
+        g.addColorStop(0, col);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(tx, ty, rad, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+  }, rx, ry);
+}
