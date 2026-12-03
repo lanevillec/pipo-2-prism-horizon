@@ -1205,3 +1205,139 @@ body.touch-mode .mobile-only { display: flex !important; }
   .heart { width: 11px; height: 11px; }
   .hud-buttons { gap: 4px; }
 }
+
+/* =============================================================================================
+   PIXEL THEME
+   Matches the UI to the pixel-diorama renderer: monospace type, hard-edged bordered panels,
+   flat fills and offset drop shadows in place of glass, blur, gradients and rounded corners.
+   ============================================================================================= */
+:root {
+  --font-display: "Courier New", Consolas, "Lucida Console", monospace;
+  --font-body: "Courier New", Consolas, "Lucida Console", monospace;
+  --panel: #151b2e;
+  --panel-strong: #10162a;
+  --border: #7c95cc;
+  --border-gold: #ffd452;
+  --px-shadow: 4px 4px 0 rgba(4, 8, 22, 0.7);
+}
+
+*:not(.joystick-base):not(.joystick-knob):not(.touch-btn) {
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* The game is two stacked canvases (painted backdrop, then the scene), sized in JS so that
+   every game pixel covers a whole number of screen pixels. */
+#canvas-mount {
+  overflow: hidden;
+  background: #0b1124;
+}
+
+#canvas-mount canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.glass-panel {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  box-shadow: var(--px-shadow), inset 0 0 0 2px #0b1020;
+}
+
+.ui-btn {
+  background: #2a3a66;
+  border: 2px solid #7c95cc;
+  box-shadow: 3px 3px 0 rgba(4, 8, 22, 0.7);
+  text-transform: uppercase;
+  transition: none;
+}
+
+.ui-btn:hover {
+  filter: none;
+  background: #35498a;
+  border-color: #c9d8ff;
+}
+
+.ui-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 rgba(4, 8, 22, 0.7);
+}
+
+.ui-btn.primary {
+  background: #1f8fd6;
+  border-color: #a6f4ff;
+  color: #ffffff;
+}
+
+.ui-btn.primary:hover {
+  background: #2aa6f0;
+}
+
+.pill {
+  border-width: 2px;
+  box-shadow: 2px 2px 0 rgba(4, 8, 22, 0.6);
+}
+
+.world-popup {
+  font-family: var(--font-display);
+  font-size: 16px;
+  text-shadow: 2px 0 0 #0b1020, -2px 0 0 #0b1020, 0 2px 0 #0b1020, 0 -2px 0 #0b1020, 2px 2px 0 #0b1020;
+}
+
+.game-title {
+  text-shadow: 4px 4px 0 #0b1020;
+  letter-spacing: 0.06em;
+}
+
+/* Pixel hearts */
+.heart {
+  width: 18px;
+  height: 16px;
+  opacity: 1;
+  filter: none;
+  transition: none;
+  background: center / contain no-repeat;
+  image-rendering: pixelated;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'%3E%3Cpath fill='%233a2c4a' d='M1 0h2v1h-2zM6 0h2v1h-2zM0 1h4v1h-4zM5 1h4v1h-4zM0 2h9v2h-9zM1 4h7v1h-7zM2 5h5v1h-5zM3 6h3v1h-3zM4 7h1v1h-1z'/%3E%3C/svg%3E");
+}
+
+.heart.full {
+  opacity: 1;
+  filter: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff3b73' d='M1 0h2v1h-2zM6 0h2v1h-2zM0 1h4v1h-4zM5 1h4v1h-4zM0 2h9v2h-9zM1 4h7v1h-7zM2 5h5v1h-5zM3 6h3v1h-3zM4 7h1v1h-1z'/%3E%3Cpath fill='%23ffc2d4' d='M1 1h2v1h-2zM1 2h1v1h-1z'/%3E%3Cpath fill='%23b3204d' d='M7 3h1v1h-1zM6 4h1v1h-1zM5 5h1v1h-1zM4 6h1v1h-1z'/%3E%3C/svg%3E");
+}
+
+.hud-avatar,
+.evo-avatar-canvas,
+#portrait-canvas,
+.victory-canvas {
+  image-rendering: pixelated;
+  background: #0f1c33;
+  border: 2px solid var(--border);
+}
+
+.touch-btn,
+.joystick-base,
+.joystick-knob {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* The title diorama is the backdrop: keep it bright, with only a soft fade behind the card */
+#title-screen {
+  background: linear-gradient(180deg, rgba(6, 10, 24, 0) 0%, rgba(6, 10, 24, 0) 50%, rgba(6, 10, 24, 0.35) 100%);
+}
+
+/* Evolution and rival portraits: shown at whole multiples of their 48px art */
+.evo-avatar-canvas { width: 96px; height: 96px; image-rendering: pixelated; flex: 0 0 auto; }
+.evo-avatar-canvas.lg { width: 144px; height: 144px; }

@@ -1,22 +1,33 @@
 import * as THREE from 'three';
 import { CONST } from './constants.js';
-import { EVOLUTIONS, UPGRADES, xpForLevel } from './evolutions.js';
+import { EVOLUTIONS, ELEMENTS, UPGRADES, xpForLevel } from './evolutions.js';
+import { FxLayer, buildElementShot, particleMotion, particleColors, fxPalette } from './pixel/fx.js';
 import { LEVELS } from './levels3d.js';
-import { buildBlobCharacter, buildEnemyModel, buildPropModel, createDropShadow } from './models3d.js';
-import { getBiomeTopTexture, getBiomeSideTexture, getSpecialBlockTexture } from './textures3d.js';
-import { buildWhimsicalIsland, buildLandmarkProp, buildBiomeWorldBackdrop, makeRoundedSlab } from './scenery3d.js';
-import { getBasicMat, getStdMat, disposeGroup } from './gpuPool.js';
+import { getBasicMat, disposeGroup } from './gpuPool.js';
 import { Boss3D } from './boss3d.js';
 import { getStageIntroDialogue, getBossDialogue, getFinalPhaseDialogue } from './story.js';
+import { PPU, KY, computeInternalSize, applyOblique, aimCamera, snapTarget, screenY } from './pixel/view.js';
+import { artKeyFor, ART_BIOMES, BG_HEIGHT } from './pixel/palette.js';
+import { drawBackground } from './pixel/pixelArt.js';
+import {
+  buildBlobSprite, buildEnemySprite, buildPropSprite, createPixelShadow, buildProjectileSprite,
+  particleGeometry, applySnap, tickSharedSprites, releaseSharedSprites,
+} from './pixel/sprites.js';
+import { buildPixelBlock, buildPixelCrate, buildWater } from './pixel/blocks.js';
+import { scatterIslandDecor, buildLandmark } from './pixel/decor.js';
+import { drawHorizonBackdrop } from './pixel/backdrop.js';
 
-const PARTICLE_GEO = new THREE.SphereGeometry(0.14, 6, 6);
-PARTICLE_GEO.userData.shared = true;
-const RING_GEO = new THREE.RingGeometry(0.75, 1.0, 28);
-RING_GEO.userData.shared = true;
-const PROJ_PLAYER_GEO = new THREE.OctahedronGeometry(0.32, 0);
-PROJ_PLAYER_GEO.userData.shared = true;
-const PROJ_ENEMY_GEO = new THREE.SphereGeometry(0.34, 10, 8);
-PROJ_ENEMY_GEO.userData.shared = true;
+const PARTICLE_GEO = particleGeometry();
+
+// Plank decks, lifts and crumbling logs are thin: Pipo lands on them but passes through from
+// below and from the side, so a deck overhead never blocks a jump.
+const isDeck = (b) => b.kind === 'platform' || b.kind === 'moving' || b.kind === 'crumble';
+
+// Realms whose islands stand in water. The others float over open sky.
+const WATER_REALMS = new Set(['sunpetal', 'sunken', 'glacier', 'moonbloom']);
+const SEA_Y = -1.5;
+// Rows of game pixels to aim for at each "Pixels" setting
+const TARGET_ROWS = { auto: 270, high: 340, eco: 216 };
 
 export class Game3D {
   constructor(mountEl, input, audio, ui) {
@@ -32,39 +43,22 @@ export class Game3D {
     this.progress = this._loadSave() || this._createFreshProgress();
 
     // Three.js Renderer
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    // Pixel pipeline: the scene renders at roughly 270 rows and is scaled up by a whole number
+    // of device pixels. Nothing is lit or anti-aliased; all shading is painted into the art.
+    this.bgCanvas = document.createElement('canvas');
+    this.bgCtx = this.bgCanvas.getContext('2d');
+    mountEl.appendChild(this.bgCanvas);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setClearColor(0x000000, 0);
     mountEl.appendChild(this.renderer.domElement);
+    this.internalW = 480;
+    this.internalH = 270;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(48, 16 / 9, 0.2, 220);
-
-    // Lighting
-    this.hemiLight = new THREE.HemisphereLight('#b5e4ff', '#31446b', 1.15);
-    this.scene.add(this.hemiLight);
-
-    this.sunLight = new THREE.DirectionalLight('#fff7dc', 1.45);
-    this.sunLight.position.set(16, 28, 18);
-    this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
-    this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 90;
-    const sc = 24;
-    this.sunLight.shadow.camera.left = -sc;
-    this.sunLight.shadow.camera.right = sc;
-    this.sunLight.shadow.camera.top = sc;
-    this.sunLight.shadow.camera.bottom = -sc;
-    this.sunLight.shadow.bias = -0.001;
-    this.scene.add(this.sunLight);
-    this.scene.add(this.sunLight.target);
-
-    // Warm studio rim-fill light so shadows on Pipo & islands stay soft, luminous, and toy-like!
-    this.rimLight = new THREE.DirectionalLight('#ffd6f0', 0.55);
-    this.rimLight.position.set(-18, 12, -16);
-    this.scene.add(this.rimLight);
+    this.camera = new THREE.OrthographicCamera(-15, 15, 8.4, -8.4, 1, 120);
+    this.artKey = 'meadow';
+    this.seaY = null;
 
     // Floating 3D-projected popup layer (+Dew, +Shard, DMG, CRIT!, LEVEL UP!)
     this.popupLayer = document.getElementById('popup-layer');
@@ -72,46 +66,15 @@ export class Game3D {
     this._projVec = new THREE.Vector3();
     this.footstepCd = 0;
 
-    // Sky Dome Gradient
-    this.skyUniforms = {
-      topColor: { value: new THREE.Color('#1c569e') },
-      midColor: { value: new THREE.Color('#4da6e8') },
-      botColor: { value: new THREE.Color('#b6f2ff') },
-    };
-    const skyGeo = new THREE.SphereGeometry(140, 24, 16);
-    const skyMat = new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      uniforms: this.skyUniforms,
-      vertexShader: `
-        varying vec3 vPos;
-        void main() {
-          vPos = position;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 topColor;
-        uniform vec3 midColor;
-        uniform vec3 botColor;
-        varying vec3 vPos;
-        void main() {
-          float h = normalize(vPos).y;
-          vec3 col = h >= 0.0
-            ? mix(midColor, topColor, pow(clamp(h, 0.0, 1.0), 0.72))
-            : mix(midColor, botColor, clamp(-h * 2.2, 0.0, 1.0));
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    });
-    this.skyMesh = new THREE.Mesh(skyGeo, skyMat);
-    this.scene.add(this.skyMesh);
-
     // World Containers
     this.worldGroup = new THREE.Group();
     this.scene.add(this.worldGroup);
     this.vfxGroup = new THREE.Group();
     this.scene.add(this.vfxGroup);
+    this.fx = new FxLayer(this.vfxGroup);
+    this.hitStop = 0;
+    this.flashAmt = 0;
+    this.flashEl = null;
 
     // Runtime stage entities
     this.blocks = [];
@@ -122,9 +85,8 @@ export class Game3D {
     this.enemyProjectiles = [];
     this.particles = [];
     this.shockwaves = [];
-    this.clouds = [];
-    this.ambientMotes = [];
     this.animatedScenery = [];
+    this.water = null;
     this.currentBiomeKey = 'sunpetal';
     this.boss = null;
     this.channels = { a: false, b: false };
@@ -136,19 +98,20 @@ export class Game3D {
     this.dewStreak = 0;
     this.portalLockedByBoss = false;
     this.voidY = -10;
+    this.killY = -10;
+    this.horizonZ = -14;
 
-    // Camera state
-    this.camPos = new THREE.Vector3(0, 9, 13);
+    // Camera state: the point the view is centred on, eased toward the player
     this.camLook = new THREE.Vector3(0, 1, 0);
-    this.camYaw = 0; // Gentle auto-camera yaw (0 = looking from +Z toward -Z, course flows +X!)
+    this.camFloorY = 0;
+    this._camSnap = { x: 0, y: 0, z: 0 };
     this.screenShake = 0;
 
-    // Player runtime state & 3D Rig
+    // Player runtime state & sprite
     this.player = this._createPlayerState(0, 1, 0);
     this.playerRig = null;
-    this.playerShadow = createDropShadow(CONST.PLAYER_RADIUS, '#4de8ff');
+    this.playerShadow = createPixelShadow(CONST.PLAYER_RADIUS);
     this.scene.add(this.playerShadow);
-    this.aegisMesh = null;
     this._rebuildPlayerRig();
 
     // Global keyboard shortcuts
@@ -172,6 +135,9 @@ export class Game3D {
       tierPerks: { 1: null, 2: null, 3: null, 4: null, 5: null },
       maxUnlockedStage: 0,
       currentStage: 0,
+      // Aether Shards are one-time finds: which stage shards and guardian rewards are banked
+      foundShards: {},
+      bossShards: {},
       playSeconds: 0,
       difficulty: 'standard',
       seenStageIntros: {},
@@ -219,15 +185,20 @@ export class Game3D {
   resize() {
     const w = this.mountEl.clientWidth || window.innerWidth;
     const h = this.mountEl.clientHeight || window.innerHeight;
-    const aspect = w / Math.max(1, h);
-    const maxDpr = this.quality === 'eco' ? 1.2 : this.quality === 'high' ? 2.0 : (Math.min(w, h) < 760 ? 1.5 : 2.0);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-    this.renderer.setSize(w, h, false);
-    this.renderer.shadowMap.enabled = this.quality !== 'eco';
-    // Portrait-adaptive FOV: widens smoothly on narrow phone screens so horizontal platforming stays generous!
-    this.camera.fov = aspect < 1 ? Math.min(64, 48 + (1 - aspect) * 32) : 48;
-    this.camera.aspect = aspect;
-    this.camera.updateProjectionMatrix();
+    const size = computeInternalSize(w, h, window.devicePixelRatio || 1, TARGET_ROWS[this.quality] || 270);
+    this.internalW = size.w;
+    this.internalH = size.h;
+
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(size.w, size.h, false);
+    this.bgCanvas.width = size.w;
+    this.bgCanvas.height = size.h;
+    this.bgCtx.imageSmoothingEnabled = false;
+    for (const el of [this.bgCanvas, this.renderer.domElement]) {
+      el.style.width = `${size.cssW}px`;
+      el.style.height = `${size.cssH}px`;
+    }
+    applyOblique(this.camera, size.w, size.h);
   }
 
   getEvo() {
@@ -358,6 +329,7 @@ export class Game3D {
     const target = EVOLUTIONS[targetId];
     if (!target || target.id === cur.id) return false;
     if (!target.parents.includes(cur.id)) return false;
+    if (this.progress.maxUnlockedStage < (target.unlockStage || 0)) return false;
     return this.progress.level >= target.reqLevel && this.progress.shards >= target.costShards;
   }
 
@@ -382,8 +354,15 @@ export class Game3D {
     this.player.energy = this.getMaxEnergy();
     this._rebuildPlayerRig();
     this.audio.play('evolve');
-    this.spawnBurst(this.player.x, this.player.y + 0.8, this.player.z, target.accent, 28);
-    this.spawnShockwave(this.player.x, this.player.y + 0.2, this.player.z, target.body, 4.5, false);
+    // The new element announces itself
+    const el = this.getElement();
+    const pl = this.player;
+    this.fx.pillar(el, pl.x, pl.y, pl.z - 0.05, { life: 0.9 });
+    this.fx.burst(el, pl.x, pl.y + 0.8, pl.z, { size: 96, life: 0.55 });
+    this.spawnShockwave(pl.x, pl.y + 0.05, pl.z, target.body, 4.5, false, el);
+    this.spawnBurst(pl.x, pl.y + 0.8, pl.z, target.accent, 30, el);
+    this.flashScreen(fxPalette(el).hi, 0.4);
+    this.screenShake = Math.max(this.screenShake, 0.3);
     this.showToast(`Evolved into ${target.name}! Check Tier Perks & Rival Vex!`);
     this.saveGame();
     return true;
@@ -436,32 +415,20 @@ export class Game3D {
   _rebuildPlayerRig() {
     if (this.playerRig) {
       this.scene.remove(this.playerRig.root);
+      this.playerRig.dispose();
     }
-    const evo = this.getEvo();
-    this.playerRig = buildBlobCharacter(evo, false, 1.0);
+    this.playerRig = buildBlobSprite(this.getEvo(), false, 1.0);
     this.playerRig.root.position.set(this.player.x, this.player.y, this.player.z);
+    this.playerRig.update(this.time, { facing: 1 });
     this.scene.add(this.playerRig.root);
-
-    // Optional Aegis Shield dome
-    const aegisMat = new THREE.MeshBasicMaterial({
-      color: evo.accent || '#78f5ff',
-      wireframe: true,
-      transparent: true,
-      opacity: 0.45,
-    });
-    this.aegisMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 1), aegisMat);
-    this.aegisMesh.position.y = 0.55;
-    this.aegisMesh.visible = false;
-    this.playerRig.root.add(this.aegisMesh);
-
-    if (this.playerShadow?.userData?.ringMat) {
-      this.playerShadow.userData.ringMat.color.set(evo.body || '#4de8ff');
-    }
   }
 
   _clearWorld() {
     disposeGroup(this.worldGroup);
+    this.fx.clear();
     disposeGroup(this.vfxGroup);
+    releaseSharedSprites();
+    this.water = null;
     for (const pop of this.popups) pop.el.remove();
     this.popups = [];
     if (this.boss) {
@@ -476,106 +443,118 @@ export class Game3D {
     this.enemyProjectiles = [];
     this.particles = [];
     this.shockwaves = [];
-    this.clouds = [];
-    this.ambientMotes = [];
     this.animatedScenery = [];
   }
 
+  /** Picks the realm's art set and, in water realms, floods the space between the islands. */
   _applyBiomeAtmosphere(biomeKey, stageBlocks = []) {
     this.currentBiomeKey = biomeKey;
-    const b = CONST.BIOMES[biomeKey] || CONST.BIOMES.sunpetal;
-    this.skyUniforms.topColor.value.set(b.skyTop);
-    this.skyUniforms.midColor.value.set(b.skyMid);
-    this.skyUniforms.botColor.value.set(b.skyBot);
-    // Soft horizon mist blends distant instanced trees seamlessly into the 2048px painted panorama!
-    this.scene.fog = new THREE.FogExp2(b.fogColor, 0.0085);
-    this.hemiLight.color.set(b.ambientColor);
-    this.sunLight.color.set(b.sunColor);
+    this.artKey = artKeyFor(biomeKey);
+    this.seaY = WATER_REALMS.has(biomeKey) ? SEA_Y : null;
 
-    // LUSH GROUND-LEVEL LIVING BIOME + 2048px HAND-PAINTED STORYBOOK PANORAMA BACKDROP!
-    this.worldGroup.add(buildBiomeWorldBackdrop(biomeKey, b, this.animatedScenery, stageBlocks));
+    let minX = -8;
+    let maxX = 8;
+    let minZ = -6;
+    for (const b of stageBlocks) {
+      minX = Math.min(minX, b.x - b.w / 2);
+      maxX = Math.max(maxX, b.x + b.w / 2);
+      minZ = Math.min(minZ, b.z - b.d / 2);
+    }
+    // World depth at which the painted background's horizon sits
+    this.horizonZ = Math.min(-12, minZ - 4);
 
-    // Plush low mist/clouds hovering softly in Nimbus Archipelago (the sky-cloud realm!)
-    if (biomeKey === 'nimbus') {
-      const cloudMat = new THREE.MeshStandardMaterial({
-        color: b.skyBot,
-        emissive: b.skyMid,
-        emissiveIntensity: 0.18,
-        roughness: 0.9,
-        transparent: true,
-        opacity: 0.85,
-      });
-      const puffGeo = new THREE.SphereGeometry(2.6, 10, 8);
-      for (let i = 0; i < 20; i++) {
-        const cg = new THREE.Group();
-        for (let p = 0; p < 3; p++) {
-          const m = new THREE.Mesh(puffGeo, cloudMat);
-          m.scale.set(1.4 - p * 0.2, 0.55, 1.15);
-          m.position.set((p - 1) * 2.2, p === 1 ? 0.5 : 0, (p % 2) * 0.6);
-          cg.add(m);
-        }
-        cg.position.set(-16 + i * 6.8 + (Math.random() - 0.5) * 4, -6.5 - Math.random() * 3.0, -24 + Math.random() * 44);
-        this.worldGroup.add(cg);
-        this.clouds.push({ mesh: cg, baseX: cg.position.x, speed: 0.4 + Math.random() * 0.5 });
+    if (this.seaY != null) {
+      this.water = buildWater(this.artKey, minX - 44, maxX + 44, this.seaY, this.horizonZ, 30);
+      if (this.water) {
+        this.worldGroup.add(this.water.mesh);
+        this.horizonZ = this.water.farZ;
       }
     }
+  }
 
-    // Floating Biome Ambient Sparkles (sun-pollen / snow / fireflies / embers!)
-    const moteMat = new THREE.MeshBasicMaterial({ color: b.particles || '#ffe77a', transparent: true, opacity: 0.78 });
-    const moteGeo = new THREE.OctahedronGeometry(0.11, 0);
-    for (let i = 0; i < 36; i++) {
-      const m = new THREE.Mesh(moteGeo, moteMat);
-      const bx = -8 + Math.random() * 72;
-      const by = 0.8 + Math.random() * 9.5;
-      const bz = -12 + Math.random() * 24;
-      m.position.set(bx, by, bz);
-      this.worldGroup.add(m);
-      this.ambientMotes.push({
-        mesh: m,
-        bx, by, bz,
-        phase: Math.random() * Math.PI * 2,
-        fall: biomeKey === 'glacier',
-        rise: biomeKey === 'citadel' || biomeKey === 'summit',
-      });
+  _addLandmark(cfg) {
+    if (cfg.kind === 'arch') {
+      this._addArch(cfg);
+      return;
     }
+    const lm = buildLandmark(cfg, this.artKey, this.seaY);
+    if (!lm) return;
+    this.worldGroup.add(lm.object);
+    if (lm.update) this.animatedScenery.push(lm);
+  }
+
+  /** A stone arch across the path: two solid pillars and a lintel. Gates already have walls. */
+  _addArch(cfg) {
+    if (this.blocks.some((b) => b.kind.startsWith('gate_') && Math.abs(b.baseX - cfg.x) < 1.5)) return;
+    const half = (cfg.span || 4) / 2 + 0.375;
+    const h = cfg.height || 3.2;
+    // Only build it where both feet land on solid ground
+    const grounded = (z) => this.blocks.some((b) =>
+      !b.decor && Math.abs(b.baseY + b.h / 2 - cfg.y) < 0.3 &&
+      Math.abs(cfg.x - b.baseX) < b.w / 2 - 0.3 && Math.abs(z - b.baseZ) < b.d / 2 - 0.3);
+    if (!grounded(cfg.z - half) || !grounded(cfg.z + half)) return;
+    const pillar = { x: cfg.x, y: cfg.y + h / 2, w: 0.75, h, d: 0.75, kind: 'solid_wall', decor: true };
+    this._addBlock({ ...pillar, z: cfg.z - half });
+    this._addBlock({ ...pillar, z: cfg.z + half });
+    // The lintel is scenery: Pipo can jump through the archway without bumping their head
+    this._addBlock({
+      x: cfg.x, y: cfg.y + h + 0.25, z: cfg.z, w: 1.0, h: 0.5, d: half * 2 + 1.0,
+      kind: 'solid_wall', decor: true, passable: true,
+    });
   }
 
   _buildTitleDiorama() {
     this._clearWorld();
-    const b = CONST.BIOMES.sunpetal;
-    const dioramaBlocks = [
-      { x: 0, y: -1.4, z: 0, w: 9.5, h: 2.8, d: 9.0, kind: 'island' },
-    ];
-    this._applyBiomeAtmosphere('sunpetal', dioramaBlocks);
-    this._addBlock(dioramaBlocks[0], b);
+    const island = { x: 0, y: -1.3, z: 0, w: 12, h: 2.6, d: 8, kind: 'island' };
+    this._applyBiomeAtmosphere('sunpetal', [island]);
+    this._addBlock(island);
 
-    const titleMarks = [
-      { kind: 'windmill', x: -3.4, y: 0, z: -2.8, rotY: 0.4 },
-      { kind: 'butterfly', x: -1.6, y: 1.6, z: 1.2, color: '#ff9ce6' },
-      { kind: 'butterfly', x: 2.0, y: 1.9, z: -0.6, color: '#ffe55c' },
-      { kind: 'signpost', x: -2.6, y: 0, z: 2.2, rotY: 0.4 },
+    const marks = [
+      { kind: 'windmill', x: -3.6, y: 0, z: -2.4 },
+      { kind: 'signpost', x: 4.0, y: 0, z: 2.2 },
+      { kind: 'butterfly', x: -1.2, y: 1.6, z: 1.0, color: '#ff9ce6' },
+      { kind: 'butterfly', x: 2.4, y: 1.9, z: -0.8, color: '#ffe55c' },
     ];
-    for (const lm of titleMarks) {
-      this.worldGroup.add(buildLandmarkProp(lm, b, this.animatedScenery));
+    for (const lm of marks) this._addLandmark(lm);
+
+    const props = [
+      ['altar', 3.4, 0, -1.4],
+      ['shard', -0.8, 1.7, -2.2],
+      ['bounce', 1.8, 0, 2.0],
+    ];
+    for (const [type, x, y, z] of props) {
+      const m = buildPropSprite(type);
+      m.position.set(x, y, z);
+      this.worldGroup.add(m);
     }
+    scatterIslandDecor(this.worldGroup, island, this.artKey, [
+      ...marks,
+      ...props.map(([, x, , z]) => ({ x, z })),
+      { x: 0.4, z: -1.4 },
+    ]);
 
-    const altar = buildPropModel('altar');
-    altar.position.set(2.9, 0, -2.0);
-    this.worldGroup.add(altar);
-    const shard = buildPropModel('shard');
-    shard.position.set(-1.6, 1.4, -2.2);
-    this.worldGroup.add(shard);
-    const bounce = buildPropModel('bounce');
-    bounce.position.set(2.8, 0, 2.0);
-    this.worldGroup.add(bounce);
-
-    this.player.x = 0;
+    this.player.x = 0.4;
     this.player.y = 0;
-    this.player.z = 0.7;
-    this.player.yaw = 0.25;
-    this.playerRig.root.position.set(0, 0, 0.7);
-    this.playerShadow.position.set(0, 0.04, 0.7);
+    this.player.z = -1.4;
+    this.playerRig.root.position.set(0.4, 0, -1.4);
+    this.playerShadow.visible = true;
+    this.playerShadow.scale.setScalar(1);
+    this.playerShadow.position.set(0.4, 0.03, -1.4);
+    this._frameTitle();
     this.audio.playMusic('title');
+  }
+
+  /** Centres the title island in the space above the title card, whatever the window shape. */
+  _frameTitle() {
+    const card = document.querySelector('#title-screen .title-card');
+    const cardCss = (card && card.offsetHeight) || 330;
+    const cssPerPx = (parseFloat(this.renderer.domElement.style.height) || this.internalH) / this.internalH;
+    const freeRows = Math.max(40, this.internalH - (cardCss + 30) / cssPerPx);
+    // The island and its windmill are centred a little above y = 0. In a short window the card
+    // overlaps the island's front edge instead of pushing the windmill off the top.
+    const centred = 0.4 - (this.internalH - freeRows) / (2 * PPU);
+    const keepTopVisible = (84 - this.internalH / 2) / PPU;
+    this.camLook.set(0, Math.max(centred, keepTopVisible), 0);
   }
 
   startNewGame() {
@@ -610,43 +589,31 @@ export class Game3D {
     const biome = CONST.BIOMES[lvl.biome] || CONST.BIOMES.sunpetal;
     this._applyBiomeAtmosphere(lvl.biome, lvl.blocks);
 
-    // Determine whether this stage is a continuous Ground-Level Biome or a Sky-Island Biome!
-    this.isGroundBiome = (lvl.biome === 'sunpetal' || lvl.biome === 'sunken' || lvl.biome === 'glacier' || lvl.biome === 'moonbloom');
-    // Compute gentle natural forest clearing bounds for Ground-Level Biomes
-    let minX = -6, maxX = 60, minZ = -8.5, maxZ = 8.5;
-    for (const b of lvl.blocks) {
-      if (b.kind === 'solid_wall') continue;
-      minX = Math.min(minX, b.x - b.w / 2 - 2.5);
-      maxX = Math.max(maxX, b.x + b.w / 2 + 2.5);
-      minZ = Math.min(minZ, b.z - b.d / 2 - 1.5);
-      maxZ = Math.max(maxZ, b.z + b.d / 2 + 1.5);
-    }
-    this.groundBounds = { minX, maxX, minZ, maxZ };
+    // Falling into the water (or off a sky island) costs a heart and returns Pipo to the checkpoint
+    this.killY = this.seaY != null ? this.seaY - 0.45 : this.voidY;
 
-    // Build all 3D blocks/islands/gates
-    for (const bCfg of lvl.blocks) {
-      this._addBlock(bCfg, biome);
-    }
+    // Build all blocks: islands, platforms, walls, gates
+    for (const bCfg of lvl.blocks) this._addBlock(bCfg);
 
-    // Build handcrafted architectural Landmarks (arches, waterfalls, windmills, signposts, butterflies!)
-    if (lvl.landmarks) {
-      for (const lm of lvl.landmarks) {
-        this.worldGroup.add(buildLandmarkProp(lm, biome, this.animatedScenery));
-      }
-    }
-    // Always add a few cheerful biome butterflies/fireflies fluttering around the course!
+    // Hand-placed landmarks, plus a few butterflies in the gentler realms
+    const landmarks = (lvl.landmarks || []).slice();
     if (lvl.biome === 'sunpetal' || lvl.biome === 'moonbloom' || lvl.biome === 'nimbus') {
-      const bfCols = lvl.biome === 'moonbloom' ? ['#5effc8', '#ff8cd9'] : ['#ffe55c', '#ff9ce6', '#78f5ff'];
+      const cols = lvl.biome === 'moonbloom' ? ['#5effc8', '#ff8cd9'] : ['#ffe55c', '#ff9ce6', '#78f5ff'];
       for (let i = 0; i < 4; i++) {
-        this.worldGroup.add(buildLandmarkProp({
+        landmarks.push({
           kind: 'butterfly',
           x: 4 + i * 12,
           y: 2.6 + (i % 2) * 1.1,
-          z: (i % 2 === 0 ? -2.2 : 2.2),
-          color: bfCols[i % bfCols.length],
-        }, biome, this.animatedScenery));
+          z: i % 2 === 0 ? -2.2 : 2.2,
+          color: cols[i % cols.length],
+        });
       }
     }
+    for (const lm of landmarks) this._addLandmark(lm);
+
+    // Dress the island tops, keeping clear of anything the player interacts with
+    const avoid = [...lvl.entities, ...landmarks, { x: lvl.spawn[0], z: lvl.spawn[2] }];
+    for (const bCfg of lvl.blocks) scatterIslandDecor(this.worldGroup, bCfg, this.artKey, avoid);
 
     // Build entities
     this.channels = { a: false, b: false };
@@ -657,15 +624,21 @@ export class Game3D {
     this.reviveUsed = false;
     this.dewStreak = 0;
 
-    for (const eCfg of lvl.entities) {
+    let propIndex = 0;
+    for (let ei = 0; ei < lvl.entities.length; ei++) {
+      let eCfg = lvl.entities[ei];
+      // A shard already banked leaves a dewdrop in its place, so replaying a stage cannot farm them
+      const shardKey = eCfg.type === 'shard' ? `${this.stageIndex}:${ei}` : null;
+      if (shardKey && this.progress.foundShards[shardKey]) eCfg = { ...eCfg, type: 'dew' };
       if (eCfg.type === 'enemy') {
-        const mesh = buildEnemyModel(eCfg.kind);
-        const shadow = createDropShadow(0.55, '#ff6b98');
+        const mesh = buildEnemySprite(eCfg.kind);
+        const shadow = createPixelShadow(0.5);
         mesh.position.set(eCfg.x, eCfg.y, eCfg.z);
         shadow.position.set(eCfg.x, eCfg.y + 0.03, eCfg.z);
         this.worldGroup.add(mesh);
         this.worldGroup.add(shadow);
         const hpBase = eCfg.kind === 'beetle' ? 10 : eCfg.kind === 'popper' ? 6 : 5;
+        const hp = Math.round((hpBase + Math.floor(this.stageIndex * 0.45)) * (this.isHeroic() ? 1.3 : 1));
         this.enemies.push({
           kind: eCfg.kind,
           mesh, shadow,
@@ -674,12 +647,13 @@ export class Game3D {
           vx: 0, vy: 0, vz: 0,
           range: eCfg.range || 2.4,
           phase: Math.random() * Math.PI * 2,
-          hp: Math.round((hpBase + Math.floor(this.stageIndex * 0.45)) * (this.isHeroic() ? 1.3 : 1)),
+          hp, maxHp: hp,
           flash: 0, chill: 0, shootCd: 1.5 + Math.random(),
+          faceX: -1,
           dead: false,
         });
       } else if (eCfg.type === 'crate') {
-        const mesh = buildPropModel('crate');
+        const mesh = buildPixelCrate();
         mesh.position.set(eCfg.x, eCfg.y, eCfg.z);
         this.worldGroup.add(mesh);
         this.crates.push({
@@ -688,27 +662,21 @@ export class Game3D {
           x: eCfg.x, y: eCfg.y, z: eCfg.z,
           vx: 0, vy: 0, vz: 0,
           half: 0.625,
+          size: 1.25,
         });
       } else {
-        const mesh = buildPropModel(eCfg.type, biome.groundAccent);
+        const mesh = buildPropSprite(eCfg.type, eCfg, propIndex++);
+        if (!mesh) continue;
         mesh.position.set(eCfg.x, eCfg.y, eCfg.z);
-        // Orient Boost Rings along launch trajectory & End-of-Level Portals perpendicular to the incoming trail!
-        if (eCfg.type === 'boost_ring') {
-          const bvx = eCfg.vx ?? 12;
-          const bvy = eCfg.vy ?? 8.5;
-          const bvz = eCfg.vz ?? 0;
-          const hSpeed = Math.hypot(bvx, bvz) || 1;
-          mesh.rotation.order = 'YXZ';
-          mesh.rotation.y = Math.atan2(bvx, bvz);
-          mesh.rotation.x = -Math.atan2(bvy * 0.25, hSpeed);
-        } else if (eCfg.type === 'portal') {
-          mesh.rotation.y = eCfg.rotY ?? Math.PI / 2;
-        }
         this.worldGroup.add(mesh);
         if (eCfg.type === 'relic') this.relicsTotal++;
-        if (eCfg.type === 'portal' && eCfg.lockedByBoss) this.portalLockedByBoss = true;
+        if (eCfg.type === 'portal' && eCfg.lockedByBoss) {
+          this.portalLockedByBoss = true;
+          mesh.userData.setState('locked');
+        }
         this.props.push({
           ...eCfg,
+          shardKey: eCfg.type === 'shard' ? shardKey : null,
           mesh,
           baseY: eCfg.y,
           collected: false,
@@ -729,9 +697,8 @@ export class Game3D {
     const [sx, sy, sz] = lvl.spawn;
     this.checkpointPos = { x: sx, y: sy, z: sz };
     this.player = this._createPlayerState(sx, sy, sz);
-    this.camYaw = 0;
-    this.camPos.set(sx - 2, sy + 9, sz + 13);
-    this.camLook.set(sx, sy + 1, sz);
+    this.camFloorY = sy;
+    this.camLook.set(sx + 2, sy * 0.85 + 2.8, sz * 0.6);
     this.playerRig.root.position.set(sx, sy, sz);
 
     this.mode = 'playing';
@@ -764,140 +731,9 @@ export class Game3D {
     }
   }
 
-  _addBlock(cfg, biome) {
-    let group = new THREE.Group();
-    const { x, y, z, w, h, d, kind } = cfg;
-
-    if (kind === 'island' || kind === 'ice') {
-      // Organic Kirby / Mario 3D World–style rounded beveled floating island!
-      group = buildWhimsicalIsland(cfg, this.currentBiomeKey, biome, this.animatedScenery);
-    } else if (kind === 'platform' || kind === 'moving') {
-      const sideTex = getBiomeTopTexture(this.currentBiomeKey, biome, 3.4, 3.4);
-      const mat = new THREE.MeshStandardMaterial({
-        map: sideTex,
-        color: biome.platformColor,
-        roughness: 0.35,
-        metalness: 0.08,
-      });
-      const rCorner = Math.min(0.75, Math.min(w, d) * 0.24);
-      const mesh = new THREE.Mesh(makeRoundedSlab(w, h, d, rCorner, 0.12), mat);
-      mesh.receiveShadow = true;
-      mesh.castShadow = true;
-      group.add(mesh);
-      // Warm rim underside on floating platforms & golden trim on moving sky-rafts!
-      const rim = new THREE.Mesh(
-        makeRoundedSlab(w * 0.92, 0.24, d * 0.92, rCorner * 0.85, 0.06),
-        new THREE.MeshStandardMaterial({
-          color: kind === 'moving' ? '#ffd452' : biome.groundSide,
-          emissive: kind === 'moving' ? '#b57b10' : '#000000',
-          emissiveIntensity: kind === 'moving' ? 0.45 : 0,
-          roughness: 0.55,
-        })
-      );
-      rim.position.y = -h / 2 - 0.08;
-      group.add(rim);
-
-      // Grounded wooden/stone support stilts under static elevated platforms (only down to y = 0!)
-      if (kind === 'platform' && (this.currentBiomeKey === 'sunpetal' || this.currentBiomeKey === 'sunken' || this.currentBiomeKey === 'glacier' || this.currentBiomeKey === 'moonbloom')) {
-        const postH = Math.max(1.2, (y + h / 2) + 0.4);
-        const postMat = new THREE.MeshStandardMaterial({ color: biome.groundSide, roughness: 0.78 });
-        const postGeo = new THREE.CylinderGeometry(0.22, 0.28, postH, 8);
-        const insetX = Math.max(0.4, w * 0.34);
-        const insetZ = Math.max(0.4, d * 0.34);
-        for (const [px, pz] of [[-insetX, -insetZ], [insetX, -insetZ], [-insetX, insetZ], [insetX, insetZ]]) {
-          const post = new THREE.Mesh(postGeo, postMat);
-          post.position.set(px, -postH / 2 - h / 2 + 0.15, pz);
-          group.add(post);
-        }
-      }
-    } else if (kind === 'crumble') {
-      const mat = new THREE.MeshStandardMaterial({
-        map: getSpecialBlockTexture('crumble'),
-        emissive: '#6e3d10',
-        emissiveIntensity: 0.15,
-        roughness: 0.62,
-      });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      mesh.receiveShadow = true;
-      group.add(mesh);
-    } else if (kind === 'hazard') {
-      const mat = new THREE.MeshStandardMaterial({
-        map: getSpecialBlockTexture('hazard'),
-        color: biome.hazardColor,
-        emissive: biome.hazardEmissive,
-        emissiveIntensity: 0.72,
-        roughness: 0.15,
-        transparent: true,
-        opacity: 0.88,
-      });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      group.add(mesh);
-    } else if (kind === 'cracked') {
-      const mat = new THREE.MeshStandardMaterial({
-        map: getSpecialBlockTexture('cracked'),
-        emissive: '#ff8533',
-        emissiveIntensity: 0.25,
-        roughness: 0.7,
-      });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      mesh.castShadow = true;
-      group.add(mesh);
-    } else if (kind === 'phantom') {
-      const mat = new THREE.MeshStandardMaterial({
-        map: getSpecialBlockTexture('phantom'),
-        emissive: '#7832d9',
-        emissiveIntensity: 0.62,
-        transparent: true,
-        opacity: 0.52,
-        roughness: 0.15,
-      });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      group.add(mesh);
-    } else if (kind === 'solid_wall') {
-      // Solid natural stone / temple / glacier barrier wall flanking puzzle gates so gates cannot be walked around!
-      const wallTex = getBiomeSideTexture(this.currentBiomeKey, biome, Math.max(1, d * 0.45), Math.max(1, h * 0.45));
-      const mat = new THREE.MeshStandardMaterial({
-        map: wallTex,
-        color: '#ffffff',
-        roughness: 0.72,
-      });
-      const mesh = new THREE.Mesh(makeRoundedSlab(w, h, d, Math.min(0.42, Math.min(w, d) * 0.35), 0.08), mat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      group.add(mesh);
-      const cap = new THREE.Mesh(
-        makeRoundedSlab(w + 0.16, 0.3, d + 0.16, Math.min(0.42, Math.min(w, d) * 0.35), 0.06),
-        new THREE.MeshStandardMaterial({ color: biome.groundTop, roughness: 0.55 })
-      );
-      cap.position.y = h / 2 - 0.1;
-      group.add(cap);
-    } else if (kind.startsWith('gate_')) {
-      const col = kind === 'gate_key' ? '#ffd452' : kind === 'gate_b' ? '#ff6b98' : '#4de8ff';
-      const mat = new THREE.MeshStandardMaterial({
-        color: col,
-        emissive: col,
-        emissiveIntensity: 0.65,
-        transparent: true,
-        opacity: 0.72,
-        roughness: 0.15,
-      });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      group.add(mesh);
-      // Glowing rune bars across the gate face so it reads instantly as a locked puzzle barrier!
-      const barMat = new THREE.MeshStandardMaterial({
-        color: '#ffffff',
-        emissive: col,
-        emissiveIntensity: 0.9,
-        roughness: 0.2,
-      });
-      const barGeo = new THREE.BoxGeometry(w + 0.12, 0.14, d + 0.04);
-      for (const frac of [-0.26, 0, 0.26]) {
-        const bar = new THREE.Mesh(barGeo, barMat);
-        bar.position.y = h * frac;
-        group.add(bar);
-      }
-    }
-
+  _addBlock(cfg) {
+    const { x, y, z } = cfg;
+    const group = buildPixelBlock(cfg, this.artKey, this.seaY);
     group.position.set(x, y, z);
     this.worldGroup.add(group);
 
@@ -990,57 +826,73 @@ export class Game3D {
     this.popups.push({ el, x, y, z, vy: 2.0, life: 0.85, maxLife: 0.85 });
   }
 
-  spawnBurst(x, y, z, color = '#4de8ff', count = 12) {
-    const mat = getBasicMat(color);
+  /** The element Pipo's powers are drawn in: the current form's path, or plain dew before evolving. */
+  getElement() {
+    const b = this.getEvo().branch;
+    return ELEMENTS[b] ? b : 'base';
+  }
+
+  /**
+   * Loose particles. Give an element and they take its colours and move the way it does
+   * (embers rise, snow drifts, rock drops); without one they are plain sparks of `color`.
+   */
+  spawnBurst(x, y, z, color = '#4de8ff', count = 12, el = null) {
+    const cols = el ? particleColors(el, color) : null;
+    const mo = el ? particleMotion(el) : null;
+    const plain = el ? null : getBasicMat(color);
     for (let i = 0; i < count; i++) {
-      const mesh = new THREE.Mesh(PARTICLE_GEO, mat);
+      const mesh = new THREE.Mesh(PARTICLE_GEO, plain || getBasicMat(cols[i % cols.length]));
       mesh.position.set(x, y, z);
       const a = Math.random() * Math.PI * 2;
-      const spd = 2.2 + Math.random() * 5.2;
       this.vfxGroup.add(mesh);
-      this.particles.push({
-        mesh,
-        vx: Math.cos(a) * spd,
-        vy: 2.5 + Math.random() * 5.5,
-        vz: Math.sin(a) * spd,
-        life: 0.35 + Math.random() * 0.3,
-        maxLife: 0.65,
-      });
+      if (mo) {
+        const spd = mo[2] * (0.35 + Math.random());
+        const life = mo[3] * (0.6 + Math.random() * 0.6);
+        this.particles.push({
+          mesh, g: mo[0], life, maxLife: life,
+          vx: Math.cos(a) * spd,
+          vy: mo[1] * (0.4 + Math.random() * 1.4),
+          vz: Math.sin(a) * spd,
+        });
+      } else {
+        const spd = 2.2 + Math.random() * 5.2;
+        this.particles.push({
+          mesh, g: 14,
+          vx: Math.cos(a) * spd,
+          vy: 2.5 + Math.random() * 5.5,
+          vz: Math.sin(a) * spd,
+          life: 0.35 + Math.random() * 0.3,
+          maxLife: 0.65,
+        });
+      }
     }
   }
 
-  spawnShockwave(x, y, z, color, maxRadius, hurtsPlayer = false) {
-    const mat = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.85,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(RING_GEO, mat);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, y, z);
-    mesh.scale.setScalar(0.3);
-    this.vfxGroup.add(mesh);
-    this.shockwaves.push({
-      mesh, x, y, z,
-      r: 0.3,
-      maxR: maxRadius,
-      hurtsPlayer,
-      hitPlayer: false,
-      life: 0.48,
-      maxLife: 0.48,
-    });
+  /** A ring racing out across the ground. One that hurts the player travels at a steady, readable speed. */
+  spawnShockwave(x, y, z, color, maxRadius, hurtsPlayer = false, el = null) {
+    const life = hurtsPlayer ? 0.62 : 0.48;
+    this.fx.ring(el, x, y, z, maxRadius, { color, life, linear: hurtsPlayer });
+    this.shockwaves.push({ x, y, z, r: 0, maxR: maxRadius, hurtsPlayer, hitPlayer: false, life, maxLife: life });
+  }
+
+  /** Brief tint over the whole screen for the biggest moments. */
+  flashScreen(color, amount = 0.3) {
+    if (!this.flashEl) {
+      this.flashEl = document.createElement('div');
+      this.flashEl.style.cssText = 'position:absolute;inset:0;pointer-events:none;opacity:0;z-index:2;';
+      this.mountEl.appendChild(this.flashEl);
+    }
+    this.flashEl.style.background = color;
+    this.flashAmt = Math.max(this.flashAmt, amount);
   }
 
   spawnPlayerProjectile(x, y, z, vx, vy, vz, color, dmg, opts = {}) {
-    const mesh = new THREE.Mesh(PROJ_PLAYER_GEO, getStdMat(color, 0.15, 0.1, color, 0.85));
-    const s = (opts.radius || 0.32) / 0.32;
-    mesh.scale.setScalar(s);
+    const el = opts.el || this.getElement();
+    const mesh = buildElementShot(el, color, false);
     mesh.position.set(x, y, z);
     this.vfxGroup.add(mesh);
     this.projectiles.push({
-      mesh, x, y, z, vx, vy, vz, color, dmg,
+      mesh, x, y, z, vx, vy, vz, color, dmg, el, trail: 0,
       radius: opts.radius || 0.35,
       life: opts.life || 1.6,
       homing: !!opts.homing,
@@ -1051,12 +903,11 @@ export class Game3D {
     });
   }
 
-  spawnEnemyProjectile(x, y, z, vx, vy, vz, color, radius = 0.34) {
-    const mesh = new THREE.Mesh(PROJ_ENEMY_GEO, getStdMat(color, 0.15, 0.1, color, 0.85));
-    mesh.scale.setScalar(radius / 0.34);
+  spawnEnemyProjectile(x, y, z, vx, vy, vz, color, radius = 0.34, el = null) {
+    const mesh = el ? buildElementShot(el, color, true) : buildProjectileSprite(color, true);
     mesh.position.set(x, y, z);
     this.vfxGroup.add(mesh);
-    this.enemyProjectiles.push({ mesh, x, y, z, vx, vy, vz, color, radius, life: 2.8 });
+    this.enemyProjectiles.push({ mesh, x, y, z, vx, vy, vz, color, radius, el, trail: 0, life: 2.8 });
   }
 
   // ===== GAIN XP / RESOURCES / DAMAGE =====
@@ -1146,23 +997,30 @@ export class Game3D {
         this.spawnBurst(p.x, p.y + 0.8, p.z, '#5effc8', 24);
         this.showToast('★ Dew Revival saved Pipo!');
       } else {
-        this._respawnAtCheckpoint();
+        this._respawnAtCheckpoint(true);
       }
     }
   }
 
-  _respawnAtCheckpoint() {
+  /** `revive` refills HP and energy (used after a knockout); a plain fall keeps what Pipo had. */
+  _respawnAtCheckpoint(revive = false) {
     const cp = this.checkpointPos || { x: 0, y: 1, z: 0 };
-    this.player.x = cp.x;
-    this.player.y = cp.y + 0.8;
-    this.player.z = cp.z;
-    this.player.vx = 0;
-    this.player.vy = 0;
-    this.player.vz = 0;
-    this.player.hp = this.getMaxHp();
-    this.player.energy = this.getMaxEnergy();
-    this.player.invuln = 1.5;
-    this.showToast('Respawned at Checkpoint!');
+    const p = this.player;
+    this._respawned = true;
+    p.x = cp.x;
+    p.y = cp.y + 0.8;
+    p.z = cp.z;
+    p.vx = 0;
+    p.vy = 0;
+    p.vz = 0;
+    p.dashTimer = 0;
+    p.slamActive = false;
+    if (revive) {
+      p.hp = this.getMaxHp();
+      p.energy = this.getMaxEnergy();
+    }
+    p.invuln = 1.5;
+    this.showToast(revive ? 'Respawned at Checkpoint!' : 'Back to the Checkpoint!');
   }
 
   // ===== MAIN UPDATE LOOP =====
@@ -1170,61 +1028,23 @@ export class Game3D {
     const clampedDt = Math.min(dt, 0.05);
     this.time += clampedDt;
 
-    // Drift background clouds & biome ambient sparkles!
-    for (const c of this.clouds) {
-      c.mesh.position.x = c.baseX + Math.sin(this.time * 0.12 * c.speed) * 4.5;
-    }
-    for (const m of this.ambientMotes) {
-      m.mesh.rotation.y += clampedDt * 2.1;
-      if (m.fall) {
-        m.by -= clampedDt * 1.4;
-        if (m.by < -1) m.by = 10.5;
-        m.mesh.position.set(m.bx + Math.sin(this.time + m.phase) * 0.8, m.by, m.bz);
-      } else if (m.rise) {
-        m.by += clampedDt * 1.1;
-        if (m.by > 11) m.by = 0.2;
-        m.mesh.position.set(m.bx + Math.cos(this.time + m.phase) * 0.6, m.by, m.bz);
-      } else {
-        m.mesh.position.set(
-          m.bx + Math.sin(this.time * 0.7 + m.phase) * 1.1,
-          m.by + Math.cos(this.time * 1.1 + m.phase) * 0.55,
-          m.bz + Math.sin(this.time * 0.5 + m.phase) * 0.7
-        );
-      }
-    }
-
-    // Animate whimsical scenery (swaying trees, spinning windmills, waterfall mist, fluttering butterflies!)
-    for (const anim of this.animatedScenery) {
-      if (anim.type === 'sway') {
-        anim.mesh.rotation.z = Math.sin(this.time * 1.4 + anim.phase) * 0.045;
-      } else if (anim.type === 'spinZ') {
-        anim.mesh.rotation.z -= clampedDt * (anim.speed || 1.1);
-      } else if (anim.type === 'waterfall') {
-        anim.mesh.scale.setScalar(0.92 + Math.sin(this.time * 5.2 + anim.phase) * 0.12);
-        anim.sheet.material.opacity = 0.74 + Math.sin(this.time * 8 + anim.phase) * 0.08;
-        if (anim.tex) anim.tex.offset.y += clampedDt * 1.45;
-      } else if (anim.type === 'cloudDrift') {
-        anim.mesh.position.x = anim.baseX + Math.sin(this.time * 0.14 * anim.speed) * 5.0;
-      } else if (anim.type === 'butterfly') {
-        const a = this.time * 1.1 + anim.phase;
-        const flap = Math.sin(this.time * 16 + anim.phase) * 0.85;
-        anim.lw.rotation.y = flap;
-        anim.rw.rotation.y = -flap;
-        anim.mesh.position.set(
-          Math.cos(a) * 1.3,
-          Math.sin(a * 2.1) * 0.45,
-          Math.sin(a * 0.8) * 1.1
-        );
-        anim.mesh.rotation.y = -a;
-      }
-    }
+    for (const anim of this.animatedScenery) anim.update(this.time);
+    if (this.water) this.water.update(this.time);
 
     if (this.mode === 'title') {
-      this.playerRig.updateAnim(clampedDt, this.time, 1, 1, 0, false);
-      const a = this.time * 0.28;
-      this.camera.position.set(Math.sin(a) * 9.5, 4.1 + Math.sin(this.time * 0.7) * 0.35, Math.cos(a) * 9.5);
-      this.camera.lookAt(0, -0.4, 0);
-      this.renderer.render(this.scene, this.camera);
+      this.playerRig.update(this.time, {
+        facing: 1, squashX: 1, squashY: 1, onGround: true,
+        invuln: 0, flash: 0, dashTimer: 0, phaseTimer: 0, shieldTimer: 0,
+      });
+      this._frameTitle();
+      this._renderFrame();
+      return;
+    }
+
+    if (this.mode === 'playing' && this.hitStop > 0) {
+      // A few frozen frames on a heavy hit; input is kept for the frame play resumes
+      this.hitStop -= dt;
+      this._renderFrame();
       return;
     }
 
@@ -1241,13 +1061,76 @@ export class Game3D {
       this._updateCamera(clampedDt);
       this.ui.updateHud();
     } else {
-      // Gentle idle animation during dialogue/modal
-      this.playerRig.updateAnim(clampedDt, this.time, 1, 1, 0, false);
+      // Keep sprites breathing during dialogue and menus
+      this._drawPlayerSprite();
+      for (const e of this.enemies) if (!e.dead) e.mesh.userData.update(this.time, e, 0);
+      if (this.boss) this.boss.idle(this.time);
       this._updateVfx(clampedDt);
     }
 
     this.input.endFrame();
+    this._renderFrame();
+  }
+
+  _drawPlayerSprite() {
+    const p = this.player;
+    this.playerRig.update(this.time, {
+      facing: p.facing || 1,
+      squashX: p.squashX,
+      squashY: p.squashY,
+      onGround: p.onGround,
+      invuln: p.invuln,
+      flash: p.flash,
+      dashTimer: Math.max(0, p.dashTimer),
+      phaseTimer: p.phaseTimer,
+      shieldTimer: p.aegisTimer,
+    });
+  }
+
+  /** Snaps the view and everything in it to whole pixels, paints the backdrop, then renders. */
+  _renderFrame() {
+    tickSharedSprites(this.time);
+
+    let lx = this.camLook.x;
+    let ly = this.camLook.y;
+    if (this.screenShake > 0.01) {
+      const amp = Math.min(4, Math.round(this.screenShake * 6)) / PPU;
+      lx += Math.round(Math.random() * 2 - 1) * amp;
+      ly += Math.round(Math.random() * 2 - 1) * amp;
+    }
+    const t = snapTarget(lx, ly, this.camLook.z, this._camSnap);
+    aimCamera(this.camera, t.x, t.y, t.z);
+
+    applySnap(this.playerRig.root);
+    applySnap(this.playerShadow);
+    for (const group of [this.worldGroup, this.vfxGroup]) {
+      for (const child of group.children) if (child.userData.snap) applySnap(child);
+    }
+    if (this.boss) this.boss.snap();
+
+    this._drawBackdrop(t);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  _drawBackdrop(t) {
+    const ctx = this.bgCtx;
+    const W = this.internalW;
+    const H = this.internalH;
+    const camPx = PPU * t.x;
+    if (this.seaY != null) {
+      // Screen row of the far edge of the water: the painted hills stand on it
+      const horizon = Math.round(H / 2 - (screenY(this.seaY, this.horizonZ) - screenY(t.y, t.z)));
+      drawHorizonBackdrop(ctx, this.artKey, camPx, this.time, W, H, horizon);
+    } else {
+      // Open-sky realms: the original full-height backdrop, pinned to the bottom of the view
+      const b = ART_BIOMES[this.artKey] || ART_BIOMES.meadow;
+      ctx.fillStyle = b.skyTop;
+      ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      ctx.translate(0, H - BG_HEIGHT);
+      drawBackground(ctx, this.artKey, camPx, 0, this.time, W);
+      ctx.restore();
+    }
   }
 
   _updateBlocks(dt) {
@@ -1309,7 +1192,7 @@ export class Game3D {
   }
 
   _isBlockSolid(b, ignorePhantom = false) {
-    if (b.broken || b.open) return false;
+    if (b.broken || b.open || b.passable) return false;
     if (b.kind === 'hazard') return false;
     if (b.kind === 'crumble' && b.crumbleState === 'gone') return false;
     if (b.kind === 'phantom' && ignorePhantom) return false;
@@ -1345,23 +1228,17 @@ export class Game3D {
     // Gentle passive energy recharge
     p.energy = Math.min(this.getMaxEnergy(), p.energy + dt * 5.2);
 
-    // Camera yaw subtle nudge (Q/O)
-    const camNudge = this.input.getCameraNudge();
-    if (camNudge !== 0) {
-      this.camYaw = Math.max(-0.55, Math.min(0.55, this.camYaw + camNudge * dt * 1.3));
-    }
-
-    // Input movement rotated by camera yaw
+    // The view is fixed, so stick directions map straight onto the world: right is +x, up is away
     const mv = this.input.getMoveVector();
-    const cosY = Math.cos(this.camYaw);
-    const sinY = Math.sin(this.camYaw);
-    const moveX = mv.x * cosY + mv.z * sinY;
-    const moveZ = -mv.x * sinY + mv.z * cosY;
+    const moveX = mv.x;
+    const moveZ = mv.z;
+    if (Math.abs(moveX) > 0.2) p.facing = moveX > 0 ? 1 : -1;
 
     const maxSpd = this.getMoveSpeed();
 
     if (p.dashTimer > 0) {
       p.dashTimer -= dt;
+      if (p.dashTimer <= 0) this.fx.burst(this.getElement(), p.x, p.y + 0.5, p.z, { size: 48, life: 0.3 });
       p.vx = p.dashDx * (maxSpd * 2.35);
       p.vz = p.dashDz * (maxSpd * 2.35);
       p.vy = Math.max(0, p.vy * 0.8);
@@ -1422,7 +1299,8 @@ export class Game3D {
     // Variable jump height & Feather Glide
     const canGlide = ab.glide || this.hasPerk('feather_glide');
     let grav = CONST.GRAVITY;
-    if (p.vy > 0 && !this.input.isHeld('jump') && !p.slamActive) {
+    if (p.vy <= 0 || p.onGround) p.launched = false;
+    if (p.vy > 0 && !this.input.isHeld('jump') && !p.slamActive && !p.launched) {
       grav *= 1.55;
     }
     if (p.vy < 0 && canGlide && this.input.isHeld('jump') && !p.slamActive) {
@@ -1459,8 +1337,10 @@ export class Game3D {
       if (this._overlapsBlock(p.x, p.y, p.z, r, b)) {
         // Allow smooth step-up onto small ledges
         const top = b.curY + b.h / 2;
-        if (top - p.y <= 0.24 && p.vy <= 1) {
+        if (!b.barrier && top - p.y <= 0.24 && p.vy <= 1) {
           p.y = top;
+        } else if (isDeck(b)) {
+          continue; // decks only stop Pipo from above: walk under them, jump up through them
         } else {
           if (b.kind === 'cracked' && p.dashTimer > 0) {
             this._shatterBlock(b);
@@ -1478,8 +1358,10 @@ export class Game3D {
       if (!this._isBlockSolid(b, ignorePhantom)) continue;
       if (this._overlapsBlock(p.x, p.y, p.z, r, b)) {
         const top = b.curY + b.h / 2;
-        if (top - p.y <= 0.24 && p.vy <= 1) {
+        if (!b.barrier && top - p.y <= 0.24 && p.vy <= 1) {
           p.y = top;
+        } else if (isDeck(b)) {
+          continue;
         } else {
           if (b.kind === 'cracked' && p.dashTimer > 0) {
             this._shatterBlock(b);
@@ -1530,6 +1412,7 @@ export class Game3D {
       if (this._overlapsBlock(p.x, p.y, p.z, r, b)) {
         const top = b.curY + b.h / 2;
         const bot = b.curY - b.h / 2;
+        if (b.barrier) continue;
         if (p.vy <= 0 && prevY >= top - 0.35) {
           p.y = top;
           if (!wasOnGround && p.vy < -5) {
@@ -1547,7 +1430,7 @@ export class Game3D {
             b.crumbleState = 'shaking';
             b.crumbleTimer = 0.75 * (b.featherMult || 1);
           }
-        } else if (p.vy > 0 && prevY + CONST.PLAYER_HEIGHT <= bot + 0.35) {
+        } else if (!isDeck(b) && p.vy > 0 && prevY + CONST.PLAYER_HEIGHT <= bot + 0.35) {
           p.y = bot - CONST.PLAYER_HEIGHT;
           p.vy = 0;
         }
@@ -1561,55 +1444,40 @@ export class Game3D {
       p.z += standingBlock.curZ - standingBlock.prevZ;
     }
 
-    // Seamless Ground-Level Terrain Floor (y = 0) & natural forest-edge bounds for Ground Biomes!
-    if (this.isGroundBiome) {
-      if (p.y <= 0) {
-        p.y = 0;
-        if (!wasOnGround && p.vy < -5) {
-          p.squashX = 1.28;
-          p.squashY = 0.72;
-          if (p.slamActive) this._finishSlam();
-        }
-        p.vy = 0;
-        p.onGround = true;
-        p.coyote = CONST.COYOTE_TIME;
-        p.jumpsLeft = maxJumps;
-      }
-      if (this.groundBounds) {
-        p.x = Math.max(this.groundBounds.minX, Math.min(this.groundBounds.maxX, p.x));
-        p.z = Math.max(this.groundBounds.minZ, Math.min(this.groundBounds.maxZ, p.z));
-      }
-    }
-
-    // Void fall recovery (for Sky-Island biomes: Nimbus, Citadel, Summit)
-    if (p.y < this.voidY) {
+    // Missing a jump: a splash (or a long fall) costs one heart and returns Pipo to the checkpoint
+    if (p.y < this.killY) {
       p.slamActive = false;
+      if (this.seaY != null) {
+        this.spawnBurst(p.x, this.seaY + 0.2, p.z, '#d8fcff', 14);
+        this.audio.play('hurt');
+      }
+      p.invuln = 0;
+      this._respawned = false;
       this.damagePlayer(1);
-      if (p.hp > 0) this._respawnAtCheckpoint();
+      // A knockout has already sent Pipo back (with a full heal); otherwise send them back now
+      if (!this._respawned) this._respawnAtCheckpoint(false);
     }
 
     // Relax squash & stretch
     p.squashX += (1 - p.squashX) * Math.min(1, dt * 11);
     p.squashY += (1 - p.squashY) * Math.min(1, dt * 11);
 
-    // Update 3D Rig & Drop Shadow!
+    // Update sprite & drop shadow
     this.playerRig.root.position.set(p.x, p.y, p.z);
-    this.playerRig.root.rotation.y = p.yaw;
-    this.playerRig.setFlash(p.flash > 0 || (p.invuln > 0 && Math.floor(this.time * 18) % 2 === 0));
-    this.playerRig.updateAnim(dt, this.time, p.squashX, p.squashY, Math.hypot(p.vx, p.vz), !p.onGround);
-
-    if (this.aegisMesh) {
-      this.aegisMesh.visible = p.aegisTimer > 0;
-      if (p.aegisTimer > 0) this.aegisMesh.rotation.y += dt * 3;
-    }
+    this._drawPlayerSprite();
 
     // Elemental Footstep Dust & Sparkle Trails as Pipo runs or dashes!
     this.footstepCd = Math.max(0, this.footstepCd - dt);
     const moveSpd = Math.hypot(p.vx, p.vz);
     if ((p.onGround && moveSpd > 3.2 && this.footstepCd <= 0) || (p.dashTimer > 0 && this.footstepCd <= 0)) {
       this.footstepCd = p.dashTimer > 0 ? 0.045 : 0.17;
-      const trailCol = p.dashTimer > 0 ? (evo.accent || '#ffd452') : (evo.hi || '#e8fcff');
-      this.spawnBurst(p.x, p.y + 0.12, p.z, trailCol, p.dashTimer > 0 ? 4 : 2);
+      if (p.dashTimer > 0) {
+        // Afterimages and a wake of the element
+        this.fx.ghost(p.x, p.y, p.z, evo.body);
+        this.spawnBurst(p.x, p.y + 0.4, p.z, evo.accent, 3, this.getElement());
+      } else {
+        this.spawnBurst(p.x, p.y + 0.12, p.z, evo.hi || '#e8fcff', 2);
+      }
     }
 
     this._updateDropShadow(this.playerShadow, p.x, p.y, p.z);
@@ -1618,31 +1486,35 @@ export class Game3D {
   _overlapsBlock(x, y, z, r, b) {
     const hw = b.w / 2 + r * 0.85;
     const hd = b.d / 2 + r * 0.85;
-    const top = b.curY + b.h / 2;
+    // Gate barriers block all the way up: a puzzle gate is never something to bounce over
+    const top = b.curY + b.h / 2 + (b.barrier ? 40 : 0);
     const bot = b.curY - b.h / 2;
+    // ...and its flanking walls carry on past the island's edge, so it cannot be jumped around
+    const dz = z - b.curZ;
+    const inZ = b.side ? (b.side < 0 ? dz < hd : dz > -hd) : Math.abs(dz) < hd;
     return (
       Math.abs(x - b.curX) < hw &&
-      Math.abs(z - b.curZ) < hd &&
+      inZ &&
       y < top &&
       y + CONST.PLAYER_HEIGHT > bot
     );
   }
 
   _updateDropShadow(shadow, x, y, z) {
-    let bestY = this.isGroundBiome ? 0 : -999;
+    let bestY = this.seaY != null ? this.seaY : -999;
     for (const b of this.blocks) {
       if (!this._isBlockSolid(b, false)) continue;
       const top = b.curY + b.h / 2;
-      if (top <= y + 0.15 && Math.abs(x - b.curX) <= b.w / 2 + 0.25 && Math.abs(z - b.curZ) <= b.d / 2 + 0.25) {
+      if (top <= y + 0.15 && Math.abs(x - b.curX) <= b.w / 2 + 0.1 && Math.abs(z - b.curZ) <= b.d / 2 + 0.1) {
         if (top > bestY) bestY = top;
       }
     }
-    if (bestY > -500) {
+    if (bestY > -500 && y >= bestY - 0.2) {
       shadow.visible = true;
-      shadow.position.set(x, bestY + 0.04, z);
+      shadow.position.set(x, bestY + 0.03, z);
+      // Shrinks in whole steps with height so the pixels stay crisp
       const dist = Math.max(0, y - bestY);
-      const scale = Math.max(0.45, 1 - dist * 0.075);
-      shadow.scale.setScalar(scale);
+      shadow.scale.setScalar(dist > 3.2 ? 0.5 : dist > 1.2 ? 0.75 : 1);
     } else {
       shadow.visible = false;
     }
@@ -1665,7 +1537,10 @@ export class Game3D {
     p.squashX = 1.35;
     p.squashY = 0.72;
     if (!isFree) this.audio.play('pulse');
-    this.spawnShockwave(p.x, p.y + 0.35, p.z, evo.accent || '#4de8ff', radius, false);
+    const el = this.getElement();
+    this.spawnShockwave(p.x, p.y + 0.05, p.z, evo.accent || '#4de8ff', radius, false, el);
+    this.fx.burst(el, p.x, p.y + 0.5, p.z, { size: 48, life: 0.3 });
+    this.spawnBurst(p.x, p.y + 0.4, p.z, evo.accent, 8, el);
 
     // Push unlocked crates smoothly!
     for (const c of this.crates) {
@@ -1741,6 +1616,9 @@ export class Game3D {
     const fx = Math.sin(p.yaw);
     const fz = Math.cos(p.yaw);
     p.powerCd = 0.72 * cdMult;
+    const el = this.getElement();
+    p.squashX = 1.25;
+    p.squashY = 0.8;
 
     if (ab.shadowRend || ab.voltDash || ab.cometDash) {
       p.dashTimer = 0.24;
@@ -1748,7 +1626,9 @@ export class Game3D {
       p.dashDz = fz;
       if (ab.phaseBlink || ab.shadowRend) p.phaseTimer = 0.34;
       this.audio.play('dash');
-      this.spawnBurst(p.x, p.y + 0.5, p.z, evo.accent, 14);
+      this.fx.burst(el, p.x, p.y + 0.5, p.z, { life: 0.34 });
+      this.spawnShockwave(p.x, p.y + 0.05, p.z, evo.accent, 2.4, false, el);
+      this.spawnBurst(p.x, p.y + 0.5, p.z, evo.accent, 14, el);
 
       if (ab.shadowRend) {
         this.spawnPlayerProjectile(p.x, p.y + 0.6, p.z, fx * 15, 0, fz * 15, '#ff3868', this.rollDamage(1.4, true), { homing: true });
@@ -1769,24 +1649,33 @@ export class Game3D {
       }
       p.slamActive = true;
       this.audio.play('dash');
+      this.spawnShockwave(p.x, p.y + 0.05, p.z, evo.accent, 2.0, false, el);
+      this.spawnBurst(p.x, p.y + 0.3, p.z, evo.accent, 10, el);
     } else if (ab.phaseBlink) {
       p.phaseTimer = 0.42;
       p.dashTimer = 0.16;
       p.dashDx = fx;
       p.dashDz = fz;
       this.audio.play('dash');
-      this.spawnBurst(p.x, p.y + 0.5, p.z, '#c57dff', 14);
+      this.fx.burst(el, p.x, p.y + 0.5, p.z, { life: 0.34 });
+      this.spawnBurst(p.x, p.y + 0.5, p.z, '#c57dff', 14, el);
     } else if (ab.cryoLance) {
       this.audio.play('shoot');
+      this.fx.burst(el, p.x + fx * 0.9, p.y + 0.65, p.z + fz * 0.9, { size: 48, life: 0.28 });
+      this.spawnBurst(p.x + fx * 0.6, p.y + 0.6, p.z + fz * 0.6, '#8cf2ff', 10, el);
       this.spawnPlayerProjectile(p.x + fx * 0.6, p.y + 0.65, p.z + fz * 0.6, fx * 16, 0, fz * 16, '#8cf2ff', this.rollDamage(1.35, true), { chill: true, splits: true });
     } else if (ab.nectarPop) {
       p.vy = this.getJumpVel() * 1.18;
       p.onGround = false;
       this.audio.play('bounce');
-      this.spawnBurst(p.x, p.y + 0.3, p.z, '#ff96c5', 16);
-      this.spawnShockwave(p.x, p.y + 0.25, p.z, '#ff96c5', 3.4, false);
+      this.fx.pillar(el, p.x, p.y, p.z - 0.05, { life: 0.75 });
+      this.spawnBurst(p.x, p.y + 0.3, p.z, '#ff96c5', 18, el);
+      this.spawnShockwave(p.x, p.y + 0.05, p.z, '#ff96c5', 3.4, false, el);
     } else if (ab.aquaWave) {
       this.audio.play('pulse');
+      this.fx.burst(el, p.x + fx * 0.9, p.y + 0.5, p.z + fz * 0.9, { size: 48, life: 0.3 });
+      this.spawnShockwave(p.x, p.y + 0.05, p.z, '#33b8ff', 2.2, false, el);
+      this.spawnBurst(p.x + fx * 0.6, p.y + 0.5, p.z + fz * 0.6, '#33b8ff', 12, el);
       this.spawnPlayerProjectile(p.x + fx * 0.6, p.y + 0.5, p.z + fz * 0.6, fx * 13, 0, fz * 13, '#33b8ff', this.rollDamage(1.25), { radius: 0.55 });
       p.vx += fx * 5;
       p.vz += fz * 5;
@@ -1794,7 +1683,9 @@ export class Game3D {
       p.vy = this.getJumpVel() * 1.15;
       p.onGround = false;
       this.audio.play('bounce');
-      this.spawnShockwave(p.x, p.y + 0.3, p.z, '#8cf2ff', 4.2, false);
+      this.fx.pillar(el, p.x, p.y, p.z - 0.05, { life: 0.7 });
+      this.spawnBurst(p.x, p.y + 0.4, p.z, '#8cf2ff', 16, el);
+      this.spawnShockwave(p.x, p.y + 0.05, p.z, '#8cf2ff', 4.2, false, el);
       // Clear nearby enemy projectiles!
       for (const ep of this.enemyProjectiles) {
         if (Math.hypot(ep.x - p.x, ep.z - p.z) < 5.0) ep.life = 0;
@@ -1803,8 +1694,11 @@ export class Game3D {
       this.audio.play('pylon');
       const tx = p.x + fx * 4.2;
       const tz = p.z + fz * 4.2;
-      this.spawnShockwave(tx, p.y + 0.2, tz, '#ffe866', 3.6, false);
-      this.spawnBurst(tx, p.y + 1.8, tz, '#fff6c4', 18);
+      this.fx.pillar(el, tx, p.y, tz, { life: 0.75 });
+      this.spawnShockwave(tx, p.y + 0.05, tz, '#ffe866', 3.6, false, el);
+      this.spawnBurst(tx, p.y + 1.2, tz, '#fff6c4', 18, el);
+      this.screenShake = Math.max(this.screenShake, 0.2);
+      this.hitStop = 0.04;
       let hit = false;
       for (const e of this.enemies) {
         if (!e.dead && Math.hypot(e.x - tx, e.z - tz) < 3.6) {
@@ -1826,9 +1720,19 @@ export class Game3D {
     const evo = this.getEvo();
     const rad = evo.abilities.quakeSlam ? 5.2 : 3.8;
     this.audio.play('slam');
-    this.screenShake = Math.max(this.screenShake, 0.32);
-    this.spawnShockwave(p.x, p.y + 0.15, p.z, evo.accent || '#ffb84d', rad, false);
-    this.spawnBurst(p.x, p.y + 0.2, p.z, evo.body, 16);
+    const el = this.getElement();
+    const big = !!evo.abilities.quakeSlam;
+    this.screenShake = Math.max(this.screenShake, big ? 0.5 : 0.36);
+    this.hitStop = big ? 0.09 : 0.06;
+    this.spawnShockwave(p.x, p.y + 0.05, p.z, evo.accent || '#ffb84d', rad, false, el);
+    this.fx.burst(el, p.x, p.y + 0.5, p.z, { size: 96, life: 0.4 });
+    // The ground answers: strikes erupt in a ring around the impact
+    const n = big ? 8 : 5;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.4;
+      this.fx.pillar(el, p.x + Math.cos(a) * rad * 0.55, p.y, p.z + Math.sin(a) * rad * 0.55, { life: 0.7, delay: 0.03 + i * 0.025 });
+    }
+    this.spawnBurst(p.x, p.y + 0.2, p.z, evo.body, 24, el);
 
     for (const b of this.blocks) {
       if (b.kind === 'cracked' && !b.broken && Math.hypot(b.curX - p.x, b.curZ - p.z) < rad + 1.0) {
@@ -1857,14 +1761,33 @@ export class Game3D {
     const fx = Math.sin(p.yaw);
     const fz = Math.cos(p.yaw);
 
+    // Every Apex Skill opens the same way: the world holds its breath, then the element erupts
+    const el = this.getElement();
+    const pal = fxPalette(el);
+    this.hitStop = 0.1;
+    this.flashScreen(pal.hi, 0.34);
+    this.screenShake = Math.max(this.screenShake, 0.42);
+    p.squashX = 0.72;
+    p.squashY = 1.38;
+    this.fx.burst(el, p.x, p.y + 0.7, p.z, { size: 96, life: 0.5 });
+    this.spawnShockwave(p.x, p.y + 0.05, p.z, evo.accent, 6.2, false, el);
+    this.spawnBurst(p.x, p.y + 0.7, p.z, evo.accent, 28, el);
+    const crown = (count, radius, delay0 = 0.05) => {
+      for (let i = 0; i < count; i++) {
+        const a = p.yaw + (i / count) * Math.PI * 2;
+        this.fx.pillar(el, p.x + Math.sin(a) * radius, p.y, p.z + Math.cos(a) * radius, { life: 0.8, delay: delay0 + i * 0.03 });
+      }
+    };
+
     if (ab.aegisShell) {
       p.aegisTimer = 4.2;
       this.audio.play('evolve');
-      this.spawnShockwave(p.x, p.y + 0.4, p.z, '#ffd452', 3.5, false);
+      crown(6, 1.7);
     } else if (ab.sanctuaryWave) {
       p.hp = Math.min(this.getMaxHp(), p.hp + 1);
       this.audio.play('evolve');
-      this.spawnShockwave(p.x, p.y + 0.3, p.z, '#ffe866', 6.0, false);
+      crown(5, 2.6);
+      crown(7, 5.2, 0.22);
       for (const ep of this.enemyProjectiles) ep.life = 0;
       for (const e of this.enemies) {
         if (!e.dead && Math.hypot(e.x - p.x, e.z - p.z) < 6.0) this._hitEnemy(e, this.rollDamage(1.5));
@@ -1875,24 +1798,32 @@ export class Game3D {
     } else if (ab.sunburstBloom) {
       p.hp = Math.min(this.getMaxHp(), p.hp + 1);
       this.audio.play('berry');
+      crown(5, 2.4);
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
         this.spawnPlayerProjectile(p.x, p.y + 0.8, p.z, Math.sin(a) * 11, 0, Math.cos(a) * 11, '#ff96d5', this.rollDamage(1.15, true), { homing: true });
       }
     } else if (ab.starNova) {
       this.audio.play('shoot');
+      crown(5, 2.8);
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
         this.spawnPlayerProjectile(p.x, p.y + 0.8, p.z, Math.sin(a) * 12, 0, Math.cos(a) * 12, '#c57dff', this.rollDamage(1.25, true), { homing: true });
       }
     } else if (ab.abyssalRift) {
       this.audio.play('bossRoar');
+      crown(6, 2.6);
       for (let i = 0; i < 6; i++) {
         const a = p.yaw + (i / 6) * Math.PI * 2;
         this.spawnPlayerProjectile(p.x, p.y + 0.8, p.z, Math.sin(a) * 13, 0, Math.cos(a) * 13, '#ff2e63', this.rollDamage(1.35, true), { homing: true });
       }
     } else if (ab.arcBolt || ab.tripleBolt) {
       this.audio.play('shoot');
+      crown(5, 2.2);
+      // Lightning walks out ahead of the bolts
+      for (let i = 1; i <= 4; i++) {
+        this.fx.pillar(el, p.x + fx * i * 1.9, p.y, p.z + fz * i * 1.9, { life: 0.55, delay: 0.04 + i * 0.05 });
+      }
       const spread = ab.tripleBolt ? [-0.28, 0, 0.28] : [0];
       for (const s of spread) {
         const a = p.yaw + s;
@@ -1900,6 +1831,7 @@ export class Game3D {
       }
     } else if (ab.blizzardRing || ab.maelstrom || ab.solarFlare || ab.tempestBlades) {
       this.audio.play('shoot');
+      crown(8, 3.0);
       const count = 8;
       const col = ab.blizzardRing ? '#8cf2ff' : ab.maelstrom ? '#33b8ff' : ab.solarFlare ? '#ff6e42' : '#8cf2d8';
       for (let i = 0; i < count; i++) {
@@ -1914,23 +1846,56 @@ export class Game3D {
   // ===== CRATES, PROPS, ENEMIES, BOSS =====
   _updateCrates(dt) {
     for (const c of this.crates) {
+      if (c.locked) {
+        c.mesh.position.set(c.x, c.y, c.z);
+        continue;
+      }
       c.vx *= Math.max(0, 1 - dt * 8);
       c.vz *= Math.max(0, 1 - dt * 8);
       c.vy -= 24 * dt;
 
-      c.x += c.vx * dt;
-      c.z += c.vz * dt;
-      c.y += c.vy * dt;
+      // Crates are solid: they stop at walls and ledges instead of sliding through them
+      const blocked = (x, z) => {
+        for (const b of this.blocks) {
+          if (!this._isBlockSolid(b, false)) continue;
+          const top = b.curY + b.h / 2;
+          const bot = b.curY - b.h / 2;
+          if (top - c.y <= 0.2 || bot >= c.y + c.size) continue;
+          if (Math.abs(x - b.curX) < b.w / 2 + c.half && Math.abs(z - b.curZ) < b.d / 2 + c.half) return true;
+        }
+        return false;
+      };
+      const nx = c.x + c.vx * dt;
+      if (blocked(nx, c.z)) c.vx = 0;
+      else c.x = nx;
+      const nz = c.z + c.vz * dt;
+      if (blocked(c.x, nz)) c.vz = 0;
+      else c.z = nz;
 
+      const prevY = c.y;
+      c.y += c.vy * dt;
       for (const b of this.blocks) {
         if (!this._isBlockSolid(b, false)) continue;
         const top = b.curY + b.h / 2;
         if (Math.abs(c.x - b.curX) < b.w / 2 + c.half * 0.7 && Math.abs(c.z - b.curZ) < b.d / 2 + c.half * 0.7) {
-          if (c.y <= top && c.y >= top - 0.8) {
+          if (c.vy <= 0 && c.y <= top && prevY >= top - 0.3) {
             c.y = top;
             c.vy = 0;
           }
         }
+      }
+
+      // Pushed into the water or off the edge: it reappears where it started
+      if (c.y < this.killY - 0.4) {
+        if (this.seaY != null) this.spawnBurst(c.x, this.seaY + 0.2, c.z, '#d8fcff', 10);
+        c.x = c.homeX;
+        c.y = c.homeY + 0.6;
+        c.z = c.homeZ;
+        c.vx = 0;
+        c.vy = 0;
+        c.vz = 0;
+        this.spawnBurst(c.x, c.y + 0.5, c.z, '#ffd452', 10);
+        this.showToast('The crate drifted back to its spot.');
       }
       c.mesh.position.set(c.x, c.y, c.z);
     }
@@ -1943,22 +1908,15 @@ export class Game3D {
       this.channels[pr.channel] = true;
       this.latchedChannels[pr.channel] = true;
     }
-    const g = pr.mesh.getObjectByName('gem') || pr.mesh.getObjectByName('orb') || pr.mesh.getObjectByName('pad');
-    if (g?.material) {
-      g.material.color.set('#5effb4');
-      g.material.emissive.set('#5effb4');
-    }
+    pr.mesh.userData.setState('on');
     this.audio.play('switch');
     this.spawnBurst(pr.x, pr.y + 0.8, pr.z, '#5effb4', 12);
+    if (pr.channel) this.spawnPopup(pr.x, pr.y + 1.6, pr.z, 'GATE OPEN!', '#5effb4');
   }
 
   _activatePylon(pr) {
     pr.cooldown = 12;
-    const orb = pr.mesh.getObjectByName('orb');
-    if (orb?.material) {
-      orb.material.color.set('#445073');
-      orb.material.emissive.set('#222a42');
-    }
+    pr.mesh.userData.setState('off');
     if (this.boss && this.boss.active && !this.boss.defeated) {
       this.boss.stun(3.8, this);
     }
@@ -1976,35 +1934,15 @@ export class Game3D {
     for (const pr of this.props) {
       if (pr.collected) continue;
 
-      // Idle 3D animations
-      if (pr.type === 'dew' || pr.type === 'shard' || pr.type === 'berry' || pr.type === 'relic') {
-        pr.mesh.rotation.y += dt * 2.2;
-        pr.mesh.position.y = pr.baseY + Math.sin(this.time * 3.5 + pr.x) * 0.18;
-      } else if (pr.type === 'altar') {
-        const sp = pr.mesh.getObjectByName('spin');
-        if (sp) sp.rotation.y += dt * 1.8;
-      } else if (pr.type === 'portal') {
-        const sw = pr.mesh.getObjectByName('swirl');
-        if (sw) {
-          sw.rotation.z += dt * 2.4;
-          sw.material.opacity = this.portalLockedByBoss ? 0.14 : 0.65;
-        }
-      } else if (pr.type === 'boost_ring') {
-        const inner = pr.mesh.getObjectByName('inner');
-        if (inner) inner.scale.setScalar(0.95 + Math.sin(this.time * 6 + pr.x) * 0.08);
-      } else if (pr.type === 'bounce' && pr.squish > 0) {
+      // State-driven sprite changes (the sprites animate themselves)
+      if (pr.type === 'portal') {
+        pr.mesh.userData.setState(this.portalLockedByBoss ? 'locked' : 'open');
+      } else if (pr.type === 'bounce') {
         pr.squish = Math.max(0, pr.squish - dt * 3.8);
-        const s = Math.sin(pr.squish * Math.PI * 2.5) * pr.squish * 0.32;
-        pr.mesh.scale.set(1 + s, 1 - s * 1.1, 1 + s);
+        pr.mesh.userData.setState(pr.squish > 0.45 ? 'squish' : 'off');
       } else if (pr.type === 'pylon' && pr.cooldown > 0) {
         pr.cooldown -= dt;
-        if (pr.cooldown <= 0) {
-          const orb = pr.mesh.getObjectByName('orb');
-          if (orb?.material) {
-            orb.material.color.set('#5ef2ff');
-            orb.material.emissive.set('#5ef2ff');
-          }
-        }
+        if (pr.cooldown <= 0) pr.mesh.userData.setState('on');
       }
 
       const dx = p.x - pr.x;
@@ -2038,6 +1976,7 @@ export class Game3D {
         pr.mesh.visible = false;
         this.progress.shards++;
         this.progress.totalShards++;
+        if (pr.shardKey) this.progress.foundShards[pr.shardKey] = 1;
         this.gainXp(60);
         this.gainEnergy(25);
         this.audio.play('shard');
@@ -2063,20 +2002,20 @@ export class Game3D {
         this.audio.play('relic');
         this.spawnBurst(pr.x, pr.y, pr.z, '#ffe566', 18);
         this.showToast(`Horizon Relic ${this.relicsGot}/${this.relicsTotal} collected!`);
+      } else if (pr.type === 'switch' && !pr.active && Math.hypot(dx, dz) < 1.35 && Math.abs(dy) < 1.3) {
+        // Levers flip when Pipo bumps into them, as well as from a Pulse at range
+        this._activateProp(pr);
       } else if (pr.type === 'checkpoint' && !pr.active && dist < 1.7) {
         pr.active = true;
         this.checkpointPos = { x: pr.x, y: pr.y, z: pr.z };
-        const orb = pr.mesh.getObjectByName('orb');
-        if (orb?.material) {
-          orb.material.color.set('#5effb4');
-          orb.material.emissive.set('#5effb4');
-        }
+        pr.mesh.userData.setState('on');
         this.audio.play('switch');
-        this.spawnBurst(pr.x, pr.y + 2, pr.z, '#5effb4', 12);
+        this.spawnBurst(pr.x, pr.y + 1.2, pr.z, '#5effb4', 12);
         this.showToast('Checkpoint Reached!');
       } else if (pr.type === 'bounce' && Math.hypot(dx, dz) < 1.15 && Math.abs(p.y - pr.y) < 1.5 && p.vy <= 2) {
         const bMult = this.hasPerk('sticky_grip') ? 1.12 : 1;
         p.vy = CONST.BOUNCE_VEL * bMult;
+        p.launched = true;
         p.onGround = false;
         p.jumpsLeft = evo.abilities.maxJumps || 1;
         p.squashX = 0.7;
@@ -2089,6 +2028,7 @@ export class Game3D {
         p.vx = pr.vx ?? 12;
         p.vy = pr.vy ?? 9;
         p.vz = pr.vz ?? 0;
+        p.launched = true;
         p.onGround = false;
         p.jumpsLeft = evo.abilities.maxJumps || 1;
         this.audio.play('bounce');
@@ -2115,27 +2055,19 @@ export class Game3D {
             break;
           }
         }
-        const pad = pr.mesh.getObjectByName('pad');
         if (crateOn && pr.channel) {
           this.channels[pr.channel] = true;
           this.latchedChannels[pr.channel] = true;
-          if (pad?.material) {
-            pad.material.color.set('#5effb4');
-            pad.material.emissive.set('#5effb4');
-          }
+          pr.mesh.userData.setState('locked');
         } else if (playerOn && pr.channel) {
           this.channels[pr.channel] = true;
-          if (pad?.material) {
-            pad.material.color.set('#ffd452');
-            pad.material.emissive.set('#ffd452');
-          }
+          pr.mesh.userData.setState('held');
           if (pr.cooldown <= 0 && !this.latchedChannels[pr.channel]) {
             pr.cooldown = 3.5;
             this.showToast('Push a heavy Rune Crate onto this Plate to lock the Gate open!');
           }
-        } else if (!this.latchedChannels[pr.channel] && pad?.material) {
-          pad.material.color.set('#ff6b8b');
-          pad.material.emissive.set('#ff6b8b');
+        } else if (!this.latchedChannels[pr.channel]) {
+          pr.mesh.userData.setState('off');
         }
       } else if (pr.type === 'altar' && dist < 1.8 && !pr.active && this.hasAvailableEvolution()) {
         pr.active = true;
@@ -2164,7 +2096,9 @@ export class Game3D {
     e.hp -= dmg;
     e.flash = 0.18;
     this.audio.play('hitEnemy');
-    this.spawnBurst(e.x, e.y + 0.6, e.z, '#ffd452', 8);
+    const hitEl = this.getElement();
+    this.fx.burst(hitEl, e.x, e.y + 0.6, e.z + 0.05, { size: 48, life: 0.26 });
+    this.spawnBurst(e.x, e.y + 0.6, e.z, '#ffd452', 8, hitEl);
     this.spawnPopup(e.x, e.y + 1.2, e.z, `-${dmg}`, '#ffe566');
 
     if (e.hp <= 0) {
@@ -2206,7 +2140,7 @@ export class Game3D {
         e.y = e.homeY + Math.sin(e.phase * 1.8) * 0.75;
         e.z = e.homeZ + Math.sin(e.phase) * (e.range * 0.65);
       } else if (e.kind === 'popper') {
-        e.mesh.rotation.y = Math.atan2(p.x - e.x, p.z - e.z);
+        e.faceX = p.x >= e.x ? 1 : -1;
         e.shootCd -= dt * slow;
         const dP = Math.hypot(p.x - e.x, p.z - e.z);
         if (e.shootCd <= 0 && dP < 15.5) {
@@ -2221,14 +2155,14 @@ export class Game3D {
         if (e.kind === 'hopper') {
           e.y = e.homeY + Math.abs(Math.sin(e.phase * 2.2)) * 1.45;
         }
-        e.mesh.rotation.y = Math.atan2(Math.cos(e.phase), -Math.sin(e.phase * 0.7));
+        e.faceX = Math.cos(e.phase) >= 0 ? 1 : -1;
       }
+      if (e.kind === 'jelly') e.faceX = -Math.sin(e.phase) >= 0 ? 1 : -1;
 
+      const riseSpeed = (e.y - e.mesh.position.y) / Math.max(dt, 0.001);
       e.mesh.position.set(e.x, e.y, e.z);
-      e.shadow.position.set(e.x, e.homeY + 0.04, e.z);
-      if (e.mesh.userData?.mat) {
-        e.mesh.userData.mat.color.set(e.flash > 0 ? '#ffffff' : e.chill > 0 ? '#8cf2ff' : e.mesh.userData.baseColor);
-      }
+      e.shadow.position.set(e.x, e.homeY + 0.03, e.z);
+      e.mesh.userData.update(this.time, e, -riseSpeed * PPU);
 
       // Player vs Enemy collision (Stomp, Armored Beetle check, Dash hit, or Damage!)
       const dx = p.x - e.x;
@@ -2307,8 +2241,12 @@ export class Game3D {
 
   onBossDefeated(boss) {
     this.portalLockedByBoss = false;
-    this.progress.shards += 3;
-    this.progress.totalShards += 3;
+    if (!this.progress.bossShards[this.stageIndex]) {
+      this.progress.bossShards[this.stageIndex] = 1;
+      this.progress.shards += 3;
+      this.progress.totalShards += 3;
+      this.spawnPopup(boss.x, boss.y + 2.4, boss.z, '+3 SHARDS ★', '#e6a8ff');
+    }
     this.gainXp(180);
     this.saveGame();
 
@@ -2365,7 +2303,11 @@ export class Game3D {
       pr.y += pr.vy * dt;
       pr.z += pr.vz * dt;
       pr.mesh.position.set(pr.x, pr.y, pr.z);
-      pr.mesh.rotation.y += dt * 8;
+      pr.trail -= dt;
+      if (pr.trail <= 0) {
+        pr.trail = 0.045;
+        this.spawnBurst(pr.x, pr.y, pr.z, pr.color, 1, pr.el);
+      }
 
       let hit = false;
       // Trigger switches / conduits / pylons!
@@ -2401,6 +2343,7 @@ export class Game3D {
       }
 
       if (hit || pr.life <= 0) {
+        this.fx.burst(pr.el, pr.x, pr.y, pr.z, { size: hit ? 64 : 48, life: hit ? 0.32 : 0.22 });
         if (hit && pr.splits) {
           for (const s of [-0.5, 0.5]) {
             const a = Math.atan2(pr.vx, pr.vz) + s;
@@ -2420,6 +2363,13 @@ export class Game3D {
       ep.y += ep.vy * dt;
       ep.z += ep.vz * dt;
       ep.mesh.position.set(ep.x, ep.y, ep.z);
+      if (ep.el) {
+        ep.trail -= dt;
+        if (ep.trail <= 0) {
+          ep.trail = 0.07;
+          this.spawnBurst(ep.x, ep.y, ep.z, ep.color, 1, ep.el);
+        }
+      }
 
       const d = Math.hypot(ep.x - p.x, ep.z - p.z);
       if (d < ep.radius + CONST.PLAYER_RADIUS && Math.abs(ep.y - (p.y + 0.55)) < 1.0) {
@@ -2441,15 +2391,20 @@ export class Game3D {
 
   _updateVfx(dt) {
     const p = this.player;
+    this.fx.update(dt, this.time);
+    if (this.flashEl) {
+      this.flashAmt = Math.max(0, this.flashAmt - dt * 1.8);
+      this.flashEl.style.opacity = this.flashAmt.toFixed(2);
+    }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
       pt.life -= dt;
-      pt.vy -= 14 * dt;
+      pt.vy -= pt.g * dt;
       pt.mesh.position.x += pt.vx * dt;
       pt.mesh.position.y += pt.vy * dt;
       pt.mesh.position.z += pt.vz * dt;
-      const s = Math.max(0.01, pt.life / pt.maxLife);
-      pt.mesh.scale.setScalar(s);
+      // Chunky 2px sparks that shrink to 1px before vanishing
+      pt.mesh.scale.setScalar(pt.life / pt.maxLife > 0.4 ? 1 : 0.5);
       if (pt.life <= 0) {
         this.vfxGroup.remove(pt.mesh);
         this.particles.splice(i, 1);
@@ -2460,9 +2415,7 @@ export class Game3D {
       const sw = this.shockwaves[i];
       sw.life -= dt;
       const prog = 1 - sw.life / sw.maxLife;
-      sw.r = 0.3 + prog * sw.maxR;
-      sw.mesh.scale.setScalar(sw.r);
-      sw.mesh.material.opacity = Math.max(0, (1 - prog) * 0.85);
+      sw.r = prog * sw.maxR;
 
       // Jumpable boss shockwave ring!
       if (sw.hurtsPlayer && !sw.hitPlayer) {
@@ -2473,11 +2426,7 @@ export class Game3D {
         }
       }
 
-      if (sw.life <= 0) {
-        sw.mesh.material.dispose();
-        this.vfxGroup.remove(sw.mesh);
-        this.shockwaves.splice(i, 1);
-      }
+      if (sw.life <= 0) this.shockwaves.splice(i, 1);
     }
 
     // Update screen-projected floating 3D popups
@@ -2506,42 +2455,30 @@ export class Game3D {
 
   _updateCamera(dt) {
     const p = this.player;
-    let targetX = p.x + p.vx * 0.24;
-    let targetY = p.y + 1.85;
-    let targetZ = p.z + p.vz * 0.16;
-    let camDist = 13.6;
-    let camHeight = 5.6;
+    // Lead a little in the direction of travel; follow depth only partly so the view stays calm
+    let targetX = p.x + p.vx * 0.22;
+    // Height follows the ground Pipo last stood on, so a normal jump leaves the view (and the
+    // horizon behind it) perfectly still. It only moves for a real change of height.
+    if (p.onGround) this.camFloorY = p.y;
+    else if (p.y > this.camFloorY + 3.0) this.camFloorY = p.y - 3.0;
+    else if (p.y < this.camFloorY - 2.5) this.camFloorY = p.y + 2.5;
+    const floorY = this.seaY != null ? Math.max(this.camFloorY, this.seaY) : this.camFloorY;
+    let targetY = floorY * 0.85 + 2.8;
+    let targetZ = p.z * 0.6;
 
-    // Smart Arena Framing during active Boss Fights!
+    // Frame the whole arena during a boss fight
     if (this.boss && this.boss.active && !this.boss.defeated) {
-      targetX = p.x * 0.55 + this.boss.centerX * 0.45;
-      targetY = this.boss.floorY + 2.0;
-      targetZ = p.z * 0.55 + this.boss.centerZ * 0.45;
-      camDist = 16.5;
-      camHeight = 8.2;
+      targetX = p.x * 0.5 + this.boss.centerX * 0.5;
+      targetY = this.boss.floorY + 2.4;
+      targetZ = this.boss.centerZ * 0.7 + p.z * 0.15;
     }
 
-    const desiredPos = new THREE.Vector3(
-      targetX + Math.sin(this.camYaw) * camDist,
-      targetY + camHeight,
-      targetZ + Math.cos(this.camYaw) * camDist
-    );
-    const desiredLook = new THREE.Vector3(targetX, targetY, targetZ);
-
-    const smooth = 1 - Math.exp(-dt * 6.5);
-    this.camPos.lerp(desiredPos, smooth);
-    this.camLook.lerp(desiredLook, smooth);
+    const kx = 1 - Math.exp(-dt * 7);
+    const ky = 1 - Math.exp(-dt * 3.2);
+    this.camLook.x += (targetX - this.camLook.x) * kx;
+    this.camLook.y += (targetY - this.camLook.y) * ky;
+    this.camLook.z += (targetZ - this.camLook.z) * ky;
 
     this.screenShake = Math.max(0, this.screenShake - dt * 1.4);
-    const sx = (Math.random() - 0.5) * this.screenShake;
-    const sy = (Math.random() - 0.5) * this.screenShake;
-
-    this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z);
-    this.camera.lookAt(this.camLook);
-
-    // Keep shadow frustum & sky dome centered around Pipo!
-    this.skyMesh.position.copy(this.camera.position);
-    this.sunLight.position.set(p.x + 14, p.y + 24, p.z + 16);
-    this.sunLight.target.position.set(p.x, p.y, p.z);
   }
 }

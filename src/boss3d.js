@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { EVOLUTIONS, getVexForm } from './evolutions.js';
-import { buildBlobCharacter, buildGuardianModel, createDropShadow } from './models3d.js';
+import { EVOLUTIONS, ELEMENTS, getVexForm } from './evolutions.js';
+import { buildBlobSprite, buildGuardianSprite, createPixelShadow, applySnap } from './pixel/sprites.js';
 
 export class Boss3D {
   constructor(cfg, evoId, stageIndex, isHeroic = false) {
@@ -25,6 +25,8 @@ export class Boss3D {
     this.radius = this.isFinal ? 1.05 : this.isVex ? 0.85 : 1.15;
 
     this.form = this.isVex ? getVexForm(evoId, stageIndex) : null;
+    // Vex fights in the element opposite Pipo's; guardians have none
+    this.element = this.form && ELEMENTS[this.form.visual] ? this.form.visual : null;
     const pipo = EVOLUTIONS[evoId] || EVOLUTIONS.droplet;
     const tier = Math.max(pipo.tier || 0, this.form ? this.form.tier : 0);
 
@@ -55,13 +57,13 @@ export class Boss3D {
     this.stunTimer = 0;
     this.sigCounter = 0;
 
-    // Build 3D visual rig
+    // Build the sprite
     if (this.isVex) {
-      this.rig = buildBlobCharacter(this.form, true, this.isFinal ? 1.55 : 1.28);
+      this.rig = buildBlobSprite(this.form, true, this.isFinal ? 1.55 : 1.28);
       this.name = this.form.name.toUpperCase();
       this.accent = this.form.accent || '#ff4268';
     } else {
-      this.rig = buildGuardianModel(this.kind);
+      this.rig = buildGuardianSprite(this.kind);
       this.name =
         this.kind === 'queen_buzzy' ? 'QUEEN BUZZY II' :
         this.kind === 'king_clack' ? 'KING CLACK' : 'EMPRESS LUMINA';
@@ -70,9 +72,12 @@ export class Boss3D {
         this.kind === 'king_clack' ? '#78f5ff' : '#ff78cb';
     }
 
-    this.shadow = createDropShadow(this.radius * 1.15, this.accent);
+    this.shadow = createPixelShadow(this.radius * 1.15);
     this.rig.root.position.set(this.x, this.y, this.z);
-    this.shadow.position.set(this.x, this.floorY + 0.04, this.z);
+    this.shadow.position.set(this.x, this.floorY + 0.03, this.z);
+    this.faceX = -1;
+    this.fade = 0;
+    this._draw(0);
 
     // Glowing 3D telegraph ring on arena floor!
     const teleGeo = new THREE.RingGeometry(0.8, 1.35, 28);
@@ -98,6 +103,32 @@ export class Boss3D {
     scene.remove(this.rig.root);
     scene.remove(this.shadow);
     scene.remove(this.telegraphRing);
+    this.rig.dispose();
+    this.telegraphRing.geometry.dispose();
+    this.telegraphRing.material.dispose();
+  }
+
+  _draw(t) {
+    this.rig.update(t, {
+      facing: this.faceX,
+      squashX: this.squashX,
+      squashY: this.squashY,
+      phase: this.phase,
+      flash: this.flash,
+      telegraph: this.state === 'telegraph' ? this.telegraphTimer : 0,
+      onGround: this.onGround,
+    });
+  }
+
+  /** Keeps the sprite animating while the game is paused or in dialogue. */
+  idle(t) {
+    if (!this.defeated) this._draw(t);
+  }
+
+  /** Lands the sprite and its shadow on whole screen pixels. */
+  snap() {
+    applySnap(this.rig.root);
+    applySnap(this.shadow);
   }
 
   getPhaseLabel() {
@@ -129,7 +160,7 @@ export class Boss3D {
     this.squashX = 1.32;
     this.squashY = 0.72;
     game.audio.play('hitEnemy');
-    game.spawnBurst(this.x, this.y + 0.9, this.z, this.accent, 10);
+    game.spawnBurst(this.x, this.y + 0.9, this.z, this.accent, 10, this.element);
     game.spawnPopup?.(this.x, this.y + 1.8, this.z, `-${dmg}`, '#ffe566');
     game.screenShake = Math.max(game.screenShake, 0.24);
 
@@ -143,7 +174,8 @@ export class Boss3D {
         this.invuln = 0.9;
         game.audio.play('bossRoar');
         game.screenShake = 0.45;
-        game.spawnShockwave(this.x, this.floorY + 0.15, this.z, this.accent, 6.5, false);
+        game.spawnShockwave(this.x, this.floorY + 0.15, this.z, this.accent, 6.5, false, this.element);
+        game.fx.burst(this.element, this.x, this.y + 0.9, this.z, { color: this.accent, size: 96, life: 0.5 });
         game.onFinalBossPhase(2);
       } else if (ratio <= 0.33 && !this.phase3Triggered && this.hp > 0) {
         this.phase3Triggered = true;
@@ -153,7 +185,9 @@ export class Boss3D {
         this.invuln = 1.0;
         game.audio.play('bossRoar');
         game.screenShake = 0.55;
-        game.spawnShockwave(this.x, this.floorY + 0.15, this.z, '#ffd452', 8.0, false);
+        game.spawnShockwave(this.x, this.floorY + 0.15, this.z, '#ffd452', 8.0, false, this.element);
+        game.fx.burst(this.element, this.x, this.y + 0.9, this.z, { color: this.accent, size: 96, life: 0.5 });
+        game.fx.pillar(this.element || 'holy', this.x, this.floorY, this.z - 0.05, { life: 0.9 });
         game.onFinalBossPhase(3);
       }
     }
@@ -171,8 +205,10 @@ export class Boss3D {
 
   update(dt, t, game) {
     if (this.defeated) {
-      this.rig.root.scale.multiplyScalar(Math.max(0.01, 1 - dt * 4));
+      // Blink out while drifting upward
+      this.fade += dt;
       this.rig.root.position.y += dt * 3;
+      this.rig.root.visible = this.fade < 1.1 && Math.floor(this.fade * 16) % 2 === 0;
       this.shadow.visible = false;
       this.telegraphRing.visible = false;
       return;
@@ -194,12 +230,13 @@ export class Boss3D {
     while (dYaw > Math.PI) dYaw -= Math.PI * 2;
     while (dYaw < -Math.PI) dYaw += Math.PI * 2;
     this.facingYaw += dYaw * Math.min(1, dt * 6);
+    if (Math.abs(dx) > 0.3) this.faceX = dx > 0 ? 1 : -1;
+    if (this.state === 'telegraph') this.telegraphTimer = Math.max(0, this.telegraphTimer - dt);
 
     if (!this.active) {
       // Idle hover until Pipo steps onto arena
       this.rig.root.position.set(this.x, this.y + Math.sin(t * 2.5) * 0.22, this.z);
-      this.rig.root.rotation.y = this.facingYaw;
-      this.rig.updateAnim(dt, t, 1, 1, 0, false);
+      this._draw(t);
       return;
     }
 
@@ -264,7 +301,7 @@ export class Boss3D {
               game.spawnEnemyProjectile(
                 this.x, this.y + 0.9, this.z,
                 Math.sin(a) * 8.5 * speedMult, 0, Math.cos(a) * 8.5 * speedMult,
-                this.accent, 0.34
+                this.accent, 0.34, this.element
               );
             }
             game.audio.play('shoot');
@@ -296,7 +333,8 @@ export class Boss3D {
         game.audio.play('slam');
         game.screenShake = Math.max(game.screenShake, 0.35);
         // Expanding glowing 3D shockwave ring!
-        game.spawnShockwave(this.x, this.floorY + 0.16, this.z, this.accent, this.isFinal ? 8.5 : 6.2, true);
+        game.spawnShockwave(this.x, this.floorY + 0.16, this.z, this.accent, this.isFinal ? 8.5 : 6.2, true, this.element);
+        game.spawnBurst(this.x, this.floorY + 0.3, this.z, this.accent, 16, this.element);
         this.state = 'idle';
         this.stateTimer = 0.85 / speedMult;
       }
@@ -351,14 +389,11 @@ export class Boss3D {
 
     // Update 3D Rig & Shadow
     this.rig.root.position.set(this.x, this.y, this.z);
-    this.rig.root.rotation.y = this.facingYaw;
-    this.rig.setFlash(this.flash > 0);
-    const spd = Math.hypot(this.vx, this.vz);
-    this.rig.updateAnim(dt, t, this.squashX, this.squashY, spd, !this.onGround);
+    this._draw(t);
 
-    this.shadow.position.set(this.x, this.floorY + 0.04, this.z);
-    const hScale = Math.max(0.45, 1 - (this.y - this.floorY) * 0.08);
-    this.shadow.scale.setScalar(hScale);
+    this.shadow.position.set(this.x, this.floorY + 0.03, this.z);
+    const lift = this.y - this.floorY;
+    this.shadow.scale.setScalar(lift > 3.2 ? 0.5 : lift > 1.2 ? 0.75 : 1);
   }
 
   _fireSignature(game, targetYaw, speedMult) {
@@ -374,9 +409,16 @@ export class Boss3D {
       game.spawnEnemyProjectile(
         this.x, this.y + 1.0, this.z,
         Math.sin(a) * spd, 0, Math.cos(a) * spd,
-        this.accent, 0.42
+        this.accent, 0.42, this.element
       );
     }
-    game.spawnShockwave(this.x, this.floorY + 0.16, this.z, this.accent, 7.5, true);
+    game.spawnShockwave(this.x, this.floorY + 0.16, this.z, this.accent, 7.5, true, this.element);
+    // Vex's signature: their element erupts around them
+    if (this.element) {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        game.fx.pillar(this.element, this.x + Math.cos(a) * 2.2, this.floorY, this.z + Math.sin(a) * 2.2, { life: 0.8, delay: i * 0.04 });
+      }
+    }
   }
 }

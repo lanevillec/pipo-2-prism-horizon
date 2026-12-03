@@ -19,8 +19,9 @@ const mov = (x, y, z, w, d, dx, dy, dz, speed = 2.4) => ({ x, y: y - 0.35, z, w,
  * biome walls anchored deep into the ground (-0.6) and rising too tall to double-jump over,
  * so players must genuinely solve the 3D puzzle instead of walking or hopping around!
  */
-const gateBarrier = (x, y, z, gateD, kind, flankSpan = 14.5, gateH = 5.0) => {
-  const out = [wall(x, y, z, 0.9, gateH, gateD, kind)];
+const gateBarrier = (x, y, z, gateD, kind, flankSpan = 8.5, gateH = 5.0) => {
+  // `barrier` makes the gate and its walls impossible to get over, however high Pipo bounces
+  const out = [{ ...wall(x, y, z, 0.9, gateH, gateD, kind), barrier: true }];
   const baseBot = flankSpan >= 10 ? -0.6 : y;
   const wallTop = y + gateH + 0.45;
   const wallH = Math.max(gateH + 0.45, wallTop - baseBot);
@@ -31,8 +32,8 @@ const gateBarrier = (x, y, z, gateD, kind, flankSpan = 14.5, gateH = 5.0) => {
   const southStart = z + gateD / 2;
   const southD = Math.max(1.2, flankSpan - southStart);
 
-  out.push({ x, y: wallCenterY, z: northStart - northD / 2, w: 1.25, h: wallH, d: northD, kind: 'solid_wall' });
-  out.push({ x, y: wallCenterY, z: southStart + southD / 2, w: 1.25, h: wallH, d: southD, kind: 'solid_wall' });
+  out.push({ x, y: wallCenterY, z: northStart - northD / 2, w: 1.25, h: wallH, d: northD, kind: 'solid_wall', barrier: true, side: -1 });
+  out.push({ x, y: wallCenterY, z: southStart + southD / 2, w: 1.25, h: wallH, d: southD, kind: 'solid_wall', barrier: true, side: 1 });
   return out;
 };
 
@@ -56,7 +57,7 @@ const dewArc = (x1, y1, z1, x2, y2, z2, peak = 2.0, count = 5) => {
 
 export const LEVELS = [
   // ===========================================================================
-  // AREA 1: SUNPETAL FOREST (Stages 1-1 to 1-3) — 6 Shards Total (Tier 1 needs 5)
+  // AREA 1: SUNPETAL FOREST (Stages 1-1 to 1-3) — 6 Shards + 3 from the guardian (Tier 1 needs 2, so it can be earned in 1-1)
   // ===========================================================================
   {
     id: 0, area: 1, name: '1-1: Breeze Terrace', biome: 'sunpetal',

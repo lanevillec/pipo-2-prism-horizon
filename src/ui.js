@@ -1,4 +1,4 @@
-import { EVOLUTIONS, UPGRADES, TIER_PERKS, getVexForm, getVexRoadmap, xpForLevel } from './evolutions.js';
+import { EVOLUTIONS, ELEMENTS, UPGRADES, TIER_PERKS, getVexForm, getVexRoadmap, xpForLevel } from './evolutions.js';
 import { AREAS, LEVELS } from './levels3d.js';
 import { drawBlobAvatar, drawSpeakerPortrait, drawVictoryDuo } from './avatars.js';
 
@@ -173,7 +173,7 @@ export class UIManager {
 
     this.el.btnQuality.addEventListener('click', () => {
       const q = game.cycleQuality();
-      this.el.btnQuality.textContent = `Graphics: ${q.toUpperCase()}`;
+      this.el.btnQuality.textContent = `Pixels: ${q === 'high' ? 'FINE' : q === 'eco' ? 'CHUNKY' : 'AUTO'}`;
     });
 
     this.el.btnFullscreen.addEventListener('click', () => {
@@ -392,14 +392,15 @@ export class UIManager {
     this.el.levelBadge.textContent = `LV ${prog.level}`;
     this.el.stageName.textContent = LEVELS[g.stageIndex]?.name || 'Prism Horizon';
 
+    // Hearts and ability chips are only rebuilt when they actually change
     const maxHp = g.getMaxHp();
-    const HEART_SVG = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20.5C12 20.5 2 14.2 2 7.2C2 3.8 4.7 1.2 7.8 1.2C9.8 1.2 11.4 2.3 12 3.8C12.6 2.3 14.2 1.2 16.2 1.2C19.3 1.2 22 3.8 22 7.2C22 14.2 12 20.5 12 20.5Z" fill="currentColor" stroke="#ffd8e4" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="7.4" cy="6.4" rx="2.1" ry="1.3" transform="rotate(-28 7.4 6.4)" fill="#ffffff" opacity="0.6"/></svg>';
-    let heartsHtml = '';
-    for (let i = 0; i < maxHp; i++) {
-      const full = i < p.hp;
-      heartsHtml += `<span class="heart ${full ? 'full' : ''}" style="color:${full ? '#ff3b73' : '#59425e'}">${HEART_SVG}</span>`;
+    const heartsKey = `${maxHp}|${p.hp}`;
+    if (heartsKey !== this.lastHeartsKey) {
+      this.lastHeartsKey = heartsKey;
+      let heartsHtml = '';
+      for (let i = 0; i < maxHp; i++) heartsHtml += `<i class="heart ${i < p.hp ? 'full' : ''}"></i>`;
+      this.el.hearts.innerHTML = heartsHtml;
     }
-    this.el.hearts.innerHTML = heartsHtml;
 
     const maxEn = g.getMaxEnergy();
     this.el.energyFill.style.width = `${Math.max(0, Math.min(100, (p.energy / maxEn) * 100))}%`;
@@ -440,7 +441,10 @@ export class UIManager {
     let abHtml = `<span class="ab-chip ${p.pulseCd <= 0 ? 'ready' : ''}">[J] Pulse</span>`;
     if (hasPower) abHtml += `<span class="ab-chip ${p.powerCd <= 0 ? 'ready' : ''}">[K] ${g.getPowerLabel()}</span>`;
     if (hasApex) abHtml += `<span class="ab-chip ${p.apexCd <= 0 ? 'ready' : ''}">[L] ${g.getApexLabel()}</span>`;
-    this.el.abilities.innerHTML = abHtml;
+    if (abHtml !== this.lastAbHtml) {
+      this.lastAbHtml = abHtml;
+      this.el.abilities.innerHTML = abHtml;
+    }
 
     if (g.boss && g.boss.active && !g.boss.defeated) {
       this.el.bossHud.classList.remove('hidden');
@@ -551,7 +555,7 @@ export class UIManager {
             <canvas class="evo-avatar-canvas" width="96" height="96" style="border-color:${isCurrent || canEvolve ? e.body : 'rgba(130,210,255,0.35)'}"></canvas>
             <div class="evo-card-title-col">
               <div class="evo-name" style="color:${e.body}">${e.name}</div>
-              <div class="evo-meta">${e.branch.toUpperCase()} · TIER ${e.tier}</div>
+              <div class="evo-meta">${e.branch.toUpperCase()} · TIER ${e.tier}${ELEMENTS[e.branch] ? ` · VEX TURNS ${ELEMENTS[e.branch].opposite.toUpperCase()}` : ''}</div>
               <div class="evo-bonus-row">
                 ${e.bonuses.hp ? `<span>+${e.bonuses.hp} HP</span>` : ''}
                 ${e.bonuses.dmg ? `<span>+${e.bonuses.dmg} DMG</span>` : ''}
@@ -563,7 +567,7 @@ export class UIManager {
           <div class="evo-desc">${e.desc}</div>
           <div class="evo-power">${e.powerSummary}</div>
           <div class="evo-card-foot">
-            <span class="evo-meta">From: ${pNames || 'Origin'} · Lv.${e.reqLevel} · ${e.costShards} Shards</span>
+            <span class="evo-meta">From: ${pNames || 'Origin'} · Lv.${e.reqLevel} · ${e.costShards} Shards${g.progress.maxUnlockedStage < (e.unlockStage || 0) ? ` · <b style="color:#ffd452">Opens in Realm ${Math.floor(e.unlockStage / 3) + 1}</b>` : ''}</span>
             <div class="evo-action-slot"></div>
           </div>
         `;
@@ -684,7 +688,7 @@ export class UIManager {
     this.el.rivalDossier.innerHTML = `
       <div class="rival-hero">
         <div class="evo-card-top">
-          <canvas id="rival-hero-canvas" class="evo-avatar-canvas lg" width="128" height="128" style="border-color:${vex.accent}"></canvas>
+          <canvas id="rival-hero-canvas" class="evo-avatar-canvas lg" width="144" height="144" style="border-color:${vex.accent}"></canvas>
           <div>
             <div class="evo-name" style="font-size:18px;color:${vex.hi}">${vex.name}</div>
             <div class="evo-meta" style="color:#ffd452">${vex.title} · Counter Element: ${vex.oppositeElement}</div>
@@ -703,7 +707,7 @@ export class UIManager {
       card.className = `evo-card ${rt.active ? 'current' : rt.passed ? 'available' : 'locked'}`;
       card.innerHTML = `
         <div class="evo-card-top">
-          <canvas class="evo-avatar-canvas" width="84" height="84" style="border-color:${vex.accent}"></canvas>
+          <canvas class="evo-avatar-canvas" width="96" height="96" style="border-color:${vex.accent}"></canvas>
           <div>
             <div class="evo-name">T${rt.tier}: ${rt.name}</div>
             <div class="evo-meta">${rt.title}</div>

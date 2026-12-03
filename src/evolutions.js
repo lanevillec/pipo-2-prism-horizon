@@ -1,4 +1,24 @@
-// All 62 Playable Evolutions across 10 Elemental Paths & 5 Tiers + Opposite-Element Vex AI
+// All 64 Playable Evolutions across 10 Elemental Paths & 5 Tiers + Opposite-Element Vex AI
+
+// The ten elements stand in five opposed pairs. Whatever Pipo becomes, Vex becomes the other
+// half of that pair. `c` is the element's main colour, `hi` its light, `lo` its dark and `alt`
+// a second accent; sprites and power effects are all painted from these.
+export const ELEMENTS = {
+  flame: { name: 'Flame', opposite: 'water', c: '#ff5a2e', hi: '#ffd24a', lo: '#b3221f', alt: '#fff5b8' },
+  water: { name: 'Water', opposite: 'flame', c: '#2f9bff', hi: '#9aeaff', lo: '#1553a8', alt: '#e6fbff' },
+  frost: { name: 'Frost', opposite: 'bloom', c: '#8cf2ff', hi: '#ffffff', lo: '#3d8fd6', alt: '#cfe8ff' },
+  bloom: { name: 'Bloom', opposite: 'frost', c: '#ff8cd9', hi: '#ffe6f7', lo: '#3fbf6a', alt: '#ffe14d' },
+  terra: { name: 'Terra', opposite: 'wind', c: '#b98044', hi: '#ffcf6b', lo: '#5b5f73', alt: '#8a8fa6' },
+  wind: { name: 'Wind', opposite: 'terra', c: '#7dffd8', hi: '#ffffff', lo: '#39b89c', alt: '#d6fff4' },
+  volt: { name: 'Volt', opposite: 'astral', c: '#ffe14d', hi: '#ffffff', lo: '#ff9b1f', alt: '#7ad7ff' },
+  astral: { name: 'Astral', opposite: 'volt', c: '#b07dff', hi: '#fff29e', lo: '#4b2a9e', alt: '#ff9df0' },
+  holy: { name: 'Holy', opposite: 'shadow', c: '#ffd452', hi: '#ffffff', lo: '#d18a1f', alt: '#75f7ff' },
+  shadow: { name: 'Shadow', opposite: 'holy', c: '#7a34c9', hi: '#ff2957', lo: '#1c0a2e', alt: '#c880ff' },
+};
+
+export function oppositeOf(element) {
+  return ELEMENTS[element] ? ELEMENTS[element].opposite : 'shadow';
+}
 function ab(overrides) {
   return Object.assign(
     {
@@ -531,6 +551,24 @@ export const EVOLUTIONS = {
     abilities: ab({ maxJumps: 3, glide: true, voltDash: true, airDash: true, phaseBlink: true, starNova: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 5, speed: 22, jump: 12, dmg: 5 },
   },
+  terranova_apex: {
+    id: 'terranova_apex', name: 'Terranova Apex', tier: 5, branch: 'terra', badgeClass: 'emerald',
+    parents: ['emerald_colossus', 'solaris_ignis', 'oceanic_monarch'], costShards: 10, reqLevel: 10,
+    body: '#d9b26a', shade: '#5c4320', hi: '#fff3cf', accent: '#4dffb0', eye: '#1a0f05',
+    desc: 'Tier 5 Prism Apex! A living mountain crowned in amber, unshaken by any storm!',
+    powerSummary: 'World-Quake Slam [K/X] + Reflective Aegis Shell [L/C] + Triple Jump & Regen!',
+    abilities: ab({ maxJumps: 3, wallCling: true, crystalSlam: true, quakeSlam: true, aegisShell: true, regen: true, dewMagnet: true }),
+    bonuses: { hp: 6, speed: 16, jump: 10, dmg: 6 },
+  },
+  glacius_apex: {
+    id: 'glacius_apex', name: 'Glacius Apex', tier: 5, branch: 'frost', badgeClass: 'cyan',
+    parents: ['borealis_crown', 'oceanic_monarch', 'nebula_seraph'], costShards: 10, reqLevel: 10,
+    body: '#d6fbff', shade: '#3f7fd6', hi: '#ffffff', accent: '#b48cff', eye: '#0b1838',
+    desc: 'Tier 5 Prism Apex! The heart of the eternal glacier, wreathed in diamond dust!',
+    powerSummary: 'Splitting Cryo Lance [K/X] + 8-Crystal Blizzard Nova [L/C] + Triple Jump, Glide & Regen!',
+    abilities: ab({ maxJumps: 3, glide: true, airDash: true, cryoLance: true, blizzardRing: true, regen: true, dewMagnet: true }),
+    bonuses: { hp: 5, speed: 22, jump: 12, dmg: 5 },
+  },
   gaianova_apex: {
     id: 'gaianova_apex', name: 'Gaia-Nova Apex', tier: 5, branch: 'bloom', badgeClass: 'emerald',
     parents: ['sakura_sovereign', 'emerald_colossus', 'oceanic_monarch'], costShards: 10, reqLevel: 10,
@@ -587,12 +625,16 @@ export const EVOLUTIONS = {
   },
 };
 
-const TIER_PACING = {
-  1: { reqLevel: 2, costShards: 5, maxHp: 1, maxDmg: 1, maxSpeed: 10, maxJump: 6 },
-  2: { reqLevel: 4, costShards: 8, maxHp: 2, maxDmg: 2, maxSpeed: 14, maxJump: 8 },
-  3: { reqLevel: 6, costShards: 10, maxHp: 2, maxDmg: 2, maxSpeed: 16, maxJump: 9 },
-  4: { reqLevel: 8, costShards: 10, maxHp: 3, maxDmg: 3, maxSpeed: 18, maxJump: 10 },
-  5: { reqLevel: 10, costShards: 10, maxHp: 4, maxDmg: 4, maxSpeed: 20, maxJump: 11 },
+// One tier per realm. The first evolution is cheap enough to earn by the end of the very first
+// stage; after that each tier opens when its realm is reached (`unlockStage` is the first stage of
+// that realm), so nobody outruns the story by hoarding and nobody is locked out by a slow start.
+// Realm 6 is played at full Apex power.
+export const TIER_PACING = {
+  1: { reqLevel: 2, costShards: 2, unlockStage: 0, maxHp: 1, maxDmg: 1, maxSpeed: 10, maxJump: 6 },
+  2: { reqLevel: 4, costShards: 8, unlockStage: 3, maxHp: 2, maxDmg: 2, maxSpeed: 14, maxJump: 8 },
+  3: { reqLevel: 6, costShards: 10, unlockStage: 6, maxHp: 2, maxDmg: 2, maxSpeed: 16, maxJump: 9 },
+  4: { reqLevel: 8, costShards: 10, unlockStage: 9, maxHp: 3, maxDmg: 3, maxSpeed: 18, maxJump: 10 },
+  5: { reqLevel: 10, costShards: 10, unlockStage: 12, maxHp: 4, maxDmg: 4, maxSpeed: 20, maxJump: 11 },
 };
 
 for (const evo of Object.values(EVOLUTIONS)) {
@@ -600,6 +642,12 @@ for (const evo of Object.values(EVOLUTIONS)) {
   if (!cfg) continue;
   evo.reqLevel = cfg.reqLevel;
   evo.costShards = cfg.costShards;
+  evo.unlockStage = cfg.unlockStage;
+  // A form bred from two paths carries a trace of the other parent's element
+  const pars = (evo.parents || []).map((pid) => EVOLUTIONS[pid]).filter(Boolean);
+  const cross = pars.find((par) => par.branch !== evo.branch && ELEMENTS[par.branch]);
+  const inherit = pars.find((par) => par.secondary && par.secondary !== evo.branch);
+  evo.secondary = cross ? cross.branch : inherit ? inherit.secondary : null;
   evo.bonuses.hp = Math.min(cfg.maxHp, Math.max(0, Math.round((evo.bonuses.hp || 0) * 0.65)));
   evo.bonuses.dmg = Math.min(cfg.maxDmg, Math.max(0, Math.round((evo.bonuses.dmg || 0) * 0.55)));
   evo.bonuses.speed = Math.min(cfg.maxSpeed, evo.bonuses.speed || 0);
@@ -644,18 +692,18 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   frost: {
-    oppositeElement: 'Flame', visual: 'flame', signatureAttack: 'flame_rain', signatureName: 'Crucible Flare',
-    palette: { body: '#781f27', shade: '#2e080e', hi: '#ffa35c', accent: '#ffd452', eye: '#ffffff' },
+    oppositeElement: 'Bloom', visual: 'bloom', signatureAttack: 'thorn_garden', signatureName: 'Wildroot Surge',
+    palette: { body: '#1e5a3a', shade: '#0b2417', hi: '#9dffb0', accent: '#ff6fb5', eye: '#fff06a' },
     tiers: [
-      { name: 'Vex, Ember Spark', title: 'Opposite T1: Thermal Counter', lore: 'Sensing your Cryo chill, Vex ignited a molten core that melts frost on sight!' },
-      { name: 'Vex, Solar Pyre', title: 'Opposite T2: Glacier Melter', lore: 'Vex blazes across the arena, shattering ice lances with searing flame-dashes!' },
-      { name: 'Vex, Cinder Archon', title: 'Opposite T3: Thermal Sovereign', lore: 'Wreathed in stolen star-embers, Vex rains fire from the skies to thaw your Blizzard!' },
-      { name: 'Vex, Volcanic Paragon', title: 'Opposite T4: Magma Crown', lore: 'Superheated obsidian plates make Vex impervious to frostbite!' },
-      { name: 'Vex, Crucible Apex', title: 'Opposite T5: Primordial Furnace', lore: 'Pure blazing sun-fire forged specifically to shatter the Borealis Crown!' },
+      { name: 'Vex, Briar Bud', title: 'Opposite T1: Bloom Counter', lore: 'Sensing your winter chill, Vex swallowed a spring seed that cracks ice wherever it roots!' },
+      { name: 'Vex, Thorn Runner', title: 'Opposite T2: Thaw Bringer', lore: 'Creeping vines split your ice lances apart before they land!' },
+      { name: 'Vex, Wildroot Archon', title: 'Opposite T3: Spring Sovereign', lore: 'Crowned in black roses, Vex floods the arena with overgrowth to thaw your Blizzard!' },
+      { name: 'Vex, Overgrowth Paragon', title: 'Opposite T4: Jungle Crown', lore: 'Living bark armour shrugs off frostbite and blooms right through the snow!' },
+      { name: 'Vex, Verdant Apex', title: 'Opposite T5: Primordial Spring', lore: 'An unstoppable wild garden grown specifically to burst the Borealis Crown!' },
     ],
   },
   wind: {
-    oppositeElement: 'Rock', visual: 'terra', signatureAttack: 'gravity_crush', signatureName: 'Gravity Quake',
+    oppositeElement: 'Terra', visual: 'terra', signatureAttack: 'gravity_crush', signatureName: 'Gravity Quake',
     palette: { body: '#4a4259', shade: '#1c1826', hi: '#a399b8', accent: '#ffb347', eye: '#ff4268' },
     tiers: [
       { name: 'Vex, Iron Crag', title: 'Opposite T1: Gravity Counter', lore: 'Unmoved by your Zephyr gusts, Vex plated themselves in heavy meteor-iron!' },
@@ -677,14 +725,14 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   volt: {
-    oppositeElement: 'Rock', visual: 'terra', signatureAttack: 'gravity_crush', signatureName: 'Grounding Quake',
-    palette: { body: '#543845', shade: '#1f101a', hi: '#b88c99', accent: '#ff8a47', eye: '#ffe14d' },
+    oppositeElement: 'Astral', visual: 'astral', signatureAttack: 'star_fall', signatureName: 'Starfall Hush',
+    palette: { body: '#2c1c66', shade: '#0e0828', hi: '#b79cff', accent: '#c79bff', eye: '#fff29e' },
     tiers: [
-      { name: 'Vex, Quartz Fang', title: 'Opposite T1: Grounding Counter', lore: 'Seeing your lightning speed, Vex absorbed insulating obsidian to ground your sparks!' },
-      { name: 'Vex, Obsidian Breaker', title: 'Opposite T2: Earth-Crusher', lore: 'Seismic slams shatter the floor beneath your Volt Dashes!' },
-      { name: 'Vex, Groundquake Titan', title: 'Opposite T3: Insulator Sovereign', lore: 'Wrapped in lightning-proof basalt crystals, Vex counters Thunder Emperors head-on!' },
-      { name: 'Vex, Basalt Paragon', title: 'Opposite T4: Seismic Warden', lore: 'Twin magma shockwaves trap speedsters in their tracks!' },
-      { name: 'Vex, Tectonic Apex', title: 'Opposite T5: Primordial Earth', lore: 'An unbreakable obsidian colossus built to swallow Solaris lightning whole!' },
+      { name: 'Vex, Still Star', title: 'Opposite T1: Astral Counter', lore: 'Seeing your lightning speed, Vex drank the quiet between the stars, where no spark can catch!' },
+      { name: 'Vex, Orbit Stalker', title: 'Opposite T2: Storm Silencer', lore: 'Blinking between moons, Vex is never where your Volt Dash lands!' },
+      { name: 'Vex, Constellation Archon', title: 'Opposite T3: Night-Sky Sovereign', lore: 'Wrapped in slow turning constellations, Vex meets Thunder Emperors with falling stars!' },
+      { name: 'Vex, Nebula Paragon', title: 'Opposite T4: Cosmic Warden', lore: 'A drifting nebula swallows your thunder before it can echo!' },
+      { name: 'Vex, Zodiac Apex', title: 'Opposite T5: Primordial Cosmos', lore: 'The whole patient night sky, come to outlast the Solaris storm!' },
     ],
   },
   bloom: {
@@ -699,14 +747,14 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   astral: {
-    oppositeElement: 'Shadow', visual: 'shadow', signatureAttack: 'void_rift', signatureName: 'Abyssal Rift',
-    palette: { body: '#2c124a', shade: '#0d041a', hi: '#9c5cff', accent: '#ff3366', eye: '#ffe659' },
+    oppositeElement: 'Volt', visual: 'volt', signatureAttack: 'thunder_strike', signatureName: 'Thunderclap Cage',
+    palette: { body: '#2b3160', shade: '#0f1126', hi: '#fff07a', accent: '#ffe14d', eye: '#ffffff' },
     tiers: [
-      { name: 'Vex, Null Shade', title: 'Opposite T1: Void Counter', lore: 'To hunt your starlight gliding, Vex tore open an Eclipse Rift in the sky!' },
-      { name: 'Vex, Rift Stalker', title: 'Opposite T2: Star-Eater', lore: 'Blinking across dimensions, Vex ambushes Astral Phantoms from the blindspot!' },
-      { name: 'Vex, Void Nullifier', title: 'Opposite T3: Eclipse Hunter', lore: 'Swallowing constellation light, Vex rains crimson void-scythes across the arena!' },
-      { name: 'Vex, Eclipse Phantom', title: 'Opposite T4: Abyssal Paragon', lore: 'A shadow singularity matching your Triple Jump blink-for-blink!' },
-      { name: 'Vex, Singularity Void', title: 'Opposite T5: Primordial Eclipse', lore: 'The dark void between stars—sworn to snuff out Aetheris Apex!' },
+      { name: 'Vex, Static Fang', title: 'Opposite T1: Volt Counter', lore: 'To catch your starlight gliding, Vex bottled a thunderhead and learned to strike first!' },
+      { name: 'Vex, Storm Chaser', title: 'Opposite T2: Star-Shocker', lore: 'Crackling across the arena, Vex is already there when your Phase Blink ends!' },
+      { name: 'Vex, Thunderhead Archon', title: 'Opposite T3: Tempest Sovereign', lore: 'A roaring stormfront blots out your constellations with forked lightning!' },
+      { name: 'Vex, Plasma Paragon', title: 'Opposite T4: Lightning Crown', lore: 'Raw voltage matching your Triple Jump bolt-for-blink!' },
+      { name: 'Vex, Voltaic Apex', title: 'Opposite T5: Primordial Storm', lore: 'The loudest storm in the sky, sworn to drown out Aetheris Apex!' },
     ],
   },
   holy: {
@@ -841,6 +889,8 @@ export const TIER_PERKS = {
   ],
 };
 
+// The first level comes quickly (it gates the first evolution); a player who picks up about two
+// thirds of what a stage offers reaches level 10 as Realm 5 ends.
 export function xpForLevel(lv) {
-  return Math.floor(540 + (lv - 1) * 75);
+  return Math.floor(300 + (lv - 1) * 75);
 }

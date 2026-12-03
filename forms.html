@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>forms</title>
+<style>body{margin:0;background:#3a6ea5;color:#fff;font:10px monospace}canvas{image-rendering:pixelated;display:block}</style>
+<canvas id="c"></canvas>
+<script type="module">
+import { EVOLUTIONS, ELEMENTS, getVexForm } from '/src/evolutions.js';
+import { drawPipo, drawVex, pipoSize } from '/src/pixel/pixelArt.js';
+const q = new URLSearchParams(location.search);
+const els = (q.get('els') || Object.keys(ELEMENTS).join(',')).split(',');
+const Z = +(q.get('z') || 3);
+const CW = 56, CH = 52;
+const c = document.getElementById('c');
+const off = document.createElement('canvas');
+off.width = CW * 7; off.height = CH * els.length;
+c.width = off.width * Z; c.height = off.height * Z;
+const ctx = off.getContext('2d');
+function frame(ms) {
+  const t = q.get('t') ? +q.get('t') : ms / 1000;
+  ctx.fillStyle = '#3f7fb5'; ctx.fillRect(0, 0, off.width, off.height);
+  els.forEach((el, r) => {
+    ctx.fillStyle = r % 2 ? '#4a9a5a' : '#3f7fb5'; ctx.fillRect(0, r * CH, off.width, CH);
+    for (let tier = 1; tier <= 5; tier++) {
+      const form = Object.values(EVOLUTIONS).filter(e => e.branch === el && e.tier === tier)[0];
+      if (!form) continue;
+      const [w, h] = pipoSize(tier);
+      const x = (tier - 1) * CW + CW / 2, y = r * CH + CH - 6;
+      drawPipo(ctx, x - w / 2, y - h, w, h, { evoId: form.id, facing: 1, onGround: true, squashX: 1, squashY: 1 }, t + tier);
+    }
+    const t1 = Object.values(EVOLUTIONS).find(e => e.branch === ELEMENTS[el].opposite && e.tier === 1);
+    for (const [i, st] of [[5, 5], [6, 14]]) {
+      const vf = getVexForm(t1.id, st);
+      const big = i === 6;
+      const w = big ? 24 : 18, h = big ? 22 : 16;
+      drawVex(ctx, i * CW + CW / 2 - w / 2, r * CH + CH - 6 - h, w, h, { ...vf, tier: big ? 5 : 2 }, { facing: -1, phase: 1 }, t);
+    }
+  });
+  const o = c.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(off, 0, 0, c.width, c.height);
+  if (!q.get('t')) requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

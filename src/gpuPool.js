@@ -52,7 +52,10 @@ export function disposeGroup(root) {
     if (obj.material) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of mats) {
-        if (m && !m.userData?.shared) m.dispose();
+        if (!m || m.userData?.shared) continue;
+        // Per-object canvas textures (block faces, character sprites) go with their material
+        if (m.userData?.ownsMap && m.map) m.map.dispose();
+        m.dispose();
       }
     }
   });
