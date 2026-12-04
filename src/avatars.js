@@ -37,7 +37,7 @@ export function drawBlobAvatar(canvas, form, isVex = false) {
   if (isVex) {
     drawVex(ctx, 15, 24, 18, 16, form, { facing: -1, phase: 1, squashX: 1, squashY: 1 }, t);
   } else {
-    const [w, h] = pipoSize(form.tier);
+    const [w, h] = pipoSize(form.tier, form.branch);
     drawPipo(ctx, 24 - w / 2, 40 - h, w, h, { ...PIPO_STATE, evoId: form.id }, t);
   }
   if (canvas.width < S * 2) blit(canvas, 32, 32, 8, 12);
@@ -66,7 +66,7 @@ export function drawVictoryDuo(canvas, evo, vex) {
     const on = Math.sin(t * 3 + i * 1.9) > 0;
     px(ctx, x, y, on ? 2 : 1, on ? 2 : 1, i % 2 ? '#ffd452' : '#ffffff');
   });
-  const [pw, ph] = pipoSize(evo.tier);
+  const [pw, ph] = pipoSize(evo.tier, evo.branch);
   drawPipo(ctx, 42 - pw / 2, 44 - ph, pw, ph, { ...PIPO_STATE, evoId: evo.id }, t);
   if (vex) drawVex(ctx, 78, 28, 18, 16, vex, { facing: -1, phase: 1, squashX: 1, squashY: 1 }, t);
   // A little heart between the two rivals

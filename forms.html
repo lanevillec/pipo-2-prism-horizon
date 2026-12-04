@@ -21,7 +21,7 @@ function frame(ms) {
     for (let tier = 1; tier <= 5; tier++) {
       const form = Object.values(EVOLUTIONS).filter(e => e.branch === el && e.tier === tier)[0];
       if (!form) continue;
-      const [w, h] = pipoSize(tier);
+      const [w, h] = pipoSize(tier, form.branch);
       const x = (tier - 1) * CW + CW / 2, y = r * CH + CH - 6;
       drawPipo(ctx, x - w / 2, y - h, w, h, { evoId: form.id, facing: 1, onGround: true, squashX: 1, squashY: 1 }, t + tier);
     }

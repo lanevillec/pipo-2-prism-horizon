@@ -1547,7 +1547,7 @@ export class Game3D {
         p.squashX = 0.74;
         p.squashY = 1.32;
         this.audio.play('jump');
-        this.spawnBurst(p.x, p.y + 0.1, p.z, evo.hi || '#ffffff', 6);
+        this.spawnBurst(p.x, p.y + 0.1, p.z, evo.hi || '#ffffff', 6 + evo.tier * 2, evo.tier >= 2 ? this.getElement() : null);
       } else if (p.wallT > 0 && !p.onGround) {
         // Wall kick: up and away from the wall, full height however briefly the button is pressed
         p.vy = this.getJumpVel();
@@ -1782,6 +1782,11 @@ export class Game3D {
             p.squashX = 1.28;
             p.squashY = 0.72;
             if (p.slamActive) this._finishSlam();
+            else if (evo.tier >= 3 && p.vy < -9) {
+              // The higher forms come down with weight: a ring of their element rolls out
+              this.spawnShockwave(p.x, top + 0.05, p.z, evo.accent, 1.1 + evo.tier * 0.25, false, this.getElement());
+              if (evo.tier >= 4) this.screenShake = Math.max(this.screenShake, 0.06);
+            }
           }
           p.vy = 0;
           p.onGround = true;
@@ -1854,6 +1859,9 @@ export class Game3D {
         // Afterimages and a wake of the element
         this.fx.ghost(p.x, p.y, p.z, evo.body);
         this.spawnBurst(p.x, p.y + 0.4, p.z, evo.accent, 3, this.getElement());
+      } else if (evo.tier >= 2) {
+        // Evolved forms leave their element in their footsteps
+        this.spawnBurst(p.x, p.y + 0.12, p.z, evo.accent, 2 + (evo.tier >> 1), this.getElement());
       } else {
         this.spawnBurst(p.x, p.y + 0.12, p.z, evo.hi || '#e8fcff', 2);
       }
@@ -2210,13 +2218,18 @@ export class Game3D {
     const p = this.player;
     const evo = this.getEvo();
     const radius = 3.1 * ((this.progress.upgrades.power || 0) >= 2 ? 1.25 : 1) * (this.hasPerk('twin_pulse') ? 1.25 : 1);
+    // A higher form's Pulse is a bigger blast: it reaches further against enemies (switches,
+    // crates and cracked blocks keep the plain radius, so no puzzle can be pulsed from afar)
+    const tier = evo.tier || 0;
+    const blast = radius * (1 + tier * 0.09);
     p.squashX = 1.35;
     p.squashY = 0.72;
     if (!isFree) this.audio.play('pulse');
     const el = this.getElement();
-    this.spawnShockwave(p.x, p.y + 0.05, p.z, evo.accent || '#4de8ff', radius, false, el);
-    this.fx.burst(el, p.x, p.y + 0.5, p.z, { size: 48, life: 0.3 });
-    this.spawnBurst(p.x, p.y + 0.4, p.z, evo.accent, 8, el);
+    this.spawnShockwave(p.x, p.y + 0.05, p.z, evo.accent || '#4de8ff', blast, false, el);
+    this.fx.burst(el, p.x, p.y + 0.5, p.z, { size: 48 + tier * 10, life: 0.3 + tier * 0.03 });
+    this.spawnBurst(p.x, p.y + 0.4, p.z, evo.accent, 8 + tier * 3, el);
+    if (tier >= 3 && !isFree) this.screenShake = Math.max(this.screenShake, 0.05 + tier * 0.03);
 
     // Push unlocked crates smoothly!
     for (const c of this.crates) {
@@ -2257,7 +2270,7 @@ export class Game3D {
     const dmg = this.rollDamage(this.hasPerk('twin_pulse') ? 1.25 : 1.0, false);
     for (const e of this.enemies) {
       if (e.dead) continue;
-      if (Math.hypot(e.x - p.x, e.z - p.z) < radius + 0.5 && Math.abs(e.y - p.y) < 1.8) {
+      if (Math.hypot(e.x - p.x, e.z - p.z) < blast + 0.5 && Math.abs(e.y - p.y) < 1.8) {
         this._hitEnemy(e, dmg);
         if (this.hasPerk('siphon_spark')) this.gainEnergy(6);
       }

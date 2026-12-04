@@ -138,9 +138,9 @@ export function tickSharedSprites(time) {
 // ---------------------------------------------------------------------------------------------
 
 const RIG_W = 72;
-const RIG_H = 64;
+const RIG_H = 72;
 const RIG_AX = 36;
-const RIG_AY = 56;
+const RIG_AY = 61;
 
 function makeRig(drawFn, withGhost = false) {
   const { ctx, tex } = makeCanvasTex(RIG_W, RIG_H);
@@ -194,7 +194,8 @@ export function buildBlobSprite(form, isVex = false, scaleMult = 1) {
     return makeRig((ctx, state, time) => drawVex(ctx, RIG_AX - w / 2, RIG_AY - h, w, h, form, state, time));
   }
   const rig = makeRig((ctx, state, time) => {
-    const [w, h] = pipoSize((EVOLUTIONS[state.evoId] || form).tier);
+    const evo = EVOLUTIONS[state.evoId] || form;
+    const [w, h] = pipoSize(evo.tier, evo.branch);
     if (state.flash > 0) ctx.filter = 'brightness(2.2)';
     drawPipo(ctx, RIG_AX - w / 2, RIG_AY - h, w, h, state, time);
     ctx.filter = 'none';

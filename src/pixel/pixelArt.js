@@ -1,6 +1,7 @@
 // Pixel-art drawing routines carried over from Pipo: Primordial Evolution.
 // Everything is drawn with 1px-aligned filled rectangles on a 2D canvas, on a 16px tile grid.
-import { EVOLUTIONS, getVexForm } from '../evolutions.js';
+import { EVOLUTIONS, ELEMENTS, getVexForm } from '../evolutions.js';
+import { bodySize, hoverOf, buildOf, drawBody, clipToBody, drawAuraRing } from './blobBody.js';
 import { drawElementBack, drawElementMark, drawElementFront } from './elementArt.js';
 import { ART_BIOMES as BIOMES, TILE, TILES, BG_WIDTH as WIDTH, BG_HEIGHT as HEIGHT } from './palette.js';
 
@@ -516,16 +517,22 @@ function drawTile(ctx, ch, tx, ty, biomeKey, time, channels, keysDone) {
   }
 }
 
-// Draws Pipo (cute little pixel-art blob!) in any of the 10 evolution forms
-// Body size grows with the tier, so an evolution is something you can see from across the stage
-function pipoSize(tier) {
-  return tier >= 4 ? [20, 17] : tier >= 2 ? [18, 15] : [16, 14];
+// Draws Pipo in any of his forms. The body's shape comes from the form's element and its size
+// from its tier (blobBody.js); the element kit dresses it (elementArt.js).
+function pipoSize(tier, el) {
+  return bodySize(tier, el);
 }
 
 function drawPipo(ctx, x, y, w, h, state, time) {
   const evo = EVOLUTIONS[state.evoId] || EVOLUTIONS.droplet;
+  const el = evo.branch;
+  const tier = evo.tier;
+  const kit = ELEMENTS[el];
   const cx = Math.round(x + w / 2);
-  const bottom = Math.round(y + h);
+  const ground = Math.round(y + h);
+  // Light, airy and high-tier forms float off the ground
+  const hover = hoverOf(tier, el, time);
+  const bottom = ground - hover;
 
   // Squash & stretch
   const sx = state.squashX || 1;
@@ -535,7 +542,6 @@ function drawPipo(ctx, x, y, w, h, state, time) {
   const left = Math.round(cx - bw / 2);
   const top = Math.round(bottom - bh);
   const g = { cx, left, right: left + bw, top, bottom, bw, bh };
-  const el = evo.branch;
 
   ctx.save();
   if (state.invuln > 0 && Math.floor(time * 20) % 2 === 0) {
@@ -545,34 +551,27 @@ function drawPipo(ctx, x, y, w, h, state, time) {
     ctx.globalAlpha = 0.55;
   }
 
-  // Ground shadow
+  // Ground shadow (smaller under a form that floats)
   if (state.onGround) {
-    px(ctx, left + 2, bottom - 1, bw - 4, 2, '#00000044');
+    const inset = hover ? 4 : 2;
+    px(ctx, left + inset, ground - 1, bw - inset * 2, 2, '#00000044');
   }
+  if (kit) drawAuraRing(ctx, cx, ground, bw / 2, tier, kit.c, kit.hi, time);
 
-  drawElementBack(ctx, el, g, evo.tier, time);
+  drawElementBack(ctx, el, g, tier, time);
 
-  // Blob outline & squishy pixel body
-  px(ctx, left + 2, top, bw - 4, bh, '#0d1221');
-  px(ctx, left, top + 3, bw, bh - 4, '#0d1221');
-  px(ctx, left + 1, top + 1, bw - 2, bh - 2, '#0d1221');
+  const mask = drawBody(ctx, el, left, top, bw, bh, {
+    body: evo.body, shade: evo.shade, hi: evo.hi, glow: kit ? kit.hi : evo.hi,
+  }, time, state.facing >= 0 ? 1 : -1, tier);
 
-  // Inner fill
-  px(ctx, left + 2, top + 1, bw - 4, bh - 2, evo.body);
-  px(ctx, left + 1, top + 3, bw - 2, bh - 5, evo.body);
+  // What the element wears on the body follows the body's shape
+  ctx.save();
+  clipToBody(ctx, mask, left, top, bw, bh);
+  drawElementMark(ctx, el, g, tier, time);
+  ctx.restore();
+  drawElementFront(ctx, el, g, tier, time, { secondary: evo.secondary, accent: evo.accent });
 
-  // Bottom shading
-  px(ctx, left + 2, bottom - 4, bw - 4, 3, evo.shade);
-  px(ctx, left + 1, bottom - 3, bw - 2, 1, evo.shade);
-
-  // Glossy top-left highlight
-  px(ctx, left + 3, top + 2, 3, 2, evo.hi);
-  px(ctx, left + 3, top + 4, 1, 1, evo.hi);
-
-  drawElementMark(ctx, el, g, evo.tier, time);
-  drawElementFront(ctx, el, g, evo.tier, time, { secondary: evo.secondary, accent: evo.accent });
-
-  if (evo.tier >= 5) {
+  if (tier >= 5) {
     // Apex forms are circled by twin stars
     for (let i = 0; i < 2; i++) {
       const ang = time * 4.5 + i * Math.PI;
@@ -583,28 +582,38 @@ function drawPipo(ctx, x, y, w, h, state, time) {
     }
   }
 
-  // Cute blinking glossy eyes + rosy cheeks!
+  // The face. It grows up with the form: round and wide-eyed at first, then larger eyes that
+  // take on the form's accent colour, and from tier 4 a set brow over eyes that glow.
   const dir = state.facing >= 0 ? 1 : -1;
+  const ew = bw >= 22 ? 3 : 2;
+  const eh = tier >= 4 ? 4 : 3;
   const eyeOffset = dir * 2;
   const blinking = Math.sin(time * 1.4) > 0.96;
-  const ey = top + Math.floor(bh * 0.44);
-  const e1x = cx - 4 + eyeOffset;
+  const ey = top + Math.round(bh * buildOf(el).face) - 1;
+  const e1x = cx - 2 - ew + eyeOffset;
   const e2x = cx + 2 + eyeOffset;
 
-  if (blinking) {
-    px(ctx, e1x, ey + 1, 2, 1, evo.eye);
-    px(ctx, e2x, ey + 1, 2, 1, evo.eye);
-  } else {
-    px(ctx, e1x, ey, 2, 3, evo.eye);
-    px(ctx, e2x, ey, 2, 3, evo.eye);
-    // Eye sparkle
-    px(ctx, e1x, ey, 1, 1, '#ffffff');
-    px(ctx, e2x, ey, 1, 1, '#ffffff');
-  }
+  [e1x, e2x].forEach((ex, i) => {
+    if (blinking) {
+      px(ctx, ex, ey + 1, ew, 1, evo.eye);
+      return;
+    }
+    // From tier 4 the inner top corner is cut away: the same eye, set and sure of itself
+    const inner = i === 0 ? ex + ew - 1 : ex;
+    const outer = i === 0 ? ex : ex + ew - 1;
+    px(ctx, ex, ey, ew, eh, evo.eye);
+    if (tier >= 3) px(ctx, ex, ey + eh - 1, ew, 1, evo.accent);
+    px(ctx, outer, ey, 1, 1, '#ffffff');
+    if (tier >= 4) {
+      px(ctx, inner, ey, 1, 1, evo.body);
+      px(ctx, outer, ey - 1, ew - 1, 1, evo.eye);
+    }
+  });
 
-  // Rosy pixel cheeks
-  px(ctx, e1x - 2, ey + 3, 2, 1, '#ff7aa888');
-  px(ctx, e2x + 2, ey + 3, 2, 1, '#ff7aa888');
+  // Rosy cheeks and a small mouth
+  px(ctx, e1x - 2, ey + eh, 2, 1, '#ff7aa8cc');
+  px(ctx, e2x + ew, ey + eh, 2, 1, '#ff7aa8cc');
+  px(ctx, cx - 1 + eyeOffset, ey + eh, 2, 1, evo.eye);
 
   // Crystal Shield ring
   if (state.shieldTimer > 0) {
@@ -663,21 +672,19 @@ function drawVex(ctx, x, y, w, h, vexForm, opts, time) {
 
   drawElementBack(ctx, visual, g, kitTier, time);
 
-  // Body silhouette
+  // The same body his element gives Pipo, in Vex's darker colours
   const outline = isHolyVex ? '#4a3310' : '#08040d';
-  px(ctx, left + 2, top, bw - 4, bh, outline);
-  px(ctx, left, top + 3, bw, bh - 4, outline);
-  px(ctx, left + 1, top + 1, bw - 2, bh - 2, outline);
-  px(ctx, left + 2, top + 1, bw - 4, bh - 2, vexForm.body);
-  px(ctx, left + 1, top + 3, bw - 2, bh - 5, vexForm.body);
-  px(ctx, left + 2, bottom - 4, bw - 4, 3, vexForm.shade);
-  px(ctx, left + 3, top + 2, 3, 2, vexForm.hi);
-
+  const mask = drawBody(ctx, visual, left, top, bw, bh, {
+    body: vexForm.body, shade: vexForm.shade, hi: vexForm.hi, glow: vexForm.accent,
+  }, time, facing >= 0 ? 1 : -1, kitTier);
+  ctx.save();
+  clipToBody(ctx, mask, left, top, bw, bh);
   drawElementMark(ctx, visual, g, kitTier, time);
+  ctx.restore();
   drawElementFront(ctx, visual, g, kitTier, time, { accent: vexForm.accent });
 
   // Rival eyes (noble dawn eyes for Holy Vex, sharp rival eyes for others!)
-  const ey = top + Math.floor(bh * 0.4);
+  const ey = top + Math.round(bh * buildOf(visual).face) - 1;
   const dir = facing >= 0 ? 1 : -1;
   const e1x = cx - 5 + dir * 2;
   const e2x = cx + 2 + dir * 2;
