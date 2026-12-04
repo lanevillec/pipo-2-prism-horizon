@@ -701,7 +701,7 @@ export class Game3D {
         }
         // Floating pickups cast a small shadow, so it is clear which depth lane they hang over
         let shadow = null;
-        if (eCfg.type === 'dew' || eCfg.type === 'shard' || eCfg.type === 'relic' || eCfg.type === 'berry') {
+        if (eCfg.type === 'dew' || eCfg.type === 'shard' || eCfg.type === 'relic' || eCfg.type === 'berry' || eCfg.type === 'bubble') {
           const ground = this._groundBelow(eCfg.x, eCfg.y, eCfg.z, true);
           if (ground != null && eCfg.y - ground > 0.3) {
             shadow = createPixelShadow(0.25);
@@ -1613,6 +1613,7 @@ export class Game3D {
 
     this._updateDropShadow(this.playerShadow, p.x, p.y, p.z);
     this._updateDepthAids();
+    this._updateWallFade(dt);
   }
 
   /** Top of the highest solid block at or below y under (x, z); null over open air or the sea. */
@@ -1627,6 +1628,43 @@ export class Game3D {
       }
     }
     return best;
+  }
+
+  /**
+   * Tall walls go see-through while they hide Pipo, and gate walls also while they hide the
+   * ground just past the door he is walking up to. In this view a wall of height h covers the
+   * ground up to h/2 to its right and 2h behind it, which is exactly where a ledge would be.
+   */
+  _updateWallFade(dt) {
+    const p = this.player;
+    for (const b of this.blocks) {
+      if ((b.kind !== 'solid_wall' && b.kind !== 'cracked') || b.broken || b.decor) continue;
+      const tall = b.curY + b.h / 2 - p.y;
+      let hide = false;
+      if (tall > 1.3) {
+        const ya = Math.max(0, (b.curZ - b.d / 2 - p.z) / 2);
+        const yb = Math.min(tall, (b.curZ + b.d / 2 - p.z) / 2);
+        if (yb >= ya) {
+          const lo = p.x - 1.2 - 0.5 * yb;
+          const hi = p.x + (b.barrier ? 3.2 : 0.5) - 0.5 * ya;
+          hide = hi >= b.curX - b.w / 2 && lo <= b.curX + b.w / 2;
+        }
+      }
+      const now = b.fade || 0;
+      const target = hide ? 1 : 0;
+      if (now === target) continue;
+      b.fade = now + Math.sign(target - now) * Math.min(Math.abs(target - now), dt * 6);
+      if (!b.mats) {
+        b.mats = [];
+        b.mesh.traverse((o) => { if (o.material) b.mats.push(o.material); });
+      }
+      for (const m of b.mats) {
+        m.transparent = b.fade > 0;
+        m.depthWrite = b.fade <= 0;
+        m.opacity = 1 - 0.72 * b.fade;
+        m.alphaTest = b.fade > 0 ? 0.05 : 0.5;
+      }
+    }
   }
 
   _updateDepthAids() {
@@ -1714,6 +1752,7 @@ export class Game3D {
         const nz = d > 0.01 ? dz / d : Math.cos(p.yaw);
         c.vx += nx * 11;
         c.vz += nz * 11;
+        if (!c.nudge) c.nudge = { x: c.x, z: c.z, t: 0.5 };
       }
     }
 
@@ -2017,6 +2056,20 @@ export class Game3D {
       c.vz *= Math.max(0, 1 - dt * 8);
       c.vy -= 24 * dt;
 
+      // A crate that gets near its plate is drawn the rest of the way, so lining it up by eye
+      // in depth is never what the puzzle is about
+      for (const pr of this.props) {
+        if (pr.type !== 'plate' || Math.abs(c.y - pr.y) > 0.95) continue;
+        const px = pr.x - c.x;
+        const pz = pr.z - c.z;
+        const pd = Math.hypot(px, pz);
+        if (pd < 3.0 && pd > 0.01) {
+          const pull = (pd < 1.7 ? 30 : 16) * dt;
+          c.vx += (px / pd) * pull;
+          c.vz += (pz / pd) * pull;
+        }
+      }
+
       // Crates are solid: they stop at walls and ledges instead of sliding through them
       const blocked = (x, z) => {
         for (const b of this.blocks) {
@@ -2044,6 +2097,27 @@ export class Game3D {
           if (c.vy <= 0 && c.y <= top && prevY >= top - 0.3) {
             c.y = top;
             c.vy = 0;
+          }
+        }
+      }
+
+      // Pulsed but wedged (in a corner, against a wall): it hops back to where it started
+      if (c.nudge) {
+        c.nudge.t -= dt;
+        if (c.nudge.t <= 0) {
+          const moved = Math.hypot(c.x - c.nudge.x, c.z - c.nudge.z);
+          c.nudge = null;
+          if (moved < 0.35) {
+            this.spawnBurst(c.x, c.y + 0.5, c.z, '#ffd452', 10);
+            c.x = c.homeX;
+            c.y = c.homeY + 0.4;
+            c.z = c.homeZ;
+            c.vx = 0;
+            c.vy = 0;
+            c.vz = 0;
+            this.spawnBurst(c.x, c.y + 0.5, c.z, '#ffd452', 10);
+            this.audio.play('switch');
+            this.showToast('The stuck crate hopped back to its spot.');
           }
         }
       }
@@ -2188,6 +2262,8 @@ export class Game3D {
     const evo = this.getEvo();
     const magDist = 1.4 + (evo.abilities.dewMagnet ? 2.4 : 0) + ((this.progress.upgrades.fortune || 0) >= 2 ? 1.5 : 0);
 
+    if (p.onGround) p.airChain = 0;
+
     // Reset live pressure-plate channels each tick (latchedChannels keeps switches/conduits open)
     this.channels.a = false;
     this.channels.b = false;
@@ -2203,6 +2279,9 @@ export class Game3D {
         pr.mesh.userData.setState(this.portalLockedByBoss ? 'locked' : 'open');
       } else if (pr.type === 'geyser' || pr.type === 'updraft' || pr.type === 'vent') {
         this._tickRealmProp(pr, dt);
+      } else if (pr.type === 'bubble') {
+        // A popped bubble is gone for a moment, then swells back
+        pr.mesh.visible = pr.cooldown <= 0;
       } else if (pr.type === 'bounce') {
         pr.squish = Math.max(0, pr.squish - dt * 3.8);
         pr.mesh.userData.setState(pr.squish > 0.45 ? 'squish' : 'off');
@@ -2281,6 +2360,21 @@ export class Game3D {
         this.audio.play('switch');
         this.spawnBurst(pr.x, pr.y + 1.2, pr.z, '#5effb4', 12);
         this.showToast('Checkpoint Reached!');
+      } else if (pr.type === 'bubble' && pr.cooldown <= 0 && Math.hypot(dx, dz * 0.75) < 1.25 && dy > -1.8 && dy < 1.4) {
+        // Bounce bubble: pops under Pipo and throws him on, from whichever side he reaches it.
+        // The catch is tall and deep on purpose, so a line of them can be flown at any speed.
+        p.vy = 12.5;
+        p.launched = true;
+        p.onGround = false;
+        p.jumpsLeft = evo.abilities.maxJumps || 1;
+        p.squashX = 0.75;
+        p.squashY = 1.3;
+        pr.cooldown = 1.4;
+        p.airChain = (p.airChain || 0) + 1;
+        this.audio.play('bounce');
+        this.spawnBurst(pr.x, pr.y, pr.z, '#9aeaff', 10);
+        this.gainEnergy(3);
+        if (p.airChain >= 2) this.spawnPopup(pr.x, pr.y + 1.2, pr.z, `AIR x${p.airChain}!`, '#9aeaff');
       } else if (pr.type === 'bounce' && Math.hypot(dx, dz) < 1.15 && Math.abs(p.y - pr.y) < 1.5 && p.vy <= 2) {
         const bMult = this.hasPerk('sticky_grip') ? 1.12 : 1;
         p.vy = CONST.BOUNCE_VEL * bMult;

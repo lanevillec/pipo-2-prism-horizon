@@ -338,6 +338,33 @@ function drawUpdraft(ctx, time) {
   px(ctx, 14 - s, 94, 7, 1, '#ffffff77');
 }
 
+/** Bounce bubble: a soap-film orb hanging in the air. */
+function drawBubble(ctx, time) {
+  const bob = Math.round(Math.sin(time * 3) * 1.2);
+  const y = 2 + bob;
+  px(ctx, 5, y, 8, 14, '#2f9bff55');
+  px(ctx, 3, y + 2, 12, 10, '#2f9bff55');
+  px(ctx, 2, y + 4, 14, 6, '#2f9bff55');
+  // Rim
+  px(ctx, 5, y, 8, 1, '#e6fbff');
+  px(ctx, 5, y + 13, 8, 1, '#9aeaff');
+  px(ctx, 3, y + 1, 2, 1, '#e6fbff');
+  px(ctx, 13, y + 1, 2, 1, '#e6fbff');
+  px(ctx, 2, y + 2, 1, 2, '#e6fbff');
+  px(ctx, 15, y + 2, 1, 2, '#e6fbff');
+  px(ctx, 1, y + 4, 1, 6, '#e6fbff');
+  px(ctx, 16, y + 4, 1, 6, '#9aeaff');
+  px(ctx, 2, y + 10, 1, 2, '#9aeaff');
+  px(ctx, 15, y + 10, 1, 2, '#9aeaff');
+  px(ctx, 3, y + 12, 2, 1, '#9aeaff');
+  px(ctx, 13, y + 12, 2, 1, '#9aeaff');
+  // Shine, and a rainbow glint that drifts round
+  px(ctx, 5, y + 3, 3, 2, '#ffffff');
+  px(ctx, 4, y + 5, 1, 2, '#ffffff');
+  const g = Math.floor(time * 4) % 3;
+  px(ctx, 11, y + 8 + g, 2, 1, ['#ff8cd9', '#ffe14d', '#7dffd8'][g]);
+}
+
 function drawVent(ctx, time) {
   px(ctx, 3, 1, 18, 10, '#150a12');
   px(ctx, 1, 3, 22, 6, '#150a12');
@@ -449,6 +476,7 @@ const PROP_SPECS = {
   geyser: { w: 28, h: 14, flat: true, make: (state) => (ctx, time) => drawGeyser(ctx, time, state === 'rumble') },
   updraft: { w: 24, h: 96, ax: 12, ay: 95, make: () => (ctx, time) => drawUpdraft(ctx, time) },
   vent: { w: 24, h: 12, flat: true, make: () => (ctx, time) => drawVent(ctx, time) },
+  bubble: { w: 18, h: 20, ax: 9, ay: 10, make: () => (ctx, time) => drawBubble(ctx, time) },
   resonator: {
     w: 28, h: 32, ax: 14, ay: 31, keyOf: (cfg) => cfg.elements.join(','),
     make: (state, cfg) => (ctx, time) => drawResonator(ctx, time, cfg.elements, state === 'on'),

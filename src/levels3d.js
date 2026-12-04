@@ -852,7 +852,45 @@ const REALM_EXTRAS = {
   15: { entities: [vent(16.6, 1.4, 0.6), vent(22.0, 1.4, -0.2, 1.6), vent(42.6, 2.8, 0.2), vent(49.8, 2.8, 0.4, 1.6), vent(59.4, 2.8, -0.6, 0.8)] },
   16: { entities: [vent(11.0, 2.2, -1.0), vent(16.4, 2.2, -2.6, 1.6), vent(33.6, 4.0, 1.6, 0.8), vent(48.4, 6.2, -1.2)] },
 };
+// --- Sky lines ---------------------------------------------------------------------------------
+// Over every wide gap on the main route hangs a line of bounce bubbles with dew along the arc:
+// a high road for anyone who would rather stay in the air than take the bridge below. Each
+// line runs straight along x, in the lane of the gate before it if there is one, so it is
+// flown by holding one direction.
+function addSkyLines(lvl) {
+  const isles = lvl.blocks
+    .filter((b) => (b.kind === 'island' || b.kind === 'ice') && !b.route)
+    .sort((a, b) => a.x - b.x);
+  for (let i = 0; i + 1 < isles.length; i++) {
+    const A = isles[i];
+    const B = isles[i + 1];
+    const from = A.x + A.w / 2;
+    const to = B.x - B.w / 2;
+    if (to - from < 3.5) continue;
+    const z0 = Math.max(A.z - A.d / 2, B.z - B.d / 2) + 1.2;
+    const z1 = Math.min(A.z + A.d / 2, B.z + B.d / 2) - 1.2;
+    if (z1 < z0) continue;
+    const gate = lvl.blocks.find((b) => b.kind.startsWith('gate_') && Math.abs(b.x - from) < 1.6);
+    const z = Math.max(z0, Math.min(z1, gate ? gate.z : 0));
+    const yA = A.y + A.h / 2;
+    const yB = B.y + B.h / 2;
+    const first = from + 2.4;
+    const last = to - 2.2;
+    const single = last - first < 2.5;
+    const yStart = yA + 1.5;
+    const yEnd = Math.max(yStart, yB + 1.1);
+    const n = single ? 1 : Math.max(2, Math.round((last - first) / 5.2) + 1, Math.ceil((yEnd - yStart) / 1.3) + 1);
+    for (let k = 0; k < n; k++) {
+      const t = single ? 0.5 : k / (n - 1);
+      const x = single ? (from + to) / 2 : first + (last - first) * t;
+      const y = single ? Math.max(yA, yB) + 1.5 : yStart + (yEnd - yStart) * t;
+      lvl.entities.push({ type: 'bubble', x, y, z }, { type: 'dew', x: x + 0.4, y: y + 2.6, z });
+    }
+  }
+}
+
 for (const [index, extra] of Object.entries(REALM_EXTRAS)) {
   LEVELS[index].blocks.push(...(extra.blocks || []));
   LEVELS[index].entities.push(...(extra.entities || []));
 }
+for (const lvl of LEVELS) addSkyLines(lvl);

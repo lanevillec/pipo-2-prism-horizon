@@ -77,6 +77,10 @@ export async function auditStage(game, index, { budgetMs = 45000, lockGates = fa
 
   // With lockGates the puzzles are never solved, so reaching the exit means a gate can be skipped
   if (lockGates) g.relicsTotal = 99;
+  // Crates are frozen too: just walking into one can slide it into its plate's pull, which
+  // opens the gate fairly and would hide whether the gate itself can be skipped
+  if (lockGates) g._updateCrates = noop;
+  else delete g._updateCrates;
 
   const p = g.player;
   const input = g.input;
