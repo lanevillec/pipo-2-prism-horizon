@@ -9,7 +9,8 @@ import { LEVELS } from '../levels3d.js';
 export function runCourse(game, s, lazy = false) {
   const g = game;
   const lvl = LEVELS[s];
-  const k = lvl.blocks.find((b) => b.kind === 'kick');
+  // The course's own tall wall (a stage may have other kick walls on its main route)
+  const k = lvl.blocks.find((b) => b.kind === 'kick' && Math.abs(b.x - (lvl.course[0] + 0.5)) < 0.1);
   const x0 = k.x + 2.2;
   const z = k.z;
   const T = k.y - k.h / 2;
@@ -24,7 +25,7 @@ export function runCourse(game, s, lazy = false) {
   p.x = x0; p.y = T; p.z = z;
   p.vx = p.vy = p.vz = 0;
 
-  const orb = g.blocks.find((b) => b.orbit);
+  const orb = g.blocks.find((b) => b.orbit && Math.abs(b.baseX - (x0 + 9.5)) < 0.1);
   const inp = g.input;
   const log = [];
   let phase = 'climb';

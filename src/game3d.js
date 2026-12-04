@@ -1086,6 +1086,26 @@ export class Game3D {
     }
   }
 
+  /**
+   * A wall kick or bubble bounce without touching the ground in between is a link in an air
+   * chain. Every link after the first pays energy, and a dewdrop the first time this wall or
+   * bubble is part of a chain on this visit (so a line cannot be farmed).
+   */
+  _payAirChain(piece, x, y, z, color) {
+    const p = this.player;
+    p.airChain = (p.airChain || 0) + 1;
+    if (p.airChain < 2) return;
+    this.gainEnergy(5);
+    let bonus = '';
+    if (piece && !piece.chainPaid) {
+      piece.chainPaid = true;
+      this.progress.dewdrops++;
+      this.gainXp(10);
+      bonus = ' +1';
+    }
+    this.spawnPopup(x, y, z, `AIR x${p.airChain}!${bonus}`, color);
+  }
+
   /** After a fall that did not knock Pipo out: back onto the last firm ground he stood on. */
   _returnToSafeSpot() {
     const p = this.player;
@@ -1517,10 +1537,9 @@ export class Game3D {
         p.facing = p.wallSide;
         p.squashX = 0.72;
         p.squashY = 1.34;
-        p.airChain = (p.airChain || 0) + 1;
         this.audio.play('doubleJump');
         this.spawnBurst(p.x - p.wallSide * 0.5, p.y + 0.5, p.z, '#7dffd8', 9);
-        if (p.airChain >= 2) this.spawnPopup(p.x, p.y + 1.6, p.z, `AIR x${p.airChain}!`, '#7dffd8');
+        this._payAirChain(p.wallBlock, p.x, p.y + 1.6, p.z, '#7dffd8');
       } else if (p.jumpsLeft > 0) {
         p.vy = this.getJumpVel() * 0.94;
         p.jumpsLeft--;
@@ -1594,8 +1613,11 @@ export class Game3D {
         const top = b.curY + b.h / 2;
         if (!b.barrier && top - p.y <= 0.24 && p.vy <= 1) {
           p.y = top;
-        } else if (isDeck(b)) {
-          continue; // decks only stop Pipo from above: walk under them, jump up through them
+        } else if (isDeck(b) && !(p.onGround && top - p.y <= 1.0 && !this._overlapsBlock(startX, p.y, p.z, r, b))) {
+          // Decks only stop Pipo from above: walk under them, jump up through them. The one
+          // exception is a deck no higher than his head that he walks into along the ground:
+          // that is a kerb to hop onto, not something to slip beneath (and off the ledge)
+          continue;
         } else {
           if (b.kind === 'cracked' && p.dashTimer > 0) {
             this._shatterBlock(b);
@@ -1619,7 +1641,7 @@ export class Game3D {
         const top = b.curY + b.h / 2;
         if (!b.barrier && top - p.y <= 0.24 && p.vy <= 1) {
           p.y = top;
-        } else if (isDeck(b)) {
+        } else if (isDeck(b) && !(p.onGround && top - p.y <= 1.0 && !this._overlapsBlock(p.x, p.y, startZ, r, b))) {
           continue;
         } else {
           if (b.kind === 'cracked' && p.dashTimer > 0) {
@@ -1676,6 +1698,7 @@ export class Game3D {
         if (Math.abs(p.x - (b.curX + side * (b.w / 2 + r))) > 0.1) continue;
         p.wallT = 0.14;
         p.wallSide = side;
+        p.wallBlock = b;
         if (p.vy < -2.6) p.vy = -2.6;
         if (!this._kickHint) {
           this._kickHint = true;
@@ -2723,11 +2746,10 @@ export class Game3D {
         p.squashX = 0.75;
         p.squashY = 1.3;
         pr.cooldown = 1.4;
-        p.airChain = (p.airChain || 0) + 1;
         this.audio.play('bounce');
         this.spawnBurst(pr.x, pr.y, pr.z, '#9aeaff', 10);
         this.gainEnergy(3);
-        if (p.airChain >= 2) this.spawnPopup(pr.x, pr.y + 1.2, pr.z, `AIR x${p.airChain}!`, '#9aeaff');
+        this._payAirChain(pr, pr.x, pr.y + 1.2, pr.z, '#9aeaff');
       } else if (pr.type === 'bounce' && Math.hypot(dx, dz) < 1.15 && Math.abs(p.y - pr.y) < 1.5 && p.vy <= 2) {
         const bMult = this.hasPerk('sticky_grip') ? 1.12 : 1;
         p.vy = CONST.BOUNCE_VEL * bMult;

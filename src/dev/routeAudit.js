@@ -3,7 +3,7 @@
 // It drives the real game (same physics, same collision, same gates) as the starting form,
 // which has one jump and the Pulse, and floods outward from the spawn point: from every spot it
 // can stand on it tries walking and jumping in eight directions, steering in mid-air after a
-// mushroom or boost ring, and pulsing. Gates open only when their real trigger is reached.
+// mushroom or boost ring, kicking off kick walls, and pulsing. Gates open only when their real trigger is reached.
 //
 // Run it from the browser console on the dev server:
 //   const audit = await import('/src/dev/routeAudit.js');
@@ -131,11 +131,22 @@ export async function auditStage(game, index, { budgetMs = 45000, lockGates = fa
     if (jump) { input.actionJustPressed.jump = true; input.actionHeld.jump = true; }
     let launchedAt = -1;
     let ok = false;
-    const limit = jump ? 170 : 16;
+    let limit = jump ? 170 : 16;
+    let kicks = 0;
+    let onWall = 0;
     for (let f = 0; f < limit; f++) {
       if (steer && f === steerAt) setDir(steer);
       stepWorld();
       if (died || reached) break;
+      // Against a kick wall in the air: kick off it, away from the wall (up to six in a row)
+      onWall = !p.onGround && p.wallT > 0 ? onWall + 1 : 0;
+      if (jump && onWall >= 3 && kicks < 6) {
+        input.actionJustPressed.jump = true;
+        setDir([p.wallSide, 0]);
+        kicks++;
+        onWall = 0;
+        limit += 60;
+      }
       if (p.launched && launchedAt < 0) launchedAt = f;
       if (p.launched || !p.onGround) continue;
       if (jump && f > 4) { ok = true; break; }
