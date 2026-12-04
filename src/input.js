@@ -132,17 +132,11 @@ export class InputManager {
         if (this.joyPointerId !== null) return;
         e.preventDefault();
         this.joyPointerId = e.pointerId;
-        // Floating dynamic thumbstick: snaps right under the user's left thumb inside the zone!
-        joyBase.style.transform = 'translate(0px, 0px)';
+        // The stick stays put: a touch anywhere in the zone steers from the stick's centre, so a
+        // thumb that lands a little off is already moving that way instead of re-centring
         const restRect = joyBase.getBoundingClientRect();
-        const restCx = restRect.left + restRect.width / 2;
-        const restCy = restRect.top + restRect.height / 2;
-        const shiftX = Math.max(-24, Math.min(52, e.clientX - restCx));
-        const shiftY = Math.max(-52, Math.min(24, e.clientY - restCy));
-        joyBase.style.transform = `translate(${shiftX.toFixed(1)}px, ${shiftY.toFixed(1)}px)`;
-
-        this.joyOriginX = restCx + shiftX;
-        this.joyOriginY = restCy + shiftY;
+        this.joyOriginX = restRect.left + restRect.width / 2;
+        this.joyOriginY = restRect.top + restRect.height / 2;
         this.joyMaxRadius = Math.max(34, restRect.width * 0.4);
         joyBase.classList.add('active');
         try { joyZone.setPointerCapture(e.pointerId); } catch {}

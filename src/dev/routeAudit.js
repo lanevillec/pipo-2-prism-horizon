@@ -63,6 +63,10 @@ export async function auditStage(game, index, { budgetMs = 45000, lockGates = fa
   g._updateDropShadow = noop;
   g.ui.updateHud = noop;
   g._respawnAtCheckpoint = () => { died = true; };
+  g._returnToSafeSpot = () => { died = true; };
+  g._updateDepthAids = noop;
+  g._updateWallFade = noop;
+  g._updateDeckShadows = noop;
   g.damagePlayer = () => { died = true; };
   g.loadStage = () => { reached = true; };
   g.water = null;
@@ -295,6 +299,7 @@ export async function auditStage(game, index, { budgetMs = 45000, lockGates = fa
   g.spawnBurst = keep.burst; g.spawnShockwave = keep.wave; g.spawnPopup = keep.popup;
   g.spawnEnemyProjectile = keep.shot; g._respawnAtCheckpoint = keep.respawn; g.loadStage = keep.load;
   g.damagePlayer = keep.hurt; g._drawPlayerSprite = keep.sprite; g._updateDropShadow = keep.shadow;
+  delete g._returnToSafeSpot; delete g._updateDepthAids; delete g._updateWallFade; delete g._updateDeckShadows;
   g.audio.play = keep.play; g.audio.playMusic = keep.music;
   g.ui.updateHud = keep.hud; g.ui.showToast = keep.uiToast; g.ui.startDialogue = keep.dialogue;
   setDir([0, 0]);

@@ -1097,8 +1097,9 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   position: absolute;
   left: calc(10px + var(--safe-left));
   bottom: calc(10px + var(--safe-bottom));
-  width: min(44vw, 220px);
-  height: min(44vh, 210px);
+  /* The stick does not move, so the area that counts as "on the stick" is generous */
+  width: min(46vw, 270px);
+  height: min(58vh, 250px);
   pointer-events: auto;
   display: flex;
   align-items: flex-end;

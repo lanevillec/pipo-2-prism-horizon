@@ -620,26 +620,49 @@ export function buildBridgeGhost(w, d) {
   return wrapSnapped(mesh, 0, 0, 0, 0.02);
 }
 
-/** Bright ring on the ground under an airborne Pipo: the spot he is going to come down on. */
-export function createLandingMarker() {
+/**
+ * Bright ring on the spot an airborne Pipo is going to come down on. The `danger` one is red
+ * with a cross through it, for a jump that is heading into the water or onto a hazard.
+ */
+export function createLandingMarker(danger = false) {
   const w = 24;
   const d = 12;
-  const s = sharedSprite('landing', w, d, (ctx, time) => {
+  const s = sharedSprite(danger ? 'landingMiss' : 'landing', w, d, (ctx, time) => {
     const inner = Math.floor(time * 6) % 2 ? 0.6 : 0.46;
     for (let y = 0; y < d; y++) {
       for (let x = 0; x < w; x++) {
         const nx = (x + 0.5 - w / 2) / (w / 2);
         const ny = (y + 0.5 - d / 2) / (d / 2);
         const r2 = nx * nx + ny * ny;
-        if (r2 > 1 || r2 < inner) continue;
-        ctx.fillStyle = (x + y) % 2 ? '#ffffff' : '#fff29e';
+        if (r2 > 1) continue;
+        const cross = danger && Math.abs(Math.abs(nx) - Math.abs(ny)) < 0.2 && r2 < 0.42;
+        if (r2 < inner && !cross) continue;
+        ctx.fillStyle = danger ? ((x + y) % 2 ? '#ffffff' : '#ff4d6a') : (x + y) % 2 ? '#ffffff' : '#fff29e';
         ctx.fillRect(x, y, 1, 1);
       }
     }
   });
   const mesh = new THREE.Mesh(flatGeo(w, d), s.mat);
   mesh.renderOrder = -1;
-  return wrapSnapped(mesh, 0, 0, 0, 0.012);
+  const outer = wrapSnapped(mesh, 0, 0, 0, 0.012);
+  // Stage changes release every shared sprite; this keeps the marker's blink running
+  outer.userData.keepAlive = () => { s.used = true; };
+  return outer;
+}
+
+const DECK_SHADOW_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+DECK_SHADOW_GEO.userData.shared = true;
+const DECK_SHADOW_MAT = new THREE.MeshBasicMaterial({
+  color: '#060a1a', transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false,
+});
+DECK_SHADOW_MAT.userData.shared = true;
+
+/** Flat patch of shade that a floating deck throws on what is under it; scale it to size. */
+export function createDeckShadow() {
+  const mesh = new THREE.Mesh(DECK_SHADOW_GEO, DECK_SHADOW_MAT);
+  mesh.renderOrder = -2;
+  mesh.visible = false;
+  return mesh;
 }
 
 /** One dot of the dotted line that ties a high-up Pipo to his landing ring. */
