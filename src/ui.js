@@ -771,7 +771,7 @@ export class UIManager {
     this.el.victoryHeading.textContent = isShadow ? 'ABYSS & DAWN IN HARMONY' : 'THE PRISM HORIZON RESTORED';
     this.el.victoryEpilogue.textContent = isShadow
       ? `As ${evo.name}, you out-bounced even Six-Winged Archangel Vex atop the Prism Horizon! Together, your Shadow and Dawnlight rekindled the Prism Core across all six floating realms.`
-      : `As ${evo.name}, you triumphed over ${vex.name} across all six floating realms! Your opposite elements merged into a radiant rainbow crown, uniting the 3D Prism Horizon forever.`;
+      : `As ${evo.name}, you triumphed over ${vex.name} across all six floating realms! Your opposite elements merged into a radiant rainbow crown, uniting the Prism Horizon forever.`;
 
     const mins = Math.floor(g.progress.playSeconds / 60);
     const secs = Math.floor(g.progress.playSeconds % 60);

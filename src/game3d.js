@@ -12,11 +12,12 @@ import { artKeyFor, ART_BIOMES, BG_HEIGHT } from './pixel/palette.js';
 import { drawBackground } from './pixel/pixelArt.js';
 import {
   buildBlobSprite, buildEnemySprite, buildPropSprite, createPixelShadow, buildProjectileSprite,
+  createLandingMarker, createPlumbDot, buildBridgeGhost,
   particleGeometry, applySnap, tickSharedSprites, releaseSharedSprites,
 } from './pixel/sprites.js';
 import { buildPixelBlock, buildPixelCrate, buildWater } from './pixel/blocks.js';
 import { scatterIslandDecor, buildLandmark } from './pixel/decor.js';
-import { drawHorizonBackdrop } from './pixel/backdrop.js';
+import { drawHorizonBackdrop, drawOpenBackdrop } from './pixel/backdrop.js';
 
 const PARTICLE_GEO = particleGeometry();
 
@@ -84,6 +85,7 @@ export class Game3D {
     this.enemies = [];
     this.projectiles = [];
     this.enemyProjectiles = [];
+    this.strikes = [];
     this.particles = [];
     this.shockwaves = [];
     this.animatedScenery = [];
@@ -113,6 +115,13 @@ export class Game3D {
     this.playerRig = null;
     this.playerShadow = createPixelShadow(CONST.PLAYER_RADIUS);
     this.scene.add(this.playerShadow);
+    // Depth aids: a ring where an airborne Pipo will land, tied to him by a dotted line
+    this.landMarker = createLandingMarker();
+    this.plumbDots = Array.from({ length: 10 }, () => createPlumbDot());
+    for (const aid of [this.landMarker, ...this.plumbDots]) {
+      aid.visible = false;
+      this.scene.add(aid);
+    }
     this._rebuildPlayerRig();
 
     // Global keyboard shortcuts
@@ -139,6 +148,8 @@ export class Game3D {
       // Aether Shards are one-time finds: which stage shards and guardian rewards are banked
       foundShards: {},
       bossShards: {},
+      // Prism Caches opened, by stage: each pays its skill point once
+      caches: {},
       playSeconds: 0,
       difficulty: 'standard',
       seenStageIntros: {},
@@ -450,6 +461,7 @@ export class Game3D {
     this.enemies = [];
     this.projectiles = [];
     this.enemyProjectiles = [];
+    this.strikes = [];
     this.particles = [];
     this.shockwaves = [];
     this.animatedScenery = [];
@@ -623,7 +635,7 @@ export class Game3D {
 
     // Dress the island tops, keeping clear of anything the player interacts with
     const avoid = [...lvl.entities, ...landmarks, { x: lvl.spawn[0], z: lvl.spawn[2] }];
-    for (const bCfg of lvl.blocks) scatterIslandDecor(this.worldGroup, bCfg, this.artKey, avoid);
+    for (const bCfg of lvl.blocks) if (!bCfg.route) scatterIslandDecor(this.worldGroup, bCfg, this.artKey, avoid);
 
     // Build entities
     this.channels = { a: false, b: false };
@@ -640,6 +652,7 @@ export class Game3D {
       // A shard already banked leaves a dewdrop in its place, so replaying a stage cannot farm them
       const shardKey = eCfg.type === 'shard' ? `${this.stageIndex}:${ei}` : null;
       if (shardKey && this.progress.foundShards[shardKey]) eCfg = { ...eCfg, type: 'dew' };
+      if (eCfg.type === 'cache' && this.progress.caches[this.stageIndex]) continue;
       if (eCfg.type === 'enemy') {
         const mesh = buildEnemySprite(eCfg.kind);
         const shadow = createPixelShadow(0.5);
@@ -684,10 +697,21 @@ export class Game3D {
           this.portalLockedByBoss = true;
           mesh.userData.setState('locked');
         }
+        // Floating pickups cast a small shadow, so it is clear which depth lane they hang over
+        let shadow = null;
+        if (eCfg.type === 'dew' || eCfg.type === 'shard' || eCfg.type === 'relic' || eCfg.type === 'berry') {
+          const ground = this._groundBelow(eCfg.x, eCfg.y, eCfg.z, true);
+          if (ground != null && eCfg.y - ground > 0.3) {
+            shadow = createPixelShadow(0.25);
+            shadow.position.set(eCfg.x, ground + 0.03, eCfg.z);
+            this.worldGroup.add(shadow);
+          }
+        }
         this.props.push({
           ...eCfg,
           shardKey: eCfg.type === 'shard' ? shardKey : null,
           mesh,
+          shadow,
           baseY: eCfg.y,
           collected: false,
           active: false,
@@ -747,8 +771,18 @@ export class Game3D {
     group.position.set(x, y, z);
     this.worldGroup.add(group);
 
+    // An Element Bridge and its islet start as shimmering outlines that cannot be stood on
+    let ghost = null;
+    if (cfg.route) {
+      group.visible = false;
+      ghost = buildBridgeGhost(cfg.w, cfg.d);
+      ghost.position.set(x, y + cfg.h / 2, z);
+      this.worldGroup.add(ghost);
+    }
+
     this.blocks.push({
       ...cfg,
+      ghost,
       mesh: group,
       baseX: x, baseY: y, baseZ: z,
       curX: x, curY: y, curZ: z,
@@ -920,6 +954,30 @@ export class Game3D {
     this.enemyProjectiles.push({ mesh, x, y, z, vx, vy, vz, color, radius, el, trail: 0, life: 2.8 });
   }
 
+  /**
+   * A telegraphed ground strike: a warning ring closes over `delay` seconds, then the element
+   * erupts there and hurts Pipo if he is still standing in it.
+   */
+  spawnStrike(x, y, z, radius, delay, el, color) {
+    this.fx.warn(el, x, y + 0.06, z, radius, { color, life: delay });
+    this.strikes.push({ x, y, z, radius, t: delay, el, color });
+  }
+
+  _updateStrikes(dt) {
+    const p = this.player;
+    for (let i = this.strikes.length - 1; i >= 0; i--) {
+      const s = this.strikes[i];
+      s.t -= dt;
+      if (s.t > 0) continue;
+      this.strikes.splice(i, 1);
+      this.fx.pillar(s.el || 'holy', s.x, s.y, s.z, { life: 0.5 });
+      this.spawnBurst(s.x, s.y + 0.4, s.z, s.color, 6, s.el);
+      if (Math.hypot(p.x - s.x, p.z - s.z) < s.radius + 0.2 && Math.abs(p.y - s.y) < 1.5) {
+        this.damagePlayer(1, (p.x - s.x) * 2.5, (p.z - s.z) * 2.5);
+      }
+    }
+  }
+
   // ===== GAIN XP / RESOURCES / DAMAGE =====
   gainXp(amount) {
     const hadEvo = this.hasAvailableEvolution();
@@ -1066,6 +1124,7 @@ export class Game3D {
       this._updateProps(clampedDt);
       this._updateEnemies(clampedDt);
       this._updateBoss(clampedDt);
+      this._updateStrikes(clampedDt);
       this._updateProjectiles(clampedDt);
       this._updateVfx(clampedDt);
       this._updateCamera(clampedDt);
@@ -1113,6 +1172,8 @@ export class Game3D {
 
     applySnap(this.playerRig.root);
     applySnap(this.playerShadow);
+    if (this.landMarker.visible) applySnap(this.landMarker);
+    for (const dot of this.plumbDots) if (dot.visible) applySnap(dot);
     for (const group of [this.worldGroup, this.vfxGroup]) {
       for (const child of group.children) if (child.userData.snap) applySnap(child);
     }
@@ -1136,8 +1197,8 @@ export class Game3D {
     this._bgKey = key;
     if (this.seaY != null) {
       drawHorizonBackdrop(ctx, this.artKey, camPx, this.time, W, H, horizon);
-    } else {
-      // Open-sky realms: the original full-height backdrop, pinned to the bottom of the view
+    } else if (!drawOpenBackdrop(ctx, this.artKey, camPx, this.time, W, H)) {
+      // No painter of its own: the original full-height backdrop, pinned to the bottom of the view
       const b = ART_BIOMES[this.artKey] || ART_BIOMES.meadow;
       ctx.fillStyle = b.skyTop;
       ctx.fillRect(0, 0, W, H);
@@ -1354,6 +1415,24 @@ export class Game3D {
     const prevY = p.y;
     const r = CONST.PLAYER_RADIUS;
 
+    // Depth is the hard axis to judge in this view: a fall that would miss a ledge by a whisker
+    // in depth is eased onto it, unless the stick is steering away from it
+    if (!p.onGround && p.vy < 0 && !p.slamActive && p.dashTimer <= 0) {
+      for (const b of this.blocks) {
+        if (b.barrier || b.kind === 'hazard' || !this._isBlockSolid(b, ignorePhantom)) continue;
+        const top = b.curY + b.h / 2;
+        if (top > p.y + 0.05 || top < p.y - 2.2) continue;
+        if (Math.abs(p.x - b.curX) > b.w / 2 + r * 0.5) continue;
+        const dz = p.z - b.curZ;
+        const miss = Math.abs(dz) - (b.d / 2 + r * 0.85);
+        if (miss <= 0 || miss > 0.4) continue;
+        const away = Math.sign(dz);
+        if (mv.z * away > 0.3) continue;
+        p.z -= away * Math.min(miss + 0.04, 2.6 * dt);
+        break;
+      }
+    }
+
     // Horizontal X + Z
     const startX = p.x;
     p.x += p.vx * dt;
@@ -1522,6 +1601,36 @@ export class Game3D {
     }
 
     this._updateDropShadow(this.playerShadow, p.x, p.y, p.z);
+    this._updateDepthAids();
+  }
+
+  /** Top of the highest solid block at or below y under (x, z); null over open air or the sea. */
+  _groundBelow(x, y, z, staticOnly = false) {
+    let best = null;
+    for (const b of this.blocks) {
+      if (!this._isBlockSolid(b, false)) continue;
+      if (staticOnly && (b.kind === 'moving' || b.kind === 'crumble')) continue;
+      const top = b.curY + b.h / 2;
+      if (top <= y + 0.15 && Math.abs(x - b.curX) <= b.w / 2 + 0.1 && Math.abs(z - b.curZ) <= b.d / 2 + 0.1) {
+        if (best == null || top > best) best = top;
+      }
+    }
+    return best;
+  }
+
+  _updateDepthAids() {
+    const p = this.player;
+    const ground = p.onGround || this.mode !== 'playing' ? null : this._groundBelow(p.x, p.y, p.z);
+    const height = ground == null ? 0 : p.y - ground;
+    const show = height > 0.7;
+    this.landMarker.visible = show;
+    if (show) this.landMarker.position.set(p.x, ground + 0.03, p.z);
+    const dots = show ? Math.min(this.plumbDots.length, Math.floor((height - 0.4) / 0.5)) : 0;
+    for (let i = 0; i < this.plumbDots.length; i++) {
+      const dot = this.plumbDots[i];
+      dot.visible = i < dots;
+      if (dot.visible) dot.position.set(p.x, ground + 0.35 + i * 0.5, p.z);
+    }
   }
 
   _overlapsBlock(x, y, z, r, b) {
@@ -1612,6 +1721,7 @@ export class Game3D {
       const d = Math.hypot(pr.x - p.x, pr.z - p.z);
       if (d < radius + 0.9 && Math.abs(pr.y - p.y) < 2.2) {
         if (pr.type === 'switch' || pr.type === 'conduit') this._activateProp(pr);
+        if (pr.type === 'resonator' && !pr.active) this._tryResonator(pr);
         if (pr.type === 'pylon' && pr.cooldown <= 0) this._activatePylon(pr);
       }
     }
@@ -1830,6 +1940,7 @@ export class Game3D {
       crown(5, 2.6);
       crown(7, 5.2, 0.22);
       for (const ep of this.enemyProjectiles) ep.life = 0;
+      this.strikes.length = 0;
       for (const e of this.enemies) {
         if (!e.dead && Math.hypot(e.x - p.x, e.z - p.z) < 6.0) this._hitEnemy(e, this.rollDamage(1.5));
       }
@@ -1942,6 +2053,58 @@ export class Game3D {
     }
   }
 
+  /** An Element Bridge wakes only for a form of one of its elements (a hybrid's second element counts). */
+  _tryResonator(pr) {
+    const evo = this.getEvo();
+    const el = pr.elements.find((e) => e === evo.branch || e === evo.secondary);
+    if (!el) {
+      if (pr.cooldown > 0) return;
+      pr.cooldown = 3.5;
+      const names = pr.elements.map((e) => ELEMENTS[e].name);
+      const list = `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+      this.audio.play('switch');
+      this.showToast(
+        evo.branch === 'base'
+          ? `A sleeping Element Bridge. It wakes for ${list}: evolve, then come back!`
+          : `This Element Bridge wakes only for ${list}.`,
+        4200
+      );
+      return;
+    }
+    pr.active = true;
+    pr.mesh.userData.setState('on');
+    for (const b of this.blocks) {
+      if (!b.route) continue;
+      b.passable = false;
+      b.mesh.visible = true;
+      if (b.ghost) b.ghost.visible = false;
+      // The bridge arrives plank by plank, in the element that woke it; the islet in one burst
+      const top = b.curY + b.h / 2;
+      if (b.kind !== 'platform') {
+        this.fx.ring(el, b.curX, top + 0.05, b.curZ, 3.2, { delay: 0.4, life: 0.6 });
+        this.fx.burst(el, b.curX, top + 0.8, b.curZ, { size: 96, delay: 0.4, life: 0.5 });
+        continue;
+      }
+      const steps = 5;
+      for (let i = 0; i < steps; i++) {
+        const z = b.curZ + (i / (steps - 1) - 0.5) * (b.d - 1) * Math.sign(b.curZ - pr.z || 1);
+        this.fx.pillar(el, b.curX, top, z, { delay: i * 0.09, life: 0.55 });
+        this.fx.burst(el, b.curX, top + 0.4, z, { size: 48, delay: i * 0.09 + 0.05 });
+      }
+    }
+    for (const q of this.props) {
+      if (q.type !== 'cache') continue;
+      q.ready = true;
+      q.mesh.userData.setState('ready');
+    }
+    this.audio.play('relic');
+    this.screenShake = Math.max(this.screenShake, 0.3);
+    this.flashScreen(ELEMENTS[el].c, 0.3);
+    this.spawnShockwave(pr.x, pr.y + 0.05, pr.z, ELEMENTS[el].c, 3.4, false, el);
+    this.spawnPopup(pr.x, pr.y + 2.3, pr.z, 'BRIDGE AWAKE!', ELEMENTS[el].hi);
+    this.showToast(`Your ${ELEMENTS[el].name} form woke the Element Bridge!`);
+  }
+
   _activateProp(pr) {
     if (pr.active) return;
     pr.active = true;
@@ -1973,7 +2136,10 @@ export class Game3D {
     this.channels.b = false;
 
     for (const pr of this.props) {
-      if (pr.collected) continue;
+      if (pr.collected) {
+        if (pr.shadow) pr.shadow.visible = false;
+        continue;
+      }
 
       // State-driven sprite changes (the sprites animate themselves)
       if (pr.type === 'portal') {
@@ -1990,16 +2156,19 @@ export class Game3D {
       const dy = (p.y + 0.5) - pr.y;
       const dz = p.z - pr.z;
       const dist = Math.hypot(dx, dy, dz);
+      // Pickups are forgiving in depth, the axis that is hardest to line up by eye
+      const reach = Math.hypot(dx, dy, dz * 0.7);
 
       // Dewdrop magnet pull!
       if (pr.type === 'dew' && dist < magDist && dist > 0.1) {
+        if (pr.shadow) pr.shadow.visible = false;
         pr.x += (dx / dist) * dt * 11;
         pr.baseY += (dy / dist) * dt * 11;
         pr.z += (dz / dist) * dt * 11;
         pr.mesh.position.set(pr.x, pr.baseY, pr.z);
       }
 
-      if (pr.type === 'dew' && dist < 1.05) {
+      if (pr.type === 'dew' && reach < 1.05) {
         pr.collected = true;
         pr.mesh.visible = false;
         this.progress.dewdrops++;
@@ -2011,7 +2180,7 @@ export class Game3D {
         }
         this.audio.play('dew');
         this.spawnBurst(pr.x, pr.y, pr.z, '#5ef2ff', 5);
-      } else if (pr.type === 'shard' && dist < 1.25) {
+      } else if (pr.type === 'shard' && reach < 1.25) {
         const hadEvo = this.hasAvailableEvolution();
         pr.collected = true;
         pr.mesh.visible = false;
@@ -2028,14 +2197,14 @@ export class Game3D {
         } else {
           this.showToast(`+1 Aether Shard! (${this.progress.shards} Shards)`);
         }
-      } else if (pr.type === 'berry' && dist < 1.15) {
+      } else if (pr.type === 'berry' && reach < 1.15) {
         pr.collected = true;
         pr.mesh.visible = false;
         p.hp = Math.min(this.getMaxHp(), p.hp + 2);
         this.gainEnergy(20);
         this.audio.play('berry');
         this.spawnBurst(pr.x, pr.y, pr.z, '#ff5285', 10);
-      } else if (pr.type === 'relic' && dist < 1.3) {
+      } else if (pr.type === 'relic' && reach < 1.3) {
         pr.collected = true;
         pr.mesh.visible = false;
         this.relicsGot++;
@@ -2110,9 +2279,39 @@ export class Game3D {
         } else if (!this.latchedChannels[pr.channel]) {
           pr.mesh.userData.setState('off');
         }
-      } else if (pr.type === 'altar' && dist < 1.8 && !pr.active && this.hasAvailableEvolution()) {
+      } else if (pr.type === 'resonator' && !pr.active && Math.hypot(dx, dz) < 1.4 && Math.abs(dy) < 1.3) {
+        this._tryResonator(pr);
+      } else if (pr.type === 'cache' && reach < 1.35) {
+        if (pr.ready) {
+          pr.collected = true;
+          pr.mesh.visible = false;
+          this.progress.caches[this.stageIndex] = 1;
+          this.progress.skillPoints++;
+          this.gainXp(100);
+          this.gainEnergy(40);
+          this.audio.play('shard');
+          this.spawnBurst(pr.x, pr.y + 0.6, pr.z, '#e6a8ff', 22);
+          this.fx.burst(this.getElement(), pr.x, pr.y + 0.8, pr.z, { size: 64 });
+          this.spawnPopup(pr.x, pr.y + 1.6, pr.z, '+1 SKILL POINT ★', '#fff29e');
+          this.showToast(`Prism Cache opened! +1 Skill Point (${Object.keys(this.progress.caches).length} of 17 found)`, 4200);
+          this.saveGame();
+        } else if (pr.cooldown <= 0) {
+          pr.cooldown = 3.5;
+          this.showToast('A sealed Prism Cache. Wake the Element Bridge at its resonator to open it.');
+        }
+      } else if (pr.type === 'altar' && dist < 1.8 && !pr.active) {
+        // A rest stop before the portal or the guardian: hearts and energy refilled, once a visit
         pr.active = true;
-        this.showToast('Evolution Altar Resonating! Press [E] or tap Evolve!');
+        const hurt = p.hp < this.getMaxHp();
+        p.hp = this.getMaxHp();
+        p.energy = this.getMaxEnergy();
+        if (hurt) {
+          this.audio.play('berry');
+          this.spawnBurst(pr.x, pr.y + 1.4, pr.z, '#ff8cb0', 14);
+          this.spawnPopup(pr.x, pr.y + 2.4, pr.z, '♥ RESTORED', '#ff8cb0');
+        }
+        if (this.hasAvailableEvolution()) this.showToast('Evolution Altar Resonating! Press [E] or tap Evolve!');
+        else if (hurt) this.showToast('The altar restores your hearts and energy.');
       } else if (pr.type === 'portal' && dist < 1.85) {
         if (this.portalLockedByBoss) {
           if (pr.cooldown <= 0) {

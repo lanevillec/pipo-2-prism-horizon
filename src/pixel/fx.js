@@ -57,6 +57,28 @@ function seg(ctx, x0, y0, x1, y1, c, w = 1) {
 // ------------------------------------------------------------------------------------- RINGS
 // Drawn on a quad lying on the ground, so the canvas is twice as wide as it is tall.
 
+/** Danger marker: the whole outline shows at once, then fills from the middle as the strike nears. */
+function drawWarn(ctx, k, t, W, H, e) {
+  const cx = W / 2;
+  const cy = H / 2;
+  const rx = W / 2 - 6;
+  const ry = H / 2 - 4;
+  const blink = Math.floor(t * (k > 0.6 ? 16 : 8)) % 2;
+  // Fill grows toward the edge
+  const f = Math.min(1, k * 1.05);
+  for (let y = -ry * f; y <= ry * f; y += 2) {
+    const h = rx * f * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry * f * f || 1)));
+    R(ctx, cx - h, cy + y, h * 2, 1, e.c + (blink ? '77' : '4d'));
+  }
+  // Outline
+  const n = Math.max(12, Math.ceil((Math.PI * 2 * rx) / 2));
+  for (let i = 0; i < n; i++) {
+    if ((i + Math.floor(t * 10)) % 4 === 3) continue;
+    const a = (i / n) * Math.PI * 2;
+    R(ctx, cx + Math.cos(a) * rx - 0.5, cy + Math.sin(a) * ry - 0.5, 2, 2, blink ? '#ffffff' : e.hi);
+  }
+}
+
 function drawRing(ctx, k, t, W, H, e, el, lin) {
   const cx = W / 2;
   const cy = H / 2;
@@ -631,6 +653,17 @@ export class FxLayer {
     const mesh = new THREE.Mesh(flatGeo(w, h), mat);
     const style = ELEMENTS[el] ? el : 'plain';
     return this._add(mesh, w, h, c, opts.life || 0.5, opts.delay || 0, (ctx, k, t) => drawRing(ctx, k, t, w, h, e, style, !!opts.linear), x, y, z, 0.04);
+  }
+
+  /** Marks the ground a strike is about to hit: world radius, lasting until it lands. */
+  warn(el, x, y, z, radius, opts = {}) {
+    const e = fxPalette(el, opts.color);
+    const w = Math.max(16, Math.ceil(radius * 2 * PPU) + 12);
+    const h = Math.max(12, Math.ceil(radius * 2 * TOP_PPU) + 8);
+    const c = makeCanvasTex(w, h);
+    const mat = spriteMaterial(c.tex, { depthWrite: false });
+    const mesh = new THREE.Mesh(flatGeo(w, h), mat);
+    return this._add(mesh, w, h, c, opts.life || 0.6, opts.delay || 0, (ctx, k, t) => drawWarn(ctx, k, t, w, h, e), x, y, z, 0.04);
   }
 
   /** Mid-air impact. `size` is the canvas edge in pixels (64 is a normal hit, 96 a big one). */

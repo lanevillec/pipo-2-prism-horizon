@@ -2,6 +2,135 @@ import * as THREE from 'three';
 import { EVOLUTIONS, ELEMENTS, getVexForm } from './evolutions.js';
 import { buildBlobSprite, buildGuardianSprite, createPixelShadow, applySnap } from './pixel/sprites.js';
 
+// --- Vex's signature attacks, one per element ---------------------------------------------------
+// Built from three pieces: telegraphed ground strikes, shots, and shockwave rings to jump.
+const TAU = Math.PI * 2;
+const later = (boss, t, fn) => boss.pending.push({ t, fn });
+
+function strike(boss, game, x, z, delay, radius = 1.2) {
+  // Keep every strike on the arena floor
+  const ox = x - boss.centerX;
+  const oz = z - boss.centerZ;
+  const d = Math.hypot(ox, oz);
+  const max = boss.arenaRadius - 0.6;
+  if (d > max) {
+    x = boss.centerX + (ox / d) * max;
+    z = boss.centerZ + (oz / d) * max;
+  }
+  game.spawnStrike(x, boss.floorY, z, radius, delay, boss.element, boss.accent);
+}
+
+function shot(boss, game, angle, speed, radius = 0.36) {
+  game.spawnEnemyProjectile(
+    boss.x, boss.y + 0.9, boss.z,
+    Math.sin(angle) * speed, 0, Math.cos(angle) * speed,
+    boss.accent, radius, boss.element
+  );
+}
+
+const SIGNATURES = {
+  // Eruption Line: fire columns march from Vex to Pipo, then embers fan out
+  flame(b, g, yaw, m) {
+    const p = g.player;
+    const dx = p.x - b.x;
+    const dz = p.z - b.z;
+    const d = Math.hypot(dx, dz) || 1;
+    for (let i = 1; i <= 4 + b.phase; i++) strike(b, g, b.x + (dx / d) * i * 1.9, b.z + (dz / d) * i * 1.9, 0.45 + i * 0.16);
+    later(b, 0.5, () => { for (const o of [-0.35, 0, 0.35]) shot(b, g, yaw + o, 9.5 * m); });
+  },
+  // Tidal Rings: two waves to jump, with a geyser wherever Pipo comes down
+  water(b, g) {
+    g.spawnShockwave(b.x, b.floorY + 0.16, b.z, b.accent, 7.5, true, b.element);
+    later(b, 0.7, () => g.spawnShockwave(b.x, b.floorY + 0.16, b.z, b.accent, 7.5, true, b.element));
+    for (let i = 0; i < 1 + b.phase; i++) later(b, 0.35 + i * 0.5, () => strike(b, g, g.player.x, g.player.z, 0.7, 1.3));
+  },
+  // Icicle Rain: spires scatter around Pipo, the first one right on him
+  frost(b, g) {
+    const p = g.player;
+    for (let i = 0; i < 5 + b.phase * 2; i++) {
+      const a = Math.random() * TAU;
+      const r = i === 0 ? 0 : 1.2 + Math.random() * 3.2;
+      strike(b, g, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 0.55 + i * 0.13, 1.15);
+    }
+  },
+  // Thorn Garden: a ring of briars closes round Pipo, then the middle blooms
+  bloom(b, g) {
+    const cx = g.player.x;
+    const cz = g.player.z;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      strike(b, g, cx + Math.cos(a) * 2.7, cz + Math.sin(a) * 2.7, 0.6 + i * 0.03, 1.0);
+    }
+    later(b, 0.75, () => strike(b, g, cx, cz, 0.75, 1.5));
+  },
+  // Seismic Cross: the ground splits along lines from Vex, behind a shockwave
+  terra(b, g, yaw) {
+    g.spawnShockwave(b.x, b.floorY + 0.16, b.z, b.accent, 5.5, true, b.element);
+    const arms = b.phase >= 2 ? 8 : 4;
+    for (let k = 0; k < arms; k++) {
+      const a = yaw + (k / arms) * TAU;
+      for (let i = 1; i <= 4; i++) strike(b, g, b.x + Math.sin(a) * i * 1.8, b.z + Math.cos(a) * i * 1.8, 0.5 + i * 0.14, 1.05);
+    }
+  },
+  // Cyclone: two spiral arms of gusts unwind from Vex
+  wind(b, g, yaw, m) {
+    for (let i = 0; i < 8 + b.phase * 2; i++) {
+      later(b, i * 0.07, () => {
+        shot(b, g, yaw + i * 0.5, 8.2 * m, 0.34);
+        shot(b, g, yaw + i * 0.5 + Math.PI, 8.2 * m, 0.34);
+      });
+    }
+  },
+  // Thunderclap Cage: bolt after bolt lands wherever Pipo is standing
+  volt(b, g) {
+    for (let i = 0; i < 3 + b.phase; i++) later(b, i * 0.42, () => strike(b, g, g.player.x, g.player.z, 0.5, 1.1));
+  },
+  // Starfall: stars fall where Pipo is heading while slow orbs drift in
+  astral(b, g, yaw, m) {
+    for (let i = 0; i < 4 + b.phase; i++) {
+      later(b, i * 0.3, () => {
+        const p = g.player;
+        strike(b, g, p.x + p.vx * 0.45, p.z + p.vz * 0.45, 0.6, 1.2);
+      });
+    }
+    for (const o of [-0.9, -0.3, 0.3, 0.9]) shot(b, g, yaw + o, 5.2 * m, 0.46);
+  },
+  // Judgement: rows of light sweep across the arena, each with one safe gap
+  holy(b, g) {
+    const dir = g.player.x >= b.x ? 1 : -1;
+    for (let row = 0; row < 2 + b.phase; row++) {
+      const gap = Math.floor(Math.random() * 5);
+      for (let j = 0; j < 5; j++) {
+        if (j === gap) continue;
+        strike(b, g, b.x + dir * (2.2 + row * 2.3), b.centerZ + (j - 2) * 1.9, 0.6 + row * 0.3, 1.0);
+      }
+    }
+  },
+  // Eclipse Step: Vex vanishes, reappears behind Pipo and bursts
+  shadow(b, g, yaw, m) {
+    const p = g.player;
+    g.spawnBurst(b.x, b.y + 0.8, b.z, b.accent, 14, b.element);
+    strike(b, g, b.x, b.z, 0.5, 1.2);
+    let nx = p.x + (p.facing >= 0 ? -2.6 : 2.6);
+    let nz = p.z;
+    const d = Math.hypot(nx - b.centerX, nz - b.centerZ);
+    const max = b.arenaRadius - 1.2;
+    if (d > max) {
+      nx = b.centerX + ((nx - b.centerX) / d) * max;
+      nz = b.centerZ + ((nz - b.centerZ) / d) * max;
+    }
+    b.x = nx;
+    b.z = nz;
+    b.vx = 0;
+    b.vz = 0;
+    g.fx.burst(b.element, b.x, b.y + 0.9, b.z, { size: 64 });
+    later(b, 0.5, () => {
+      const n = 8 + b.phase * 2;
+      for (let i = 0; i < n; i++) shot(b, g, (i / n) * TAU, 7.5 * m);
+    });
+  },
+};
+
 export class Boss3D {
   constructor(cfg, evoId, stageIndex, isHeroic = false) {
     this.kind = cfg.kind; // queen_buzzy, king_clack, empress_lumina, vex_mid1, vex_mid2, vex_final
@@ -27,6 +156,7 @@ export class Boss3D {
     this.form = this.isVex ? getVexForm(evoId, stageIndex) : null;
     // Vex fights in the element opposite Pipo's; guardians have none
     this.element = this.form && ELEMENTS[this.form.visual] ? this.form.visual : null;
+    this.pending = [];
     const pipo = EVOLUTIONS[evoId] || EVOLUTIONS.droplet;
     const tier = Math.max(pipo.tier || 0, this.form ? this.form.tier : 0);
 
@@ -214,6 +344,15 @@ export class Boss3D {
       return;
     }
 
+    // Timed parts of a signature attack
+    for (let i = this.pending.length - 1; i >= 0; i--) {
+      const job = this.pending[i];
+      job.t -= dt;
+      if (job.t > 0) continue;
+      this.pending.splice(i, 1);
+      job.fn();
+    }
+
     this.flash = Math.max(0, this.flash - dt);
     this.invuln = Math.max(0, this.invuln - dt);
     this.squashX += (1 - this.squashX) * Math.min(1, dt * 10);
@@ -399,6 +538,18 @@ export class Boss3D {
   _fireSignature(game, targetYaw, speedMult) {
     game.audio.play('bossRoar');
     game.screenShake = Math.max(game.screenShake, 0.3);
+
+    // Vex fights in their element: each has its own pattern to learn
+    const signature = this.element && SIGNATURES[this.element];
+    if (signature) {
+      if (this.form.signatureName) game.spawnPopup(this.x, this.y + 2.6, this.z, this.form.signatureName.toUpperCase() + '!', this.accent);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU;
+        game.fx.pillar(this.element, this.x + Math.cos(a) * 1.6, this.floorY, this.z + Math.sin(a) * 1.6, { life: 0.5, delay: i * 0.03 });
+      }
+      signature(this, game, targetYaw, speedMult);
+      return;
+    }
 
     const count = this.isFinal ? 8 + this.phase * 2 : 7;
     // Spiral / aimed elemental signature burst + shockwave!

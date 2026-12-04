@@ -189,6 +189,178 @@ function drawGlowShroom(ctx, v, P) {
   px(ctx, 9, 4, 2, 2, P.blossom);
 }
 
+// --- Realm pieces -----------------------------------------------------------------------------
+
+function drawRubble(ctx, v, P) {
+  px(ctx, 1, 4, 7, 4, P.out);
+  px(ctx, 2, 5, 5, 2, P.trunk);
+  px(ctx, 2, 5, 3, 1, P.leafHi);
+  px(ctx, 7, 2, 6, 6, P.out);
+  px(ctx, 8, 3, 4, 4, P.trunk);
+  px(ctx, 8, 3, 2, 1, P.leafHi);
+  if (v % 2) {
+    px(ctx, 4, 1, 4, 4, P.out);
+    px(ctx, 5, 2, 2, 2, P.leaf);
+  }
+}
+
+function drawUrn(ctx, v, P) {
+  px(ctx, 3, 0, 4, 2, P.out);
+  px(ctx, 2, 2, 6, 2, P.out);
+  px(ctx, 1, 4, 8, 6, P.out);
+  px(ctx, 2, 10, 6, 2, P.out);
+  px(ctx, 3, 1, 2, 2, '#b98a5a');
+  px(ctx, 2, 4, 6, 6, '#b98a5a');
+  px(ctx, 2, 4, 2, 6, '#e0b684');
+  px(ctx, 2, 6, 6, 1, P.blossom);
+  if (v % 2) px(ctx, 6, 3, 3, 4, P.out);
+}
+
+function drawBrokenArch(ctx, v, P) {
+  px(ctx, 2, 6, 7, 24, P.out);
+  px(ctx, 3, 7, 5, 23, P.leaf);
+  px(ctx, 3, 7, 2, 23, P.leafHi);
+  px(ctx, 1, 4, 9, 3, P.out);
+  px(ctx, 2, 5, 7, 1, P.leafHi);
+  px(ctx, 8, 2, 10, 5, P.out);
+  px(ctx, 9, 3, 8, 3, P.leaf);
+  px(ctx, 9, 3, 8, 1, P.leafHi);
+  px(ctx, 16, 4, 5, 5, P.out);
+  px(ctx, 17, 5, 3, 3, P.leaf);
+  px(ctx, 21, 16, 7, 14, P.out);
+  px(ctx, 22, 17, 5, 13, P.leaf);
+  px(ctx, 22, 17, 2, 13, P.leafHi);
+  px(ctx, 21, 14, 4, 3, P.out);
+  px(ctx, 22, 15, 2, 2, P.leaf);
+  if (v % 2) px(ctx, 24, 21, 2, 2, P.blossom);
+  px(ctx, 4, 10, 1, 5, '#5fae6a');
+  px(ctx, 5, 13, 1, 3, '#5fae6a');
+}
+
+function drawSnowPine(ctx) {
+  px(ctx, 8, 30, 4, 8, '#1b2442');
+  px(ctx, 9, 30, 2, 8, '#4a3f52');
+  const tiers = [[3, 22, 14, 8], [5, 15, 10, 8], [7, 9, 6, 7], [9, 4, 2, 6]];
+  for (const [x, y, w, h] of tiers) px(ctx, x - 1, y - 1, w + 2, h + 2, '#0b1a33');
+  for (const [x, y, w, h] of tiers) {
+    px(ctx, x, y, w, h, '#1d5a70');
+    px(ctx, x, y + 2, 2, h - 2, '#2c7f96');
+    px(ctx, x, y, w, 2, '#e6fbff');
+    px(ctx, x + w - 2, y + 2, 1, 1, '#e6fbff');
+  }
+}
+
+function spire(ctx, v, out, c, hi, d) {
+  px(ctx, 5, 6, 7, 24, out);
+  px(ctx, 7, 2, 3, 5, out);
+  px(ctx, 6, 7, 5, 22, c);
+  px(ctx, 6, 7, 2, 22, hi);
+  px(ctx, 10, 7, 1, 22, d);
+  px(ctx, 8, 3, 1, 4, hi);
+  px(ctx, 1, 16, 5, 14, out);
+  px(ctx, 2, 13, 3, 4, out);
+  px(ctx, 2, 17, 3, 12, c);
+  px(ctx, 2, 17, 1, 12, hi);
+  px(ctx, 3, 14, 1, 3, hi);
+  if (v % 2 === 0) {
+    px(ctx, 11, 19, 5, 11, out);
+    px(ctx, 12, 17, 3, 3, out);
+    px(ctx, 12, 20, 3, 9, c);
+    px(ctx, 14, 20, 1, 9, d);
+    px(ctx, 13, 18, 1, 2, hi);
+  }
+}
+const drawIceSpire = (ctx, v, P) => spire(ctx, v, P.out, '#58b8f0', '#c8f4ff', '#2a6fb5');
+const drawPrismSpire = (ctx, v, P) => spire(ctx, v, P.out, '#ffd452', '#fff5c8', '#c49035');
+
+function drawSnowdrift(ctx) {
+  px(ctx, 1, 2, 12, 3, '#bfe8ff');
+  px(ctx, 3, 0, 7, 2, '#e6fbff');
+  px(ctx, 2, 1, 10, 1, '#ffffff');
+}
+
+function drawFrostBud(ctx) {
+  px(ctx, 3, 4, 1, 4, '#6ac8e8');
+  px(ctx, 2, 1, 3, 3, '#e6fbff');
+  px(ctx, 1, 2, 5, 1, '#a8f2ff');
+  px(ctx, 3, 2, 1, 1, '#78f5ff');
+}
+
+function drawCloudPuff(ctx) {
+  px(ctx, 1, 3, 14, 4, '#ffffffc0');
+  px(ctx, 4, 1, 8, 3, '#ffffffe0');
+  px(ctx, 3, 6, 10, 1, '#f0d8c0');
+}
+
+function drawBanner(ctx, v, P) {
+  px(ctx, 4, 2, 3, 28, P.out);
+  px(ctx, 5, 2, 1, 27, '#d8c890');
+  px(ctx, 4, 0, 3, 3, '#ffd452');
+  const c = v % 2 ? P.blossom : '#ffd452';
+  px(ctx, 7, 4, 5, 10, c);
+  px(ctx, 7, 14, 2, 3, c);
+  px(ctx, 10, 14, 2, 3, c);
+  px(ctx, 7, 4, 5, 1, '#ffffff88');
+  px(ctx, 9, 7, 1, 4, P.out);
+}
+
+function drawBrazier(ctx, v, P, time) {
+  const f = Math.floor(time * 8 + v) % 3;
+  px(ctx, 3, 4 - (f % 2), 6, 6, '#ff6a2a');
+  px(ctx, 4, 2 + (f % 2), 4, 6, '#ffd452');
+  px(ctx, 5, 5, 2, 3, '#fff5c8');
+  px(ctx, 2 + f * 3, 0, 1, 1, '#ffd452');
+  px(ctx, 1, 9, 10, 4, P.out);
+  px(ctx, 2, 10, 8, 2, '#6a5670');
+  px(ctx, 2, 10, 8, 1, '#9a84a0');
+  px(ctx, 5, 13, 2, 6, P.out);
+  px(ctx, 3, 18, 6, 2, P.out);
+}
+
+function drawCinder(ctx, v) {
+  px(ctx, 1, 2, 8, 4, '#150a12');
+  px(ctx, 2, 1, 5, 2, '#150a12');
+  px(ctx, 2, 3, 6, 2, '#3a2030');
+  px(ctx, 3, 2, 3, 1, '#4a2a3e');
+  px(ctx, 3 + (v % 2) * 2, 3, 2, 1, '#ff6a2a');
+  px(ctx, 6, 4, 1, 1, '#ffd452');
+}
+
+function drawCrack(ctx) {
+  px(ctx, 0, 2, 4, 1, '#150a12');
+  px(ctx, 3, 3, 4, 1, '#150a12');
+  px(ctx, 6, 2, 3, 1, '#150a12');
+  px(ctx, 8, 1, 3, 1, '#150a12');
+  px(ctx, 4, 3, 2, 1, '#ff6a2a');
+  px(ctx, 9, 1, 1, 1, '#ffd452');
+}
+
+function drawRune(ctx, v) {
+  px(ctx, 1, 1, 8, 2, '#c4903566');
+  px(ctx, 3, 0, 4, 4, '#ffe07d88');
+  px(ctx, 4 + (v % 2), 1, 2, 2, '#ffffff');
+}
+
+function drawLanternPost(ctx, v) {
+  px(ctx, 4, 5, 3, 21, '#1a0d2e');
+  px(ctx, 5, 6, 1, 19, '#5a3a8c');
+  px(ctx, 4, 4, 8, 2, '#1a0d2e');
+  px(ctx, 2, 24, 7, 2, '#1a0d2e');
+  const c = v % 2 ? '#ff70c8' : '#5effc8';
+  px(ctx, 6, 5, 6, 9, c + '33');
+  px(ctx, 8, 6, 4, 7, '#1a0d2e');
+  px(ctx, 9, 7, 2, 5, c);
+  px(ctx, 9, 8, 1, 2, '#ffffff');
+}
+
+function drawBellflower(ctx, v) {
+  px(ctx, 4, 4, 1, 6, '#3a8a6a');
+  const c = v % 2 ? '#5effc8' : '#ff9ce0';
+  px(ctx, 2, 1, 5, 4, c);
+  px(ctx, 3, 2, 2, 2, '#ffe8f8');
+  px(ctx, 4, 5, 1, 1, '#ffffff');
+}
+
 function decorPalette(artKey) {
   const b = ART_BIOMES[artKey];
   if (artKey === 'meadow') {
@@ -214,17 +386,33 @@ const DECOR = {
   crystal: { w: 12, h: 18, ax: 6, ay: 18, draw: drawCrystal, variants: 2 },
   pillar: { w: 14, h: 26, ax: 7, ay: 26, draw: drawPillar, variants: 2 },
   glowshroom: { w: 14, h: 16, ax: 7, ay: 16, draw: drawGlowShroom, variants: 2 },
+  rubble: { w: 14, h: 8, ax: 7, ay: 8, draw: drawRubble, variants: 2 },
+  urn: { w: 10, h: 12, ax: 5, ay: 12, draw: drawUrn, variants: 2 },
+  brokenArch: { w: 30, h: 30, ax: 15, ay: 30, draw: drawBrokenArch, variants: 2 },
+  snowPine: { w: 20, h: 38, ax: 10, ay: 38, draw: drawSnowPine, variants: 1 },
+  iceSpire: { w: 16, h: 30, ax: 8, ay: 30, draw: drawIceSpire, variants: 2 },
+  prismSpire: { w: 16, h: 30, ax: 8, ay: 30, draw: drawPrismSpire, variants: 2 },
+  snowdrift: { w: 14, h: 5, ax: 7, ay: 5, draw: drawSnowdrift, variants: 1 },
+  frostBud: { w: 8, h: 8, ax: 4, ay: 8, draw: drawFrostBud, variants: 1 },
+  cloudPuff: { w: 16, h: 7, ax: 8, ay: 7, draw: drawCloudPuff, variants: 1 },
+  banner: { w: 12, h: 30, ax: 5, ay: 30, draw: drawBanner, variants: 2 },
+  brazier: { w: 12, h: 20, ax: 6, ay: 20, draw: drawBrazier, variants: 2, animated: true },
+  cinder: { w: 10, h: 6, ax: 5, ay: 6, draw: drawCinder, variants: 2 },
+  crack: { w: 12, h: 5, ax: 6, ay: 5, draw: drawCrack, variants: 1 },
+  rune: { w: 10, h: 4, ax: 5, ay: 4, draw: drawRune, variants: 2 },
+  lanternPost: { w: 12, h: 26, ax: 5, ay: 26, draw: drawLanternPost, variants: 2 },
+  bellflower: { w: 8, h: 10, ax: 4, ay: 10, draw: drawBellflower, variants: 2 },
 };
 
 // What grows where: [tall pieces for the back edge, small pieces for anywhere]
 const DECOR_SETS = {
   meadow: { tall: ['tree', 'pine', 'tree', 'bush'], small: ['flowers', 'tuft', 'flowers', 'tuft', 'bush'] },
-  ruins: { tall: ['pillar', 'pillar', 'bush'], small: ['tuft', 'flowers'] },
-  caverns: { tall: ['crystal', 'pine', 'crystal'], small: ['crystal', 'tuft'] },
-  sky: { tall: ['pillar', 'bush'], small: ['flowers', 'tuft'] },
-  starbloom: { tall: ['glowshroom', 'tree', 'glowshroom'], small: ['glowshroom', 'flowers', 'tuft'] },
-  citadel: { tall: ['pillar', 'crystal'], small: ['crystal'] },
-  sanctum: { tall: ['pillar', 'crystal'], small: ['crystal'] },
+  ruins: { tall: ['pillar', 'brokenArch', 'pillar', 'bush'], small: ['tuft', 'flowers', 'rubble', 'urn', 'tuft'] },
+  caverns: { tall: ['iceSpire', 'snowPine', 'iceSpire', 'snowPine'], small: ['snowdrift', 'frostBud', 'snowdrift', 'tuft'] },
+  sky: { tall: ['pillar', 'tree', 'banner', 'bush'], small: ['flowers', 'tuft', 'cloudPuff', 'flowers'] },
+  starbloom: { tall: ['glowshroom', 'tree', 'lanternPost', 'glowshroom'], small: ['glowshroom', 'flowers', 'tuft', 'bellflower'] },
+  citadel: { tall: ['pillar', 'brazier', 'banner', 'brazier'], small: ['cinder', 'crack', 'cinder', 'rubble'] },
+  sanctum: { tall: ['pillar', 'prismSpire', 'brazier'], small: ['rune', 'rune', 'cinder'] },
 };
 
 export function buildDecor(kind, artKey, variant = 0) {
@@ -232,7 +420,7 @@ export function buildDecor(kind, artKey, variant = 0) {
   if (!spec) return null;
   const v = variant % spec.variants;
   const P = decorPalette(artKey);
-  const s = sharedSprite(`decor|${kind}|${artKey}|${v}`, spec.w, spec.h, (ctx) => spec.draw(ctx, v, P), false);
+  const s = sharedSprite(`decor|${kind}|${artKey}|${v}`, spec.w, spec.h, (ctx, time) => spec.draw(ctx, v, P, time || 0), !!spec.animated);
   return wrapSnapped(new THREE.Mesh(uprightGeo(spec.w, spec.h, spec.ax, spec.ay), s.mat));
 }
 
@@ -241,7 +429,7 @@ export function buildDecor(kind, artKey, variant = 0) {
  * `avoid` is a list of {x, z} points (props, enemies, landmarks) to keep clear of.
  */
 export function scatterIslandDecor(parent, blk, artKey, avoid = []) {
-  if (blk.kind !== 'island' || blk.w < 4 || blk.d < 4) return;
+  if ((blk.kind !== 'island' && blk.kind !== 'ice') || blk.w < 4 || blk.d < 4) return;
   const set = DECOR_SETS[artKey] || DECOR_SETS.meadow;
   const top = blk.y + blk.h / 2;
   const clear = (x, z, r) => avoid.every((a) => Math.hypot(a.x - x, a.z - z) > r);
@@ -262,7 +450,9 @@ export function scatterIslandDecor(parent, blk, artKey, avoid = []) {
     placed.push(x);
     place(set.tall[Math.floor(hash2(blk.x, i, 3) * set.tall.length)], x, z, i);
   }
-  const smallCount = Math.round((blk.w * blk.d) / 7);
+  // Big arenas get thinner dressing, so a boss fight is not played on a cluttered floor
+  const area = blk.w * blk.d;
+  const smallCount = Math.min(18, Math.round(area / (area > 150 ? 16 : 7)));
   for (let i = 0; i < smallCount; i++) {
     const x = blk.x - blk.w / 2 + 0.5 + hash2(blk.z + 9, i, 4) * (blk.w - 1);
     const z = blk.z - blk.d / 2 + 0.5 + hash2(blk.z + 9, i, 5) * (blk.d - 0.9);

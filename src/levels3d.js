@@ -55,6 +55,49 @@ const dewArc = (x1, y1, z1, x2, y2, z2, peak = 2.0, count = 5) => {
   return out;
 };
 
+// --- Element routes ----------------------------------------------------------------------------
+// Every stage but the last has one optional side route: a sleeping Element Bridge out to an
+// islet holding a Prism Cache. Bridge and islet are only outlines until a form of the right
+// element wakes them at the resonator (its pips show which), so the form Pipo took decides
+// which caches a run can reach. Each realm's three stages between them answer to all ten.
+const ROUTE_GAP = 6.2;
+const ROUTE_SETS = {
+  A: ['flame', 'frost', 'shadow', 'wind'],
+  B: ['holy', 'volt', 'astral', 'terra'],
+};
+// stage index -> [x, ground height, z of the island edge it leaves from, side (-1 back, 1 front), elements]
+const ROUTES = {
+  0: [36.6, 1.4, -4.75, -1, ROUTE_SETS.A],
+  1: [20.4, 2.2, -2.2, -1, ROUTE_SETS.B],
+  2: [15.4, 1.0, -4.3, -1, ['water', 'bloom', 'flame', 'holy']],
+  3: [23.8, 1.4, -4.7, -1, ROUTE_SETS.A],
+  4: [34.6, 2.2, -4.7, -1, ROUTE_SETS.B],
+  5: [25.6, 2.2, -4.3, -1, ['water', 'bloom', 'frost', 'volt']],
+  6: [40.4, 2.2, -4.5, -1, ROUTE_SETS.A],
+  7: [40.5, 2.2, -3.7, -1, ROUTE_SETS.B],
+  8: [25.4, 1.6, -3.9, -1, ['water', 'bloom', 'shadow', 'astral']],
+  9: [31.4, 3.8, -2.2, -1, ROUTE_SETS.A],
+  10: [32.3, 3.4, -4.7, -1, ROUTE_SETS.B],
+  11: [12.3, 2.2, -4.1, -1, ['water', 'bloom', 'wind', 'terra']],
+  12: [41.2, 4.2, -4.7, -1, ROUTE_SETS.A],
+  13: [39.6, 4.8, -1.7, -1, ROUTE_SETS.B],
+  14: [16.3, 1.8, -4.1, -1, ['water', 'bloom', 'flame', 'volt']],
+  15: [20.6, 1.4, 4.7, 1, ['flame', 'frost', 'shadow', 'wind', 'water']],
+  16: [15.8, 2.2, -6.2, -1, ['holy', 'volt', 'astral', 'terra', 'bloom']],
+};
+function addElementRoute(lvl, [x, top, edge, side, elements]) {
+  const far = edge + side * ROUTE_GAP;
+  lvl.blocks.push(
+    { ...plat(x, top, edge + (side * ROUTE_GAP) / 2, 2.4, ROUTE_GAP), passable: true, route: true },
+    { ...isl(x, top, far + side * 2.5, 5, 5), passable: true, route: true }
+  );
+  // Appended after the stage's own entities, so saved shard pickups keep their indices
+  lvl.entities.push(
+    { type: 'resonator', x: x - 2.0, y: top, z: edge - side * 0.9, elements },
+    { type: 'cache', x, y: top, z: far + side * 2.9 }
+  );
+}
+
 export const LEVELS = [
   // ===========================================================================
   // AREA 1: SUNPETAL FOREST (Stages 1-1 to 1-3) — 6 Shards + 3 from the guardian (Tier 1 needs 2, so it can be earned in 1-1)
@@ -62,7 +105,7 @@ export const LEVELS = [
   {
     id: 0, area: 1, name: '1-1: Breeze Terrace', biome: 'sunpetal',
     spawn: [0, 0.2, 0], voidY: -10,
-    hint: 'Move in 3D, Jump [Space], and Pulse [J]! Push the Rune Crate onto the Plate ([R] resets crates) & unlock both Forest Gates!',
+    hint: 'Move, Jump [Space], and Pulse [J]! Push the Rune Crate onto the Plate ([R] resets crates) & unlock both Forest Gates!',
     blocks: [
       isl(0, 0, 0, 9.5, 8.5),
       // Secret Sunpetal starter perch behind spawn for curious explorers!
@@ -778,3 +821,5 @@ export const LEVELS = [
     boss: { kind: 'vex_final', x: 7.5, y: 0.8, z: 0, center: [0, 0, 0], radius: 10.5 },
   },
 ];
+
+for (const [index, route] of Object.entries(ROUTES)) addElementRoute(LEVELS[index], route);

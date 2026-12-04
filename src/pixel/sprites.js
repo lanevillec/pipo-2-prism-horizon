@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PPU, TOP_PPU, snapDelta } from './view.js';
 import { px, pipoSize, drawPipo, drawVex, drawGuardian, drawEntity, drawEnemy } from './pixelArt.js';
-import { EVOLUTIONS } from '../evolutions.js';
+import { EVOLUTIONS, ELEMENTS } from '../evolutions.js';
 
 // ---------------------------------------------------------------------------------------------
 // Low-level helpers: canvas textures, pixel-exact quads, and pixel snapping
@@ -306,6 +306,66 @@ function drawPlate(ctx, col, pressed, locked) {
 
 const chanCol = (ch) => (ch === 'a' ? '#4de8ff' : '#ffd452');
 
+/** Stone plinth at the head of an Element Bridge. Its pips are the elements that can wake it. */
+function drawResonator(ctx, time, elements, awake) {
+  const n = elements.length;
+  // Plinth
+  px(ctx, 3, 18, 22, 14, '#1a2038');
+  px(ctx, 4, 19, 20, 12, '#5b6384');
+  px(ctx, 4, 19, 20, 2, '#8a92b5');
+  px(ctx, 4, 29, 20, 2, '#3d4463');
+  px(ctx, 6, 22, 16, 6, '#1a2038');
+  // Element pips
+  const step = n > 4 ? 3 : 4;
+  const x0 = 14 - Math.floor((n * step - 1) / 2);
+  elements.forEach((el, i) => {
+    const e = ELEMENTS[el];
+    px(ctx, x0 + i * step, 23, step - 1, 4, e.c);
+    px(ctx, x0 + i * step, 23, step - 1, 1, e.hi);
+  });
+  // Prism crystal: dull until an element it answers to wakes it
+  const bob = awake ? Math.round(Math.sin(time * 4) * 1.5) : 0;
+  const hue = awake ? ELEMENTS[elements[Math.floor(time * 3) % n]].c : '#7c84a6';
+  px(ctx, 11, 4 + bob, 6, 12, '#1a2038');
+  px(ctx, 9, 7 + bob, 10, 6, '#1a2038');
+  px(ctx, 12, 5 + bob, 4, 10, hue);
+  px(ctx, 10, 8 + bob, 8, 4, hue);
+  px(ctx, 12, 6 + bob, 2, 4, awake ? '#ffffff' : '#b9c0dc');
+  if (awake) {
+    const f = Math.floor(time * 8) % 4;
+    px(ctx, 5 + f, 3 + f, 1, 1, '#ffffff');
+    px(ctx, 21 - f, 6 + f, 1, 1, '#fff29e');
+    px(ctx, 14, 0 + (f % 2), 1, 2, '#ffffff');
+  }
+}
+
+/** The reward at the far end of an Element Bridge: chained shut until the bridge is awake. */
+function drawCache(ctx, time, ready) {
+  const bob = ready ? Math.round(Math.sin(time * 3.5) * 1.5) : 0;
+  const y = 6 + bob;
+  px(ctx, 2, y + 3, 16, 10, '#1a2038');
+  px(ctx, 4, y, 12, 4, '#1a2038');
+  const body = ready ? '#b07dff' : '#4a5173';
+  const lid = ready ? '#e6a8ff' : '#6a7196';
+  px(ctx, 3, y + 5, 14, 7, body);
+  px(ctx, 5, y + 1, 10, 4, lid);
+  px(ctx, 3, y + 4, 14, 2, lid);
+  px(ctx, 9, y + 5, 2, 4, ready ? '#fff29e' : '#2a2f4a');
+  px(ctx, 5, y + 2, 4, 1, ready ? '#ffffff' : '#9aa1c2');
+  if (ready) {
+    const cols = ['#ff5a2e', '#ffe14d', '#7dffd8', '#2f9bff', '#ff8cd9'];
+    for (let i = 0; i < 4; i++) {
+      const t = (time * 1.4 + i * 0.25) % 1;
+      px(ctx, 3 + i * 4 + (i % 2), y - 1 - Math.round(t * 6), 1, 2, cols[(i + Math.floor(time * 2)) % cols.length]);
+    }
+  } else {
+    // Chains
+    px(ctx, 2, y + 7, 16, 1, '#9aa1c2');
+    px(ctx, 9, y + 3, 2, 10, '#9aa1c2');
+    px(ctx, 9, y + 7, 2, 1, '#ffffff');
+  }
+}
+
 // Each spec: canvas size (w, h), origin pixel (ax, ay), and make(state, cfg, variant) which
 // returns the draw function for one shared sprite.
 const viaEntity = (template, mutate) => (state, cfg, v) => {
@@ -342,6 +402,14 @@ const PROP_SPECS = {
     make: viaEntity({ type: 'conduit', x: 0, y: 3 }, (ent, state) => { ent.active = state === 'on'; }),
   },
   altar: { w: 24, h: 40, ax: 12, ay: 39, make: viaEntity({ type: 'altar', x: 0, y: 11 }) },
+  resonator: {
+    w: 28, h: 32, ax: 14, ay: 31, keyOf: (cfg) => cfg.elements.join(','),
+    make: (state, cfg) => (ctx, time) => drawResonator(ctx, time, cfg.elements, state === 'on'),
+  },
+  cache: {
+    w: 20, h: 22, ax: 10, ay: 21, initial: 'sealed',
+    make: (state) => (ctx, time) => drawCache(ctx, time, state === 'ready'),
+  },
   portal: {
     w: 24, h: 40, ax: 12, ay: 39, initial: 'open',
     make: viaEntity({ type: 'portal', x: 0, y: 11 }, (ent, state) => { ent.open = state === 'open'; }),
@@ -371,7 +439,7 @@ export function buildPropSprite(type, cfg = {}, index = 0) {
   const spec = PROP_SPECS[type];
   if (!spec) return null;
   const variant = spec.variants ? index % spec.variants : 0;
-  const chanKey = spec.perChannel ? cfg.channel || '-' : '-';
+  const chanKey = spec.keyOf ? spec.keyOf(cfg) : spec.perChannel ? cfg.channel || '-' : '-';
   const get = (state) =>
     sharedSprite(
       `prop|${type}|${state}|${chanKey}|${variant}`,
@@ -420,6 +488,63 @@ export function createPixelShadow(radius = 0.52) {
   const mesh = new THREE.Mesh(flatGeo(w, d), s.mat);
   mesh.renderOrder = -1;
   return wrapSnapped(mesh, 0, 0, 0, 0.01);
+}
+
+/** Shimmering outline of an Element Bridge (or its islet) that has not been woken yet. */
+export function buildBridgeGhost(w, d) {
+  const wPx = Math.max(8, Math.round(w * PPU));
+  const dPx = Math.max(8, Math.round(d * TOP_PPU));
+  const s = sharedSprite(`bridgeGhost|${wPx}|${dPx}`, wPx, dPx, (ctx, time) => {
+    const shift = Math.floor(time * 6);
+    const cols = ['#ffffff', '#9aeaff', '#e6a8ff', '#fff29e'];
+    for (let i = 0; i < wPx; i += 2) {
+      const c = cols[Math.floor((i + shift) / 4) % cols.length];
+      ctx.fillStyle = c;
+      ctx.fillRect(i, 0, 1, 1);
+      ctx.fillRect(i, dPx - 1, 1, 1);
+    }
+    for (let j = 0; j < dPx; j += 2) {
+      ctx.fillStyle = cols[Math.floor((j + shift) / 4) % cols.length];
+      ctx.fillRect(0, j, 1, 1);
+      ctx.fillRect(wPx - 1, j, 1, 1);
+    }
+    // Faint planks drifting toward the far end
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    for (let j = (shift % 6) + 2; j < dPx - 2; j += 6) ctx.fillRect(3, j, wPx - 6, 1);
+  });
+  const mesh = new THREE.Mesh(flatGeo(wPx, dPx), s.mat);
+  return wrapSnapped(mesh, 0, 0, 0, 0.02);
+}
+
+/** Bright ring on the ground under an airborne Pipo: the spot he is going to come down on. */
+export function createLandingMarker() {
+  const w = 24;
+  const d = 12;
+  const s = sharedSprite('landing', w, d, (ctx, time) => {
+    const inner = Math.floor(time * 6) % 2 ? 0.6 : 0.46;
+    for (let y = 0; y < d; y++) {
+      for (let x = 0; x < w; x++) {
+        const nx = (x + 0.5 - w / 2) / (w / 2);
+        const ny = (y + 0.5 - d / 2) / (d / 2);
+        const r2 = nx * nx + ny * ny;
+        if (r2 > 1 || r2 < inner) continue;
+        ctx.fillStyle = (x + y) % 2 ? '#ffffff' : '#fff29e';
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  });
+  const mesh = new THREE.Mesh(flatGeo(w, d), s.mat);
+  mesh.renderOrder = -1;
+  return wrapSnapped(mesh, 0, 0, 0, 0.012);
+}
+
+/** One dot of the dotted line that ties a high-up Pipo to his landing ring. */
+export function createPlumbDot() {
+  const s = sharedSprite('plumb', 2, 2, (ctx) => {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillRect(0, 0, 2, 2);
+  }, false);
+  return wrapSnapped(new THREE.Mesh(uprightGeo(2, 2, 1, 1), s.mat));
 }
 
 export function buildProjectileSprite(color, hostile) {

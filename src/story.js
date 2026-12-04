@@ -11,7 +11,7 @@ export function getStageIntroDialogue(stageIndex, evoId) {
         speaker: 'elder',
         name: 'PRISM CATALYST',
         title: 'Area 1: Sunpetal Isles',
-        text: 'When you and Vex restored the Apex Crown, a rainbow pillar pierced the sky and unveiled the 3D Prism Horizon—six floating archipelagos!',
+        text: 'When you and Vex restored the Apex Crown, a rainbow pillar pierced the sky and unveiled the Prism Horizon—six floating archipelagos!',
       },
       {
         speaker: 'vex',
@@ -43,13 +43,13 @@ export function getStageIntroDialogue(stageIndex, evoId) {
           speaker: 'vex',
           name: vex.name.toUpperCase(),
           title: `Area 2: Sunken Temple Ruins · ${vex.title}`,
-          text: `Wait... AGAIN?! You went straight back to the Shadow path as ${evo.name}?! In full 3D?!`,
+          text: `Wait... AGAIN?! You went straight back to the Shadow path as ${evo.name}?! All over again?!`,
         },
         {
           speaker: 'pipo',
           name: 'PIPO',
           title: evo.name,
-          text: 'Heheh! These 3D shadow horns look SO cool—and hey, your glowing golden halo and angel wings are back too!',
+          text: 'Heheh! These shadow horns look SO cool—and hey, your glowing golden halo and angel wings are back too!',
         },
         {
           speaker: 'vex',
@@ -70,13 +70,13 @@ export function getStageIntroDialogue(stageIndex, evoId) {
         speaker: 'pipo',
         name: 'PIPO',
         title: evo.name,
-        text: `Whoa, ${vex.name}! Counter-evolving in 3D makes our rematch even cooler!`,
+        text: `Whoa, ${vex.name}! Counter-evolving makes our rematch even cooler!`,
       },
       {
         speaker: 'vex',
         name: vex.name.toUpperCase(),
         title: vex.title,
-        text: `Wait till you see my ${vex.signatureName} in an open 3D arena! Meet me at the Obelisk Courtyard!`,
+        text: `Wait till you see my ${vex.signatureName} in an open arena! Meet me at the Obelisk Courtyard!`,
       },
     ];
   }
@@ -196,7 +196,7 @@ export function getBossDialogue(bossKind, type, evoId, stageIndex) {
     if (type === 'start') {
       return [{
         speaker: 'queen_buzzy', name: 'QUEEN BUZZY II', title: 'Area 1 Guardian · Honeycomb Matriarch',
-        text: `Bzz-bloop! Welcome to the Sunpetal Isles, ${evo.name}! Show me your 3D bounce before I open the Sunken Temple portal!`,
+        text: `Bzz-bloop! Welcome to the Sunpetal Isles, ${evo.name}! Show me your bounce before I open the Sunken Temple portal!`,
       }];
     }
     return [
@@ -213,7 +213,7 @@ export function getBossDialogue(bossKind, type, evoId, stageIndex) {
       }];
     }
     return [
-      { speaker: 'king_clack', name: 'KING CLACK', title: 'Prism Shell Sovereign', text: 'Clack... Splendid 3D footwork! Carry the Glacier Shard skyward into Nimbus Archipelago!' },
+      { speaker: 'king_clack', name: 'KING CLACK', title: 'Prism Shell Sovereign', text: 'Clack... Splendid footwork! Carry the Glacier Shard skyward into Nimbus Archipelago!' },
     ];
   }
 
@@ -238,7 +238,7 @@ export function getBossDialogue(bossKind, type, evoId, stageIndex) {
     }
     return [{
       speaker: 'vex', name: vex.name.toUpperCase(), title: 'Heading to the Glacier',
-      text: 'Whoa—you’ve gotten way sharper in 3D! Fine, I’ll see you above the clouds at Skycrown Arena!',
+      text: 'Whoa—you’ve gotten way sharper! Fine, I’ll see you above the clouds at Skycrown Arena!',
     }];
   }
 
@@ -302,7 +302,7 @@ export function getFinalPhaseDialogue(phase, evoId) {
       title: isShadowPipo ? 'Mischievous Prism Apex' : 'Prism Apex Guardian',
       text: isShadowPipo
         ? 'Heheh! Dark horns + golden angel wings = best duo in the universe! The Prism Horizon is shining brighter than ever!'
-        : 'Opposite elements make the rainbow complete, Vex! Thanks for the best 3D race across six realms!',
+        : 'Opposite elements make the rainbow complete, Vex! Thanks for the best race across six realms!',
     },
     {
       speaker: 'vex', name: 'VEX',
