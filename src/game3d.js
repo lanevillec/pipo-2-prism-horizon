@@ -150,6 +150,7 @@ export class Game3D {
       bossShards: {},
       // Prism Caches opened, by stage: each pays its skill point once
       caches: {},
+      crowns: {},
       playSeconds: 0,
       difficulty: 'standard',
       seenStageIntros: {},
@@ -653,6 +654,7 @@ export class Game3D {
       const shardKey = eCfg.type === 'shard' ? `${this.stageIndex}:${ei}` : null;
       if (shardKey && this.progress.foundShards[shardKey]) eCfg = { ...eCfg, type: 'dew' };
       if (eCfg.type === 'cache' && this.progress.caches[this.stageIndex]) continue;
+      if (eCfg.type === 'crown' && this.progress.crowns[this.stageIndex]) continue;
       if (eCfg.type === 'enemy') {
         const mesh = buildEnemySprite(eCfg.kind);
         const shadow = createPixelShadow(0.5);
@@ -701,7 +703,7 @@ export class Game3D {
         }
         // Floating pickups cast a small shadow, so it is clear which depth lane they hang over
         let shadow = null;
-        if (eCfg.type === 'dew' || eCfg.type === 'shard' || eCfg.type === 'relic' || eCfg.type === 'berry' || eCfg.type === 'bubble') {
+        if (eCfg.type === 'dew' || eCfg.type === 'shard' || eCfg.type === 'relic' || eCfg.type === 'berry' || eCfg.type === 'bubble' || eCfg.type === 'crown') {
           const ground = this._groundBelow(eCfg.x, eCfg.y, eCfg.z, true);
           if (ground != null && eCfg.y - ground > 0.3) {
             shadow = createPixelShadow(0.25);
@@ -791,7 +793,7 @@ export class Game3D {
       baseX: x, baseY: y, baseZ: z,
       curX: x, curY: y, curZ: z,
       prevX: x, prevY: y, prevZ: z,
-      moveT: 0,
+      moveT: cfg.phase || 0,
       broken: false,
       open: false,
       crumbleState: 'solid', // solid | shaking | gone
@@ -1223,10 +1225,16 @@ export class Game3D {
 
       if (b.kind === 'moving') {
         b.moveT += dt * (b.speed || 2.2) * 0.45;
-        const s = (Math.sin(b.moveT) + 1) * 0.5;
-        b.curX = b.baseX + (b.dx || 0) * s;
-        b.curY = b.baseY + (b.dy || 0) * s;
-        b.curZ = b.baseZ + (b.dz || 0) * s;
+        if (b.orbit) {
+          // Wheel platform: round and round in one depth lane
+          b.curX = b.baseX + Math.cos(b.moveT) * b.orbit[0];
+          b.curY = b.baseY + Math.sin(b.moveT) * b.orbit[1];
+        } else {
+          const s = (Math.sin(b.moveT) + 1) * 0.5;
+          b.curX = b.baseX + (b.dx || 0) * s;
+          b.curY = b.baseY + (b.dy || 0) * s;
+          b.curZ = b.baseZ + (b.dz || 0) * s;
+        }
         b.mesh.position.set(b.curX, b.curY, b.curZ);
       } else if (b.blink) {
         // Moonbloom petals: there for a while, flicker a warning, then gone
@@ -1333,6 +1341,9 @@ export class Game3D {
       p.vx *= 0.9;
       p.vz *= 0.9;
       p.vy = -22;
+    } else if (p.kickLock > 0) {
+      // Just kicked off a wall: the kick carries him for a moment before the stick takes over
+      p.kickLock -= dt;
     } else {
       const accel = p.onGround ? (p.onIce ? 18 : CONST.GROUND_ACCEL) : CONST.AIR_ACCEL;
       const fric = p.onGround ? (p.onIce ? CONST.ICE_FRICTION : CONST.FRICTION) : 6.0;
@@ -1381,6 +1392,22 @@ export class Game3D {
         p.squashY = 1.32;
         this.audio.play('jump');
         this.spawnBurst(p.x, p.y + 0.1, p.z, evo.hi || '#ffffff', 6);
+      } else if (p.wallT > 0 && !p.onGround) {
+        // Wall kick: up and away from the wall, full height however briefly the button is pressed
+        p.vy = this.getJumpVel();
+        p.vx = p.wallSide * maxSpd * 1.05;
+        p.vz *= 0.4;
+        p.kickLock = 0.2;
+        p.wallT = 0;
+        p.jumpBuf = 0;
+        p.launched = true;
+        p.facing = p.wallSide;
+        p.squashX = 0.72;
+        p.squashY = 1.34;
+        p.airChain = (p.airChain || 0) + 1;
+        this.audio.play('doubleJump');
+        this.spawnBurst(p.x - p.wallSide * 0.5, p.y + 0.5, p.z, '#7dffd8', 9);
+        if (p.airChain >= 2) this.spawnPopup(p.x, p.y + 1.6, p.z, `AIR x${p.airChain}!`, '#7dffd8');
       } else if (p.jumpsLeft > 0) {
         p.vy = this.getJumpVel() * 0.94;
         p.jumpsLeft--;
@@ -1524,6 +1551,26 @@ export class Game3D {
       }
     }
 
+    // Kick walls: in the air against one, Pipo slides down it slowly and a jump springs him
+    // off it (handled with the other jumps above)
+    p.wallT = Math.max(0, (p.wallT || 0) - dt);
+    if (!p.onGround && p.dashTimer <= 0 && !p.slamActive) {
+      for (const b of this.blocks) {
+        if (b.kind !== 'kick') continue;
+        if (p.y >= b.curY + b.h / 2 - 0.05 || p.y + CONST.PLAYER_HEIGHT <= b.curY - b.h / 2) continue;
+        if (Math.abs(p.z - b.curZ) > b.d / 2 + r * 0.9) continue;
+        const side = p.x < b.curX ? -1 : 1;
+        if (Math.abs(p.x - (b.curX + side * (b.w / 2 + r))) > 0.1) continue;
+        p.wallT = 0.14;
+        p.wallSide = side;
+        if (p.vy < -2.6) p.vy = -2.6;
+        if (!this._kickHint) {
+          this._kickHint = true;
+          this.showToast('Kick Wall! Jump again while touching it to spring off.', 3600);
+        }
+      }
+    }
+
     // Vertical Y
     p.y += p.vy * dt;
     const wasOnGround = p.onGround;
@@ -1638,7 +1685,7 @@ export class Game3D {
   _updateWallFade(dt) {
     const p = this.player;
     for (const b of this.blocks) {
-      if ((b.kind !== 'solid_wall' && b.kind !== 'cracked') || b.broken || b.decor) continue;
+      if ((b.kind !== 'solid_wall' && b.kind !== 'cracked' && b.kind !== 'kick') || b.broken || b.decor) continue;
       const tall = b.curY + b.h / 2 - p.y;
       let hide = false;
       if (tall > 1.3) {
@@ -2434,6 +2481,19 @@ export class Game3D {
         }
       } else if (pr.type === 'resonator' && !pr.active && Math.hypot(dx, dz) < 1.4 && Math.abs(dy) < 1.3) {
         this._tryResonator(pr);
+      } else if (pr.type === 'crown' && reach < 1.3) {
+        pr.collected = true;
+        pr.mesh.visible = false;
+        this.progress.crowns[this.stageIndex] = 1;
+        this.progress.skillPoints++;
+        this.gainXp(120);
+        p.hp = this.getMaxHp();
+        this.audio.play('shard');
+        this.spawnBurst(pr.x, pr.y, pr.z, '#ffc93c', 24);
+        this.fx.burst(this.getElement(), pr.x, pr.y, pr.z, { size: 64 });
+        this.spawnPopup(pr.x, pr.y + 1.0, pr.z, '+1 SKILL POINT ★', '#fff29e');
+        this.showToast(`Sky Crown! Air course cleared: +1 Skill Point (${Object.keys(this.progress.crowns).length} of 6 found)`, 4200);
+        this.saveGame();
       } else if (pr.type === 'cache' && reach < 1.35) {
         if (pr.ready) {
           pr.collected = true;

@@ -143,7 +143,7 @@ export const LEVELS = [
       { type: 'enemy', kind: 'slime', x: 27.5, y: 1.4, z: -0.6, range: 2.4 },
       { type: 'checkpoint', x: 30.0, y: 1.4, z: 0 },
       // True Crate + Pressure Plate puzzle (no bypass switch!)
-      { type: 'crate', x: 36.2, y: 1.4, z: 2.2 },
+      { type: 'crate', x: 38.2, y: 1.4, z: -2.4 },
       { type: 'plate', x: 42.2, y: 1.4, z: -2.4, channel: 'a' },
       { type: 'enemy', kind: 'slime', x: 40.8, y: 1.4, z: 2.4, range: 2.2 },
       // Second Courtyard: Bounce up to guarded balcony switch to open Gate B!
@@ -240,7 +240,7 @@ export const LEVELS = [
       ...dewLine(2, 0, 0, 17, 1.0, 0, 6),
       { type: 'enemy', kind: 'bumble', x: 17.5, y: 1, z: -2.2, range: 2.2 },
       { type: 'enemy', kind: 'hopper', x: 20.5, y: 1.0, z: 2.2, range: 2.4 },
-      { type: 'crate', x: 16.5, y: 1.0, z: 2.2 },
+      { type: 'crate', x: 17.8, y: 1.0, z: -2.0 },
       { type: 'plate', x: 21.8, y: 1.0, z: -2.0, channel: 'a' },
       { type: 'shard', x: 19.0, y: 2.2, z: -3.4 },
       { type: 'berry', x: 34.5, y: 2.2, z: -2.2 },
@@ -289,7 +289,7 @@ export const LEVELS = [
       { type: 'shard', x: 11.2, y: 2.0, z: -4.4 },
       { type: 'enemy', kind: 'golem_mini', x: 22.0, y: 1.4, z: 2.8, range: 2.5 },
       // Pure Crate + Plate puzzle (no bypass conduit!)
-      { type: 'crate', x: 20.5, y: 1.4, z: -2.4 },
+      { type: 'crate', x: 22.2, y: 1.4, z: 2.4 },
       { type: 'plate', x: 26.2, y: 1.4, z: 2.4, channel: 'a' },
       { type: 'checkpoint', x: 26.8, y: 1.4, z: -1.6 },
       { type: 'berry', x: 41.8, y: 2.6, z: -3.2 },
@@ -339,7 +339,7 @@ export const LEVELS = [
       { type: 'shard', x: 27.5, y: 2.7, z: 2.0 },
       { type: 'boost_ring', x: 30.2, y: 3.4, z: 1.0, vx: 11, vy: 8, vz: -2 },
       { type: 'enemy', kind: 'beetle', x: 37.5, y: 2.2, z: -1.4, range: 2.8 },
-      { type: 'crate', x: 35.0, y: 2.2, z: 2.4 },
+      { type: 'crate', x: 36.4, y: 2.2, z: 2.4 },
       { type: 'plate', x: 40.4, y: 2.2, z: 2.4, channel: 'a' },
       { type: 'berry', x: 36.2, y: 3.0, z: -3.2 },
       { type: 'checkpoint', x: 49.0, y: 2.2, z: 0 },
@@ -416,7 +416,7 @@ export const LEVELS = [
       { type: 'checkpoint', x: 27.6, y: 1.8, z: 1.8 },
       { type: 'enemy', kind: 'crystal_crab', x: 31.6, y: 1.8, z: 1.4, range: 2.5 },
       // Pure Ice Crate + Plate puzzle (no bypass switch!)
-      { type: 'crate', x: 40.5, y: 2.2, z: -2.0 },
+      { type: 'crate', x: 41.8, y: 2.2, z: 2.0 },
       { type: 'plate', x: 45.8, y: 2.2, z: 2.0, channel: 'a' },
       { type: 'enemy', kind: 'beetle', x: 43.2, y: 2.2, z: 0.2, range: 2.6 },
       { type: 'berry', x: 39.8, y: 3.0, z: 2.8 },
@@ -535,7 +535,7 @@ export const LEVELS = [
       { type: 'shard', x: 29.0, y: 5.0, z: 4.8 },
       { type: 'berry', x: 43.5, y: 5.6, z: 3.0 },
       { type: 'enemy', kind: 'jelly', x: 46.8, y: 6.4, z: -1.5, range: 2.8 },
-      { type: 'crate', x: 44.2, y: 4.8, z: -2.4 },
+      { type: 'crate', x: 45.0, y: 4.8, z: 2.4 },
       { type: 'plate', x: 49.0, y: 4.8, z: 2.4, channel: 'a' },
       { type: 'shard', x: 46.8, y: 6.0, z: 3.6 },
       { type: 'shard', x: 64.0, y: 6.6, z: -2.6 },
@@ -571,7 +571,7 @@ export const LEVELS = [
       { type: 'shard', x: 18.8, y: 7.3, z: -6.6 },
       { type: 'enemy', kind: 'beetle', x: 20.8, y: 2.8, z: 2.2, range: 2.8 },
       { type: 'checkpoint', x: 23.4, y: 2.8, z: 0 },
-      { type: 'crate', x: 32.2, y: 3.4, z: -2.2 },
+      { type: 'crate', x: 33.4, y: 3.4, z: 2.2 },
       { type: 'plate', x: 37.4, y: 3.4, z: 2.2, channel: 'a' },
       { type: 'enemy', kind: 'drone', x: 35.5, y: 3.4, z: -2.8, range: 2.0 },
       { type: 'shard', x: 35.0, y: 4.5, z: 3.4 },
@@ -638,7 +638,7 @@ export const LEVELS = [
       { type: 'shard', x: 22.8, y: 4.6, z: 4.6 },
       { type: 'berry', x: 38.0, y: 5.0, z: 3.2 },
       { type: 'enemy', kind: 'moth', x: 41.2, y: 4.2, z: -1.5, range: 2.8 },
-      { type: 'crate', x: 38.4, y: 4.2, z: -2.4 },
+      { type: 'crate', x: 39.8, y: 4.2, z: 2.2 },
       { type: 'plate', x: 43.8, y: 4.2, z: 2.2, channel: 'a' },
       { type: 'checkpoint', x: 52.6, y: 4.2, z: 0 },
       { type: 'enemy', kind: 'popper', x: 58.2, y: 4.2, z: 2.8, range: 1.8 },
@@ -747,7 +747,7 @@ export const LEVELS = [
       ...dewLine(2, 0, 0, 18.5, 1.4, 0, 5),
       { type: 'enemy', kind: 'beetle', x: 20.6, y: 1.4, z: 2.0, range: 2.8 },
       // Pure Crate + Plate puzzle (no bypass conduit!)
-      { type: 'crate', x: 18.0, y: 1.4, z: -2.4 },
+      { type: 'crate', x: 19.4, y: 1.4, z: 2.2 },
       { type: 'plate', x: 23.4, y: 1.4, z: 2.2, channel: 'a' },
       { type: 'checkpoint', x: 24.0, y: 1.4, z: -2.0 },
       { type: 'shard', x: 20.6, y: 2.6, z: -3.6 },
@@ -839,7 +839,7 @@ const petal = (x, y, z, blinkOffset) => ({ ...plat(x, y, z, 2.4, 2.4), blink: tr
 const REALM_EXTRAS = {
   3: { entities: [...geyser(8.4, 0.8, -4.2), ...geyser(60.4, 2.2, -2.6, 1.5)] },
   4: { entities: [...geyser(55.4, 2.2, 2.8), ...geyser(61.4, 2.2, -2.8, 1.5)] },
-  9: { entities: [...updraft(17.2, 2.0, 0.4), ...updraft(48.6, 4.8, -3.4)] },
+  9: { entities: [...updraft(17.2, 2.0, -1.8), ...updraft(48.6, 4.8, -3.4)] },
   10: { entities: [...updraft(2.8, 0, -2.4), ...updraft(50.4, 4.2, 2.9)] },
   12: {
     blocks: [petal(20.4, 3.4, -5.1, 0), petal(20.4, 3.9, -8.7, 1.6)],
@@ -852,6 +852,39 @@ const REALM_EXTRAS = {
   15: { entities: [vent(16.6, 1.4, 0.6), vent(22.0, 1.4, -0.2, 1.6), vent(42.6, 2.8, 0.2), vent(49.8, 2.8, 0.4, 1.6), vent(59.4, 2.8, -0.6, 0.8)] },
   16: { entities: [vent(11.0, 2.2, -1.0), vent(16.4, 2.2, -2.6, 1.6), vent(33.6, 4.0, 1.6, 0.8), vent(48.4, 6.2, -1.2)] },
 };
+// --- Air courses -------------------------------------------------------------------------------
+// One per realm, from the first island of a stage: two kick walls to climb between, a wheel
+// platform to ride, a bounce bubble up to a high perch, and a Sky Crown on it. Every piece sits
+// in one depth lane, so the whole course is steered left and right only.
+// stage index -> [x of the middle of the climb, ground height, depth lane]
+const AIR_COURSES = {
+  0: [-0.8, 0, 2.3],
+  3: [0.2, 0, 2.0],
+  6: [-0.1, 0, -2.0],
+  9: [-0.6, 0, 2.2],
+  13: [-0.1, 0, -2.0],
+  15: [-1.3, 0, -2.0],
+};
+function addAirCourse(lvl, [x, T, z]) {
+  const dew = (dx, dy) => ({ type: 'dew', x: x + dx, y: T + dy, z });
+  lvl.blocks.push(
+    wall(x - 2.2, T, z, 1.0, 8.8, 3.0, 'kick'),
+    wall(x + 2.2, T, z, 1.0, 5.2, 3.0, 'kick'),
+    plat(x + 4.3, T + 5.2, z, 3.2, 3.0),
+    { ...mov(x + 9.5, T + 5.9, z, 2.6, 2.8, 0, 0, 0, 2.4), orbit: [2.2, 1.3], phase: Math.PI },
+    plat(x + 19.5, T + 8.0, z, 4.0, 3.0)
+  );
+  lvl.course = [x - 2.7, x + 21.5];
+  lvl.entities.push(
+    dew(0.9, 1.8), dew(-0.9, 3.9), dew(0.9, 6.0), dew(4.6, 6.0),
+    dew(9.5, 7.6), dew(12.4, 7.4),
+    { type: 'bubble', x: x + 15.2, y: T + 6.9, z },
+    dew(15.6, 9.6), dew(18.2, 8.8), dew(20.8, 8.8),
+    { type: 'crown', x: x + 19.5, y: T + 9.0, z }
+  );
+}
+for (const [index, course] of Object.entries(AIR_COURSES)) addAirCourse(LEVELS[index], course);
+
 // --- Sky lines ---------------------------------------------------------------------------------
 // Over every wide gap on the main route hangs a line of bounce bubbles with dew along the arc:
 // a high road for anyone who would rather stay in the air than take the bridge below. Each
@@ -867,6 +900,8 @@ function addSkyLines(lvl) {
     const from = A.x + A.w / 2;
     const to = B.x - B.w / 2;
     if (to - from < 3.5) continue;
+    // An air course already is the high road over the gaps it crosses
+    if (lvl.course && from > lvl.course[0] && from < lvl.course[1]) continue;
     const z0 = Math.max(A.z - A.d / 2, B.z - B.d / 2) + 1.2;
     const z1 = Math.min(A.z + A.d / 2, B.z + B.d / 2) - 1.2;
     if (z1 < z0) continue;

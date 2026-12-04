@@ -338,6 +338,34 @@ function drawUpdraft(ctx, time) {
   px(ctx, 14 - s, 94, 7, 1, '#ffffff77');
 }
 
+/** Sky Crown: the prize at the top of an air course. */
+function drawCrown(ctx, time) {
+  const y = 5 + Math.round(Math.sin(time * 3) * 1.5);
+  const flap = Math.floor(time * 5) % 2;
+  // Wings
+  px(ctx, 1, y + 5 - flap, 4, 2, '#e6fbff');
+  px(ctx, 0, y + 3 - flap * 2, 3, 2, '#ffffff');
+  px(ctx, 19, y + 5 - flap, 4, 2, '#e6fbff');
+  px(ctx, 21, y + 3 - flap * 2, 3, 2, '#ffffff');
+  // Band and points
+  px(ctx, 5, y + 6, 14, 6, '#7a4a12');
+  px(ctx, 6, y + 6, 12, 5, '#ffc93c');
+  px(ctx, 6, y + 10, 12, 1, '#d98a1f');
+  for (const x of [6, 11, 16]) {
+    px(ctx, x, y + 2, 2, 5, '#ffc93c');
+    px(ctx, x, y + 1, 2, 1, '#fff29e');
+  }
+  px(ctx, 8, y + 5, 3, 1, '#ffc93c');
+  px(ctx, 13, y + 5, 3, 1, '#ffc93c');
+  px(ctx, 6, y + 6, 12, 1, '#fff29e');
+  // Gems
+  px(ctx, 11, y + 8, 2, 2, '#7dffd8');
+  px(ctx, 7, y + 8, 1, 1, '#ff8cd9');
+  px(ctx, 16, y + 8, 1, 1, '#2f9bff');
+  const f = Math.floor(time * 6) % 4;
+  px(ctx, 5 + f * 4, y - 1 + (f % 2), 1, 1, '#ffffff');
+}
+
 /** Bounce bubble: a soap-film orb hanging in the air. */
 function drawBubble(ctx, time) {
   const bob = Math.round(Math.sin(time * 3) * 1.2);
@@ -477,6 +505,7 @@ const PROP_SPECS = {
   updraft: { w: 24, h: 96, ax: 12, ay: 95, make: () => (ctx, time) => drawUpdraft(ctx, time) },
   vent: { w: 24, h: 12, flat: true, make: () => (ctx, time) => drawVent(ctx, time) },
   bubble: { w: 18, h: 20, ax: 9, ay: 10, make: () => (ctx, time) => drawBubble(ctx, time) },
+  crown: { w: 24, h: 20, ax: 12, ay: 11, make: () => (ctx, time) => drawCrown(ctx, time) },
   resonator: {
     w: 28, h: 32, ax: 14, ay: 31, keyOf: (cfg) => cfg.elements.join(','),
     make: (state, cfg) => (ctx, time) => drawResonator(ctx, time, cfg.elements, state === 'on'),

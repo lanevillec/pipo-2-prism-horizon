@@ -111,6 +111,20 @@ function paintFront(kind, wPx, hPx, ext, artKey, cfg, seaRow) {
     paintBricks(ctx, wPx, total, st, 16, 1);
     px(ctx, 0, 0, wPx, 2, st.hi);
     px(ctx, 0, 0, 1, total, st.hi);
+  } else if (kind === 'kick') {
+    // Kick wall: a sprung panel, chevrons pointing the way up
+    px(ctx, 0, 0, wPx, total, '#14323f');
+    px(ctx, 1, 0, wPx - 2, total, '#1f5d6e');
+    const cx = Math.floor(wPx / 2);
+    for (let y = 6; y < total - 6; y += 14) {
+      for (let k = 0; k < 5; k++) {
+        px(ctx, cx - 1 - k, y + k, 2, 2, '#7dffd8');
+        px(ctx, cx - 1 + k, y + k, 2, 2, '#7dffd8');
+      }
+    }
+    px(ctx, 0, 0, wPx, 2, '#b6fff0');
+    px(ctx, 0, 0, 1, total, '#3fe0c5');
+    px(ctx, wPx - 1, 0, 1, total, '#0d2430');
   } else if (kind === 'cracked') {
     tileRows(ctx, wPx, total, artKey, () => TILES.CRACKED);
   } else if (kind === 'crumble') {
@@ -214,6 +228,11 @@ function paintTop(kind, wPx, dPx, artKey, cfg) {
     px(ctx, 0, 0, wPx, dPx, '#b59b82');
     speck(Math.round((wPx * dPx) / 90), '#3b2e24', 3);
     px(ctx, 0, 0, wPx, 1, '#85705d');
+  } else if (kind === 'kick') {
+    px(ctx, 0, 0, wPx, dPx, '#3fe0c5');
+    px(ctx, 2, 1, wPx - 4, dPx - 2, '#7dffd8');
+    px(ctx, 0, 0, wPx, 1, '#1f5d6e');
+    px(ctx, 0, dPx - 1, wPx, 1, '#b6fff0');
   } else if (kind === 'cracked') {
     px(ctx, 0, 0, wPx, dPx, '#997c68');
     speck(Math.round((wPx * dPx) / 60), '#2b1e18', 3);
@@ -266,6 +285,17 @@ function paintLeft(kind, sPx, hPx, ext, artKey, seaRow) {
       px(ctx, 0, 0, sPx, 1, stoneOf(artKey).main);
     }
     if (seaRow != null) drawWaterline(ctx, sPx, seaRow, b);
+  } else if (kind === 'kick') {
+    px(ctx, 0, 0, sPx, total, '#17485a');
+    const cx = Math.floor(sPx / 2);
+    for (let y = 6; y < total - 6; y += 14) {
+      for (let k = 0; k < 4; k++) {
+        px(ctx, cx - 1 - k, y + k, 2, 2, '#5fd9c0');
+        px(ctx, cx - 1 + k, y + k, 2, 2, '#5fd9c0');
+      }
+    }
+    px(ctx, 0, 0, sPx, 1, '#b6fff0');
+    px(ctx, sPx - 1, 0, 1, total, '#0d2430');
   } else if (kind.startsWith('gate_')) {
     const col = GATE_COL[kind] || '#4de8ff';
     px(ctx, 0, 0, sPx, hPx, '#1a2038');
