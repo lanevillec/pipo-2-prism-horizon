@@ -407,7 +407,7 @@ const DECOR = {
 // What grows where: [tall pieces for the back edge, small pieces for anywhere]
 const DECOR_SETS = {
   meadow: { tall: ['tree', 'pine', 'tree', 'bush'], small: ['flowers', 'tuft', 'flowers', 'tuft', 'bush'] },
-  ruins: { tall: ['pillar', 'brokenArch', 'pillar', 'bush'], small: ['tuft', 'flowers', 'rubble', 'urn', 'tuft'] },
+  ruins: { tall: ['pillar', 'brokenArch', 'pillar', 'bush'], small: ['tuft', 'flowers', 'rubble', 'tuft', 'flowers', 'tuft', 'urn'] },
   caverns: { tall: ['iceSpire', 'snowPine', 'iceSpire', 'snowPine'], small: ['snowdrift', 'frostBud', 'snowdrift', 'tuft'] },
   sky: { tall: ['pillar', 'tree', 'banner', 'bush'], small: ['flowers', 'tuft', 'cloudPuff', 'flowers'] },
   starbloom: { tall: ['glowshroom', 'tree', 'lanternPost', 'glowshroom'], small: ['glowshroom', 'flowers', 'tuft', 'bellflower'] },

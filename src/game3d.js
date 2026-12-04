@@ -660,7 +660,7 @@ export class Game3D {
         shadow.position.set(eCfg.x, eCfg.y + 0.03, eCfg.z);
         this.worldGroup.add(mesh);
         this.worldGroup.add(shadow);
-        const hpBase = eCfg.kind === 'beetle' ? 10 : eCfg.kind === 'popper' ? 6 : 5;
+        const hpBase = { beetle: 10, popper: 6, golem_mini: 12, crystal_crab: 7, wisp_foe: 3 }[eCfg.kind] || 5;
         const hp = Math.round((hpBase + Math.floor(this.stageIndex * 0.45)) * (this.isHeroic() ? 1.3 : 1));
         this.enemies.push({
           kind: eCfg.kind,
@@ -672,6 +672,8 @@ export class Game3D {
           phase: Math.random() * Math.PI * 2,
           hp, maxHp: hp,
           flash: 0, chill: 0, shootCd: 1.5 + Math.random(),
+          // Used by the enemies that do more than patrol
+          state: 'idle', timer: 0, walk: Math.random() * 6, ox: 0, oz: 0, sx: 0, sz: 0, tx: 0, tz: 0,
           faceX: -1,
           dead: false,
         });
@@ -773,9 +775,11 @@ export class Game3D {
 
     // An Element Bridge and its islet start as shimmering outlines that cannot be stood on
     let ghost = null;
-    if (cfg.route) {
-      group.visible = false;
+    if (cfg.route || cfg.blink) {
+      // (a blinking petal shows the same outline while it is away)
+      group.visible = !cfg.route;
       ghost = buildBridgeGhost(cfg.w, cfg.d);
+      ghost.visible = !!cfg.route;
       ghost.position.set(x, y + cfg.h / 2, z);
       this.worldGroup.add(ghost);
     }
@@ -1224,6 +1228,13 @@ export class Game3D {
         b.curY = b.baseY + (b.dy || 0) * s;
         b.curZ = b.baseZ + (b.dz || 0) * s;
         b.mesh.position.set(b.curX, b.curY, b.curZ);
+      } else if (b.blink) {
+        // Moonbloom petals: there for a while, flicker a warning, then gone
+        const t = (this.time + (b.blinkOffset || 0)) % 5;
+        const solid = t < 3.2;
+        b.passable = !solid;
+        b.mesh.visible = solid && (t < 2.5 || Math.floor(this.time * 12) % 2 === 0);
+        b.ghost.visible = !solid;
       } else if (b.kind === 'crumble') {
         if (b.crumbleState === 'shaking') {
           b.crumbleTimer -= dt;
@@ -2126,6 +2137,52 @@ export class Game3D {
     }
   }
 
+  /** Geysers and flame vents run on a fixed cycle (offset so neighbours differ); updrafts just blow. */
+  _tickRealmProp(pr, dt) {
+    const p = this.player;
+    if (Math.abs(p.x - pr.x) > 16) return;
+    const flat = Math.hypot(p.x - pr.x, p.z - pr.z);
+
+    if (pr.type === 'updraft') {
+      // Carries Pipo up the column and tosses him out of the top
+      if (flat < 1.25 && p.y > pr.y - 0.3 && p.y < pr.y + 5.6) {
+        p.vy = Math.min(8.5, p.vy + 75 * dt);
+        p.launched = true;
+        if (p.vy > 0) p.onGround = false;
+        p.jumpsLeft = this.getEvo().abilities.maxJumps || 1;
+      }
+      return;
+    }
+
+    pr.clock = (pr.clock ?? (pr.offset || 0)) + dt;
+    if (pr.type === 'vent') {
+      if (pr.clock >= 3.2) {
+        pr.clock = 0;
+        this.spawnStrike(pr.x, pr.y, pr.z, 1.1, 0.75, 'flame', '#ff6a2a');
+      }
+      return;
+    }
+
+    // Geyser: rest, rumble, then a column of water that throws Pipo skyward
+    const t = pr.clock % 3.6;
+    pr.mesh.userData.setState(t > 2.1 && t < 2.8 ? 'rumble' : 'off');
+    const erupting = t >= 2.8;
+    if (erupting && !pr.erupting) {
+      this.fx.pillar('water', pr.x, pr.y, pr.z, { life: 0.8 });
+      this.spawnBurst(pr.x, pr.y + 0.4, pr.z, '#9aeaff', 8, 'water');
+    }
+    pr.erupting = erupting;
+    if (erupting && flat < 1.0 && Math.abs(p.y - pr.y) < 1.4 && p.vy <= 2) {
+      p.vy = 16.5;
+      p.launched = true;
+      p.onGround = false;
+      p.jumpsLeft = this.getEvo().abilities.maxJumps || 1;
+      p.squashX = 0.7;
+      p.squashY = 1.4;
+      this.audio.play('bounce');
+    }
+  }
+
   _updateProps(dt) {
     const p = this.player;
     const evo = this.getEvo();
@@ -2144,6 +2201,8 @@ export class Game3D {
       // State-driven sprite changes (the sprites animate themselves)
       if (pr.type === 'portal') {
         pr.mesh.userData.setState(this.portalLockedByBoss ? 'locked' : 'open');
+      } else if (pr.type === 'geyser' || pr.type === 'updraft' || pr.type === 'vent') {
+        this._tickRealmProp(pr, dt);
       } else if (pr.type === 'bounce') {
         pr.squish = Math.max(0, pr.squish - dt * 3.8);
         pr.mesh.userData.setState(pr.squish > 0.45 ? 'squish' : 'off');
@@ -2351,6 +2410,8 @@ export class Game3D {
         this.progress.dewdrops += 2;
       }
       this.spawnBurst(e.x, e.y + 0.6, e.z, '#ff85d4', 16);
+      // An ember wisp goes out with a bang: get clear of where it fell
+      if (e.kind === 'wisp_foe') this.spawnStrike(e.x, e.homeY, e.z, 1.3, 0.65, 'flame', '#ff7a45');
 
       // Volt Chain perk arcs to nearest living foe!
       if (this.hasPerk('volt_chain')) {
@@ -2364,6 +2425,30 @@ export class Game3D {
         if (best) this._hitEnemy(best, Math.ceil(dmg * 0.7));
       }
     }
+  }
+
+  /** Eases a hovering enemy toward Pipo while he is near its patch, on a leash from its home. */
+  _drift(e, dt, sense, leash, speed) {
+    const p = this.player;
+    const near = Math.hypot(p.x - e.homeX, p.z - e.homeZ) < sense && Math.abs(p.y - e.homeY) < 3;
+    let tx = near ? p.x - e.homeX : Math.sin(e.phase) * e.range * 0.5;
+    let tz = near ? p.z - e.homeZ : Math.cos(e.phase * 0.7) * e.range * 0.4;
+    const tl = Math.hypot(tx, tz);
+    if (tl > leash) {
+      tx *= leash / tl;
+      tz *= leash / tl;
+    }
+    const gx = tx - e.ox;
+    const gz = tz - e.oz;
+    const gl = Math.hypot(gx, gz);
+    if (gl > 0.001) {
+      const step = Math.min(gl, (near ? speed : speed * 0.5) * dt);
+      e.ox += (gx / gl) * step;
+      e.oz += (gz / gl) * step;
+    }
+    e.x = e.homeX + e.ox;
+    e.z = e.homeZ + e.oz;
+    if (Math.abs(gx) > 0.05) e.faceX = gx > 0 ? 1 : -1;
   }
 
   _updateEnemies(dt) {
@@ -2387,6 +2472,106 @@ export class Game3D {
           e.shootCd = this.isHeroic() ? 1.5 : 2.05;
           const a = Math.atan2(p.x - e.x, p.z - e.z);
           this.spawnEnemyProjectile(e.x, e.y + 0.65, e.z, Math.sin(a) * 8.4, 0, Math.cos(a) * 8.4, '#c57dff', 0.3);
+          this.audio.play('shoot');
+        }
+      } else if (e.kind === 'bumble') {
+        // Sunpetal: bumbles after Pipo while he is near, slowly enough to walk away from
+        this._drift(e, dt * slow, 6, e.range + 0.5, 2.4);
+        e.y = e.homeY + 0.35 + Math.sin(e.phase * 3) * 0.15;
+      } else if (e.kind === 'wisp_foe') {
+        // Citadel: a fast ember that hunts Pipo, and bursts where it is put out
+        this._drift(e, dt * slow, e.range + 5, e.range + 2, 4.2);
+        e.y = e.homeY + 0.3 + Math.sin(e.phase * 4) * 0.12;
+      } else if (e.kind === 'crystal_crab') {
+        // Glacier: scuttles across the lane in quick bursts, pausing at each end
+        e.x = e.homeX;
+        e.z = e.homeZ + Math.max(-1, Math.min(1, Math.sin(e.phase * 1.3) * 2.6)) * e.range;
+        e.faceX = p.x >= e.x ? 1 : -1;
+      } else if (e.kind === 'golem_mini') {
+        // Ruins: plods along, then stamps out a ring that has to be jumped
+        e.shootCd -= dt * slow;
+        if (e.state === 'windup') {
+          e.timer -= dt;
+          e.y = e.homeY + Math.sin((1 - Math.max(0, e.timer) / 0.55) * Math.PI) * 0.7;
+          if (e.timer <= 0) {
+            e.state = 'idle';
+            e.y = e.homeY;
+            this.audio.play('slam');
+            this.screenShake = Math.max(this.screenShake, 0.18);
+            this.spawnShockwave(e.x, e.homeY + 0.12, e.z, '#ffd452', 3.6, true, 'terra');
+          }
+        } else {
+          e.walk += dt * 0.8 * slow;
+          e.x = e.homeX + Math.sin(e.walk) * e.range;
+          e.z = e.homeZ + Math.cos(e.walk * 0.7) * (e.range * 0.4);
+          e.faceX = Math.cos(e.walk) >= 0 ? 1 : -1;
+          if (e.shootCd <= 0 && Math.hypot(p.x - e.x, p.z - e.z) < 7 && Math.abs(p.y - e.homeY) < 3) {
+            e.shootCd = this.isHeroic() ? 2.6 : 3.4;
+            e.state = 'windup';
+            e.timer = 0.55;
+            this.spawnPopup(e.x, e.y + 1.5, e.z, '!', '#ffd452');
+          }
+        }
+      } else if (e.kind === 'drone') {
+        // Nimbus: hovers out of reach, then dives at the spot Pipo was standing on
+        const hoverY = e.homeY + 2.3;
+        e.timer -= dt * slow;
+        if (e.state === 'lock') {
+          e.x = e.sx + (Math.random() - 0.5) * 0.1;
+          if (e.timer <= 0) { e.state = 'dive'; e.timer = 0.32; }
+        } else if (e.state === 'dive') {
+          const k = 1 - Math.max(0, e.timer) / 0.32;
+          e.x = e.sx + (e.tx - e.sx) * k;
+          e.z = e.sz + (e.tz - e.sz) * k;
+          e.y = hoverY + (e.homeY - hoverY) * k;
+          if (e.timer <= 0) {
+            e.state = 'grounded';
+            e.timer = 0.9;
+            this.spawnBurst(e.x, e.homeY + 0.2, e.z, '#ffd452', 6);
+          }
+        } else if (e.state === 'grounded') {
+          e.y = e.homeY;
+          if (e.timer <= 0) { e.state = 'rise'; e.timer = 0.8; e.sx = e.x; e.sz = e.z; }
+        } else if (e.state === 'rise') {
+          const k = 1 - Math.max(0, e.timer) / 0.8;
+          e.x = e.sx + (e.homeX - e.sx) * k;
+          e.z = e.sz + (e.homeZ - e.sz) * k;
+          e.y = e.homeY + (hoverY - e.homeY) * k;
+          if (e.timer <= 0) { e.state = 'idle'; e.shootCd = 1.4; e.walk = 0; }
+        } else {
+          e.walk += dt * 1.5 * slow;
+          e.x = e.homeX + Math.sin(e.walk) * e.range * 0.6;
+          e.z = e.homeZ;
+          e.y = hoverY + Math.sin(e.walk * 2.3) * 0.2;
+          e.shootCd -= dt * slow;
+          const ddx = p.x - e.homeX;
+          const ddz = p.z - e.homeZ;
+          const dl = Math.hypot(ddx, ddz);
+          if (e.shootCd <= 0 && dl < e.range + 2.5 && Math.abs(p.y - e.homeY) < 2.5) {
+            const cl = dl > e.range + 1 ? (e.range + 1) / dl : 1;
+            e.state = 'lock';
+            e.timer = 0.5;
+            e.sx = e.x;
+            e.sz = e.z;
+            e.tx = e.homeX + ddx * cl;
+            e.tz = e.homeZ + ddz * cl;
+            this.fx.warn(null, e.tx, e.homeY + 0.06, e.tz, 0.9, { color: '#ffd452', life: 0.82 });
+          }
+        }
+        e.faceX = p.x >= e.x ? 1 : -1;
+      } else if (e.kind === 'moth') {
+        // Moonbloom: flutters a figure of eight, shedding slow spores to weave between
+        e.x = e.homeX + Math.sin(e.phase) * e.range;
+        e.z = e.homeZ + Math.sin(e.phase * 2) * (e.range * 0.5);
+        e.y = e.homeY + 1.0 + Math.sin(e.phase * 2.6) * 0.3;
+        e.faceX = Math.cos(e.phase) >= 0 ? 1 : -1;
+        e.shootCd -= dt * slow;
+        if (e.shootCd <= 0 && Math.hypot(p.x - e.x, p.z - e.z) < 10) {
+          e.shootCd = this.isHeroic() ? 2.4 : 3.2;
+          for (let i = 0; i < 4; i++) {
+            const a = e.phase + (i * Math.PI) / 2;
+            this.spawnEnemyProjectile(e.x, e.homeY + 0.6, e.z, Math.sin(a) * 3.4, 0, Math.cos(a) * 3.4, '#5effc8', 0.28);
+          }
           this.audio.play('shoot');
         }
       } else {

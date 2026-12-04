@@ -193,7 +193,7 @@ export const LEVELS = [
       ...dewLine(2, 0, 0, 9.5, 1.0, -2.2, 4),
       ...dewLine(11.5, 1.2, -2.0, 18.5, 2.2, 1.2, 4),
       { type: 'enemy', kind: 'hopper', x: 10.2, y: 1.0, z: -2.5, range: 2.2 },
-      { type: 'enemy', kind: 'slime', x: 18.5, y: 2.2, z: 1.2, range: 2.4 },
+      { type: 'enemy', kind: 'bumble', x: 18.5, y: 2.2, z: 1.2, range: 2.4 },
       { type: 'shard', x: 18.5, y: 3.3, z: -1.6 },
       { type: 'checkpoint', x: 33.0, y: 2.2, z: -1.0 },
       { type: 'bounce', x: 36.2, y: 2.2, z: -4.2 },
@@ -238,7 +238,7 @@ export const LEVELS = [
     ],
     entities: [
       ...dewLine(2, 0, 0, 17, 1.0, 0, 6),
-      { type: 'enemy', kind: 'slime', x: 17.5, y: 1.0, z: -2.2, range: 2.2 },
+      { type: 'enemy', kind: 'bumble', x: 17.5, y: 1, z: -2.2, range: 2.2 },
       { type: 'enemy', kind: 'hopper', x: 20.5, y: 1.0, z: 2.2, range: 2.4 },
       { type: 'crate', x: 16.5, y: 1.0, z: 2.2 },
       { type: 'plate', x: 21.8, y: 1.0, z: -2.0, channel: 'a' },
@@ -287,7 +287,7 @@ export const LEVELS = [
       { type: 'enemy', kind: 'popper', x: 12.8, y: 0.8, z: -2.8, range: 1.6 },
       { type: 'enemy', kind: 'hopper', x: 10.0, y: 0.8, z: 1.2, range: 2.2 },
       { type: 'shard', x: 11.2, y: 2.0, z: -4.4 },
-      { type: 'enemy', kind: 'slime', x: 22.0, y: 1.4, z: 2.8, range: 2.5 },
+      { type: 'enemy', kind: 'golem_mini', x: 22.0, y: 1.4, z: 2.8, range: 2.5 },
       // Pure Crate + Plate puzzle (no bypass conduit!)
       { type: 'crate', x: 20.5, y: 1.4, z: -2.4 },
       { type: 'plate', x: 26.2, y: 1.4, z: 2.4, channel: 'a' },
@@ -332,7 +332,7 @@ export const LEVELS = [
       { type: 'bounce', x: 7.8, y: 0.8, z: -2.8 },
       { type: 'relic', x: 11.2, y: 5.1, z: -5.8 },
       { type: 'shard', x: 11.2, y: 1.9, z: -4.0 },
-      { type: 'enemy', kind: 'hopper', x: 12.8, y: 0.8, z: 2.2, range: 2.4 },
+      { type: 'enemy', kind: 'golem_mini', x: 12.8, y: 0.8, z: 2.2, range: 2.4 },
       { type: 'checkpoint', x: 21.5, y: 1.6, z: 2.0 },
       { type: 'enemy', kind: 'popper', x: 25.5, y: 1.6, z: 0.2, range: 1.8 },
       { type: 'relic', x: 24.5, y: 2.7, z: 5.8 },
@@ -370,7 +370,7 @@ export const LEVELS = [
     entities: [
       ...dewLine(2, 0, 0, 15, 2.0, 2.0, 6),
       { type: 'enemy', kind: 'jelly', x: 11.5, y: 2.6, z: -0.2, range: 2.4 },
-      { type: 'enemy', kind: 'beetle', x: 23.2, y: 2.2, z: 0.4, range: 2.8 },
+      { type: 'enemy', kind: 'golem_mini', x: 23.2, y: 2.2, z: 0.4, range: 2.8 },
       { type: 'shard', x: 23.2, y: 3.3, z: -3.2 },
       { type: 'berry', x: 23.2, y: 3.0, z: 3.0 },
       { type: 'checkpoint', x: 26.2, y: 2.2, z: 0 },
@@ -414,7 +414,7 @@ export const LEVELS = [
       { type: 'bounce', x: 29.8, y: 1.8, z: -2.8 },
       { type: 'shard', x: 29.8, y: 6.5, z: -5.6 },
       { type: 'checkpoint', x: 27.6, y: 1.8, z: 1.8 },
-      { type: 'enemy', kind: 'slime', x: 31.6, y: 1.8, z: 1.4, range: 2.5 },
+      { type: 'enemy', kind: 'crystal_crab', x: 31.6, y: 1.8, z: 1.4, range: 2.5 },
       // Pure Ice Crate + Plate puzzle (no bypass switch!)
       { type: 'crate', x: 40.5, y: 2.2, z: -2.0 },
       { type: 'plate', x: 45.8, y: 2.2, z: 2.0, channel: 'a' },
@@ -458,7 +458,7 @@ export const LEVELS = [
     entities: [
       ...dewLine(2, 0, 0, 18, 1.6, 0, 6),
       { type: 'enemy', kind: 'jelly', x: 19.2, y: 3.0, z: -2.2, range: 2.8 },
-      { type: 'enemy', kind: 'beetle', x: 21.4, y: 1.6, z: 2.2, range: 2.6 },
+      { type: 'enemy', kind: 'crystal_crab', x: 21.4, y: 1.6, z: 2.2, range: 2.6 },
       { type: 'checkpoint', x: 23.0, y: 1.6, z: 0 },
       { type: 'relic', x: 28.5, y: 5.7, z: -9.6 },
       { type: 'shard', x: 26.8, y: 5.7, z: -9.6 },
@@ -490,7 +490,7 @@ export const LEVELS = [
     ],
     entities: [
       ...dewLine(2, 0, 0, 16, 1.4, 0, 5),
-      { type: 'enemy', kind: 'jelly', x: 11.4, y: 2.2, z: 0, range: 2.6 },
+      { type: 'enemy', kind: 'crystal_crab', x: 11.4, y: 0.8, z: 0, range: 2.6 },
       { type: 'enemy', kind: 'popper', x: 27.5, y: 1.6, z: -2.4, range: 1.8 },
       { type: 'shard', x: 11.4, y: 2.0, z: -2.8 },
       { type: 'shard', x: 27.5, y: 2.8, z: 2.8 },
@@ -531,7 +531,7 @@ export const LEVELS = [
       { type: 'shard', x: 14.5, y: 3.2, z: -4.6 },
       { type: 'boost_ring', x: 21.2, y: 3.8, z: 0, vx: 13, vy: 9.5, vz: 2.8 },
       { type: 'checkpoint', x: 27.8, y: 3.8, z: 2.0 },
-      { type: 'enemy', kind: 'hopper', x: 29.8, y: 3.8, z: 1.5, range: 2.8 },
+      { type: 'enemy', kind: 'drone', x: 29.8, y: 3.8, z: 1.5, range: 2.8 },
       { type: 'shard', x: 29.0, y: 5.0, z: 4.8 },
       { type: 'berry', x: 43.5, y: 5.6, z: 3.0 },
       { type: 'enemy', kind: 'jelly', x: 46.8, y: 6.4, z: -1.5, range: 2.8 },
@@ -573,7 +573,7 @@ export const LEVELS = [
       { type: 'checkpoint', x: 23.4, y: 2.8, z: 0 },
       { type: 'crate', x: 32.2, y: 3.4, z: -2.2 },
       { type: 'plate', x: 37.4, y: 3.4, z: 2.2, channel: 'a' },
-      { type: 'enemy', kind: 'popper', x: 35.5, y: 3.4, z: -2.8, range: 2.0 },
+      { type: 'enemy', kind: 'drone', x: 35.5, y: 3.4, z: -2.8, range: 2.0 },
       { type: 'shard', x: 35.0, y: 4.5, z: 3.4 },
       { type: 'berry', x: 32.5, y: 4.2, z: 3.0 },
       { type: 'shard', x: 52.0, y: 5.4, z: -2.8 },
@@ -596,7 +596,7 @@ export const LEVELS = [
     entities: [
       { type: 'boost_ring', x: 6.5, y: 2.0, z: 0, vx: 13, vy: 9.5, vz: 0 },
       ...dewLine(8, 2.4, 0, 15, 2.2, 0, 4),
-      { type: 'enemy', kind: 'jelly', x: 14.5, y: 3.8, z: -1.8, range: 2.6 },
+      { type: 'enemy', kind: 'drone', x: 14.5, y: 2.2, z: -1.8, range: 2.6 },
       { type: 'shard', x: 14.5, y: 3.4, z: 2.8 },
       { type: 'berry', x: 16.2, y: 3.0, z: -2.4 },
       { type: 'checkpoint', x: 17.5, y: 2.2, z: 0 },
@@ -637,7 +637,7 @@ export const LEVELS = [
       { type: 'checkpoint', x: 25.4, y: 3.4, z: 0.5 },
       { type: 'shard', x: 22.8, y: 4.6, z: 4.6 },
       { type: 'berry', x: 38.0, y: 5.0, z: 3.2 },
-      { type: 'enemy', kind: 'jelly', x: 41.2, y: 5.8, z: -1.5, range: 2.8 },
+      { type: 'enemy', kind: 'moth', x: 41.2, y: 4.2, z: -1.5, range: 2.8 },
       { type: 'crate', x: 38.4, y: 4.2, z: -2.4 },
       { type: 'plate', x: 43.8, y: 4.2, z: 2.2, channel: 'a' },
       { type: 'checkpoint', x: 52.6, y: 4.2, z: 0 },
@@ -681,7 +681,7 @@ export const LEVELS = [
       { type: 'relic', x: 32.5, y: 5.9, z: 9.4 },
       { type: 'shard', x: 30.0, y: 5.9, z: 4.4 },
       { type: 'boost_ring', x: 36.2, y: 6.2, z: 5.0, vx: 11, vy: 7.5, vz: -3.5 },
-      { type: 'enemy', kind: 'jelly', x: 42.5, y: 6.4, z: 2.5, range: 2.8 },
+      { type: 'enemy', kind: 'moth', x: 42.5, y: 4.8, z: 2.5, range: 2.8 },
       { type: 'berry', x: 40.2, y: 5.6, z: 6.4 },
       { type: 'shard', x: 60.0, y: 6.0, z: 0.4 },
       { type: 'altar', x: 60.8, y: 4.8, z: 5.6, tier: 5 },
@@ -707,7 +707,7 @@ export const LEVELS = [
     entities: [
       ...dewLine(2, 0, 0, 18.5, 1.8, 0, 5),
       { type: 'enemy', kind: 'hopper', x: 18.5, y: 1.8, z: -2.0, range: 2.4 },
-      { type: 'enemy', kind: 'jelly', x: 19.5, y: 3.4, z: 2.2, range: 2.2 },
+      { type: 'enemy', kind: 'moth', x: 19.5, y: 1.8, z: 2.2, range: 2.2 },
       { type: 'shard', x: 18.5, y: 3.0, z: 3.0 },
       { type: 'berry', x: 20.5, y: 2.6, z: -2.6 },
       { type: 'checkpoint', x: 21.5, y: 1.8, z: 0 },
@@ -752,7 +752,7 @@ export const LEVELS = [
       { type: 'checkpoint', x: 24.0, y: 1.4, z: -2.0 },
       { type: 'shard', x: 20.6, y: 2.6, z: -3.6 },
       { type: 'enemy', kind: 'popper', x: 45.8, y: 2.8, z: 2.6, range: 2.0 },
-      { type: 'enemy', kind: 'jelly', x: 47.6, y: 4.4, z: 0, range: 2.6 },
+      { type: 'enemy', kind: 'wisp_foe', x: 47.6, y: 2.8, z: 0, range: 2.6 },
       { type: 'bounce', x: 44.5, y: 2.8, z: -3.0 },
       { type: 'switch', x: 46.8, y: 6.2, z: -5.6, channel: 'b' },
       { type: 'shard', x: 48.5, y: 7.3, z: -5.6 },
@@ -781,7 +781,7 @@ export const LEVELS = [
       { type: 'shard', x: 13.5, y: 3.4, z: -5.0 },
       { type: 'checkpoint', x: 28.0, y: 4.0, z: 2.0 },
       { type: 'enemy', kind: 'popper', x: 31.0, y: 4.0, z: 4.4, range: 2.0 },
-      { type: 'enemy', kind: 'jelly', x: 32.0, y: 5.5, z: -0.5, range: 2.6 },
+      { type: 'enemy', kind: 'wisp_foe', x: 32.0, y: 4, z: -0.5, range: 2.6 },
       { type: 'berry', x: 29.0, y: 4.8, z: -1.6 },
       { type: 'shard', x: 31.0, y: 5.2, z: 5.4 },
       { type: 'shard', x: 50.0, y: 7.4, z: -4.2 },
@@ -823,3 +823,36 @@ export const LEVELS = [
 ];
 
 for (const [index, route] of Object.entries(ROUTES)) addElementRoute(LEVELS[index], route);
+
+// --- Realm mechanics ---------------------------------------------------------------------------
+// Each later realm has a mechanic of its own, set beside the main route so it rewards a detour
+// without ever being needed to finish: geysers in the Ruins, updrafts in Nimbus, blinking
+// petals in Moonbloom, flame vents in the Citadel. Appended after the stage's own entities so
+// saved shard pickups keep their indices.
+const dewColumn = (x, y, z, n = 3, from = 2.4, gap = 1.1) =>
+  Array.from({ length: n }, (_, i) => ({ type: 'dew', x, y: y + from + i * gap, z }));
+const geyser = (x, y, z, offset = 0) => [{ type: 'geyser', x, y, z, offset }, ...dewColumn(x, y, z)];
+const updraft = (x, y, z) => [{ type: 'updraft', x, y, z }, ...dewColumn(x, y, z, 4, 2.2, 1.4)];
+const vent = (x, y, z, offset = 0) => ({ type: 'vent', x, y, z, offset });
+const petal = (x, y, z, blinkOffset) => ({ ...plat(x, y, z, 2.4, 2.4), blink: true, blinkOffset });
+
+const REALM_EXTRAS = {
+  3: { entities: [...geyser(8.4, 0.8, -4.2), ...geyser(60.4, 2.2, -2.6, 1.5)] },
+  4: { entities: [...geyser(55.4, 2.2, 2.8), ...geyser(61.4, 2.2, -2.8, 1.5)] },
+  9: { entities: [...updraft(17.2, 2.0, 0.4), ...updraft(48.6, 4.8, -3.4)] },
+  10: { entities: [...updraft(2.8, 0, -2.4), ...updraft(50.4, 4.2, 2.9)] },
+  12: {
+    blocks: [petal(20.4, 3.4, -5.1, 0), petal(20.4, 3.9, -8.7, 1.6)],
+    entities: [{ type: 'dew', x: 20.4, y: 4.15, z: -5.1 }, { type: 'berry', x: 20.4, y: 4.7, z: -8.7 }],
+  },
+  13: {
+    blocks: [petal(44, 4.8, 10.1, 0), petal(44, 5.3, 13.7, 1.6)],
+    entities: [{ type: 'dew', x: 44, y: 5.55, z: 10.1 }, { type: 'berry', x: 44, y: 6.1, z: 13.7 }],
+  },
+  15: { entities: [vent(16.6, 1.4, 0.6), vent(22.0, 1.4, -0.2, 1.6), vent(42.6, 2.8, 0.2), vent(49.8, 2.8, 0.4, 1.6), vent(59.4, 2.8, -0.6, 0.8)] },
+  16: { entities: [vent(11.0, 2.2, -1.0), vent(16.4, 2.2, -2.6, 1.6), vent(33.6, 4.0, 1.6, 0.8), vent(48.4, 6.2, -1.2)] },
+};
+for (const [index, extra] of Object.entries(REALM_EXTRAS)) {
+  LEVELS[index].blocks.push(...(extra.blocks || []));
+  LEVELS[index].entities.push(...(extra.entities || []));
+}

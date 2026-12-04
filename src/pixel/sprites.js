@@ -219,6 +219,12 @@ const ENEMY_SIZE = {
   beetle: [16, 14],
   popper: [14, 14],
   jelly: [14, 14],
+  bumble: [14, 12],
+  golem_mini: [16, 14],
+  crystal_crab: [16, 13],
+  drone: [14, 12],
+  moth: [14, 12],
+  wisp_foe: [14, 12],
 };
 
 export function buildEnemySprite(kind) {
@@ -302,6 +308,44 @@ function drawPlate(ctx, col, pressed, locked) {
   px(ctx, 8, 3 + inset, 16, 10 - inset, col);
   px(ctx, 9, 5 + inset, 8, 1, '#ffffff88');
   if (locked) px(ctx, 13, 6, 6, 4, '#ffffff');
+}
+
+// Realm mechanics: geyser basin (Ruins), updraft column (Nimbus), flame vent (Citadel)
+function drawGeyser(ctx, time, rumble) {
+  px(ctx, 4, 1, 20, 12, '#2a2748');
+  px(ctx, 1, 4, 26, 6, '#2a2748');
+  px(ctx, 5, 2, 18, 10, '#9c92b0');
+  px(ctx, 2, 5, 24, 4, '#9c92b0');
+  px(ctx, 7, 3, 14, 8, '#2f9bff');
+  px(ctx, 4, 5, 20, 4, '#2f9bff');
+  px(ctx, 9, 4, 6, 1, '#9aeaff');
+  const f = Math.floor(time * (rumble ? 14 : 4)) % 3;
+  px(ctx, 8 + f * 4, 6, 2, 2, '#e6fbff');
+  px(ctx, 16 - f * 3, 8, 2, 1, '#e6fbff');
+  if (rumble) px(ctx, 12, 5 - (f % 2), 4, 3, '#ffffff');
+}
+
+function drawUpdraft(ctx, time) {
+  px(ctx, 4, 0, 16, 96, '#ffffff10');
+  for (let i = 0; i < 7; i++) {
+    const x = 3 + ((i * 7) % 18);
+    const y = 96 - ((time * (46 + i * 9) + i * 31) % 104);
+    px(ctx, x, y, 1, 9, '#ffffff99');
+    px(ctx, x, y + 9, 1, 5, '#ffffff44');
+  }
+  const s = Math.floor(time * 10) % 4;
+  px(ctx, 2 + s, 92, 6, 1, '#ffffffaa');
+  px(ctx, 14 - s, 94, 7, 1, '#ffffff77');
+}
+
+function drawVent(ctx, time) {
+  px(ctx, 3, 1, 18, 10, '#150a12');
+  px(ctx, 1, 3, 22, 6, '#150a12');
+  px(ctx, 4, 2, 16, 8, '#3a2030');
+  px(ctx, 2, 4, 20, 4, '#3a2030');
+  const glow = Math.floor(time * 6) % 2 ? '#ff6a2a' : '#ff8a4a';
+  for (let i = 0; i < 4; i++) px(ctx, 5 + i * 4, 3, 2, 6, glow);
+  px(ctx, 9, 5, 6, 2, '#ffd452');
 }
 
 const chanCol = (ch) => (ch === 'a' ? '#4de8ff' : '#ffd452');
@@ -402,6 +446,9 @@ const PROP_SPECS = {
     make: viaEntity({ type: 'conduit', x: 0, y: 3 }, (ent, state) => { ent.active = state === 'on'; }),
   },
   altar: { w: 24, h: 40, ax: 12, ay: 39, make: viaEntity({ type: 'altar', x: 0, y: 11 }) },
+  geyser: { w: 28, h: 14, flat: true, make: (state) => (ctx, time) => drawGeyser(ctx, time, state === 'rumble') },
+  updraft: { w: 24, h: 96, ax: 12, ay: 95, make: () => (ctx, time) => drawUpdraft(ctx, time) },
+  vent: { w: 24, h: 12, flat: true, make: () => (ctx, time) => drawVent(ctx, time) },
   resonator: {
     w: 28, h: 32, ax: 14, ay: 31, keyOf: (cfg) => cfg.elements.join(','),
     make: (state, cfg) => (ctx, time) => drawResonator(ctx, time, cfg.elements, state === 'on'),
