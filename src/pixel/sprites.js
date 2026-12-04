@@ -625,19 +625,24 @@ export function buildBridgeGhost(w, d) {
  * with a cross through it, for a jump that is heading into the water or onto a hazard.
  */
 export function createLandingMarker(danger = false) {
-  const w = 24;
-  const d = 12;
+  const w = 32;
+  const d = 16;
   const s = sharedSprite(danger ? 'landingMiss' : 'landing', w, d, (ctx, time) => {
-    const inner = Math.floor(time * 6) % 2 ? 0.6 : 0.46;
+    // A thick ring that breathes in and out, dark-edged so it shows on grass, stone and water
+    const beat = Math.floor(time * 6) % 3;
+    const inner = [0.5, 0.42, 0.34][beat];
+    const main = danger ? '#ff4d6a' : '#ffe14d';
     for (let y = 0; y < d; y++) {
       for (let x = 0; x < w; x++) {
         const nx = (x + 0.5 - w / 2) / (w / 2);
         const ny = (y + 0.5 - d / 2) / (d / 2);
         const r2 = nx * nx + ny * ny;
         if (r2 > 1) continue;
-        const cross = danger && Math.abs(Math.abs(nx) - Math.abs(ny)) < 0.2 && r2 < 0.42;
-        if (r2 < inner && !cross) continue;
-        ctx.fillStyle = danger ? ((x + y) % 2 ? '#ffffff' : '#ff4d6a') : (x + y) % 2 ? '#ffffff' : '#fff29e';
+        const cross = danger && Math.abs(Math.abs(nx) - Math.abs(ny)) < 0.22 && r2 < 0.36;
+        const dot = !danger && r2 < 0.035;
+        if (r2 < inner && !cross && !dot) continue;
+        const edge = r2 > 0.86 || (r2 < inner + 0.07 && !cross && !dot);
+        ctx.fillStyle = edge ? 'rgba(13, 18, 33, 0.8)' : (x + y) % 2 ? '#ffffff' : main;
         ctx.fillRect(x, y, 1, 1);
       }
     }
@@ -665,7 +670,24 @@ export function createDeckShadow() {
   return mesh;
 }
 
-/** One dot of the dotted line that ties a high-up Pipo to his landing ring. */
+/** One dot of the arc that traces an airborne Pipo's path to his landing ring. */
+export function createArcDot() {
+  const make = (key, col) => sharedSprite(key, 4, 4, (ctx) => {
+    ctx.fillStyle = 'rgba(13, 18, 33, 0.75)';
+    ctx.fillRect(1, 0, 2, 4);
+    ctx.fillRect(0, 1, 4, 2);
+    ctx.fillStyle = col;
+    ctx.fillRect(1, 1, 2, 2);
+  }, false);
+  const safe = make('arcDot', '#fff6b8');
+  const miss = make('arcDotMiss', '#ff6f86');
+  const mesh = new THREE.Mesh(uprightGeo(4, 4, 2, 2), safe.mat);
+  const outer = wrapSnapped(mesh);
+  outer.userData.setDanger = (danger) => { mesh.material = danger ? miss.mat : safe.mat; };
+  return outer;
+}
+
+/** One dot of the dotted line that ties a high-up Pipo to the ground straight below him. */
 export function createPlumbDot() {
   const s = sharedSprite('plumb', 2, 2, (ctx) => {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';

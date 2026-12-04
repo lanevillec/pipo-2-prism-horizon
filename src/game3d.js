@@ -12,7 +12,7 @@ import { artKeyFor, ART_BIOMES, BG_HEIGHT } from './pixel/palette.js';
 import { drawBackground } from './pixel/pixelArt.js';
 import {
   buildBlobSprite, buildEnemySprite, buildPropSprite, createPixelShadow, buildProjectileSprite,
-  createLandingMarker, createPlumbDot, createDeckShadow, buildBridgeGhost,
+  createLandingMarker, createPlumbDot, createArcDot, createDeckShadow, buildBridgeGhost,
   particleGeometry, applySnap, tickSharedSprites, releaseSharedSprites,
 } from './pixel/sprites.js';
 import { buildPixelBlock, buildPixelCrate, buildWater } from './pixel/blocks.js';
@@ -119,11 +119,13 @@ export class Game3D {
     this.landMarker = createLandingMarker();
     this.missMarker = createLandingMarker(true);
     this.plumbDots = Array.from({ length: 10 }, () => createPlumbDot());
+    this.arcDots = Array.from({ length: 12 }, () => createArcDot());
+    this._arc = new Float32Array(40 * 3);
     this.deckShadows = [];
     this._nearBlocks = [];
     this._nearLifts = [];
-    this._land = { x: 0, y: 0, z: 0, t: 0, danger: false };
-    for (const aid of [this.landMarker, this.missMarker, ...this.plumbDots]) {
+    this._land = { x: 0, y: 0, z: 0, t: 0, n: 0, danger: false };
+    for (const aid of [this.landMarker, this.missMarker, ...this.plumbDots, ...this.arcDots]) {
       aid.visible = false;
       this.scene.add(aid);
     }
@@ -394,12 +396,22 @@ export class Game3D {
     return true;
   }
 
+  /** Skill Points the next rank of a skill costs: 1, 2, 3, then 4, so a skill takes ten to max. */
+  getUpgradeCost(upgId) {
+    return (this.progress.upgrades[upgId] || 0) + 1;
+  }
+
+  hasAffordableUpgrade() {
+    return UPGRADES.some((u) => (this.progress.upgrades[u.id] || 0) < u.maxRank && this.getUpgradeCost(u.id) <= this.progress.skillPoints);
+  }
+
   buyUpgrade(upgId) {
     const u = UPGRADES.find((x) => x.id === upgId);
-    if (!u || this.progress.skillPoints <= 0) return false;
+    if (!u) return false;
     const rank = this.progress.upgrades[upgId] || 0;
-    if (rank >= u.maxRank) return false;
-    this.progress.skillPoints -= 1;
+    const cost = this.getUpgradeCost(upgId);
+    if (rank >= u.maxRank || this.progress.skillPoints < cost) return false;
+    this.progress.skillPoints -= cost;
     this.progress.upgrades[upgId] = rank + 1;
     if (upgId === 'vitality') this.player.hp = Math.min(this.getMaxHp(), this.player.hp + 1);
     this.audio.play('levelUp');
@@ -760,14 +772,14 @@ export class Game3D {
       this.progress.seenStageIntros[this.stageIndex] = true;
       this.saveGame();
       this.ui.startDialogue(intro, () => {
-        if (lvl.hint) this.ui.showToast(lvl.hint, 4500);
+        this._showStageHint(lvl.hint);
         if (this.stageIndex === 17 && this.boss) {
           this.boss.active = true;
           this.audio.playMusic('boss');
         }
       });
     } else {
-      if (lvl.hint) this.ui.showToast(lvl.hint, 4000);
+      this._showStageHint(lvl.hint);
       if (this.stageIndex === 17 && this.boss) {
         this.boss.active = true;
         this.audio.playMusic('boss');
@@ -865,6 +877,13 @@ export class Game3D {
     this.mode = 'playing';
     this.ui.updateTouchVisibility();
     this.ui.updateHud();
+  }
+
+  /** The stage's opening hint: brief, and gone as soon as Pipo is on his way. */
+  _showStageHint(text) {
+    if (!text) return;
+    this.ui.showToast(text, 2800);
+    this._hint = { text, x: this.player.x, z: this.player.z, t: 0 };
   }
 
   showToast(text, ms = 3200) {
@@ -1237,6 +1256,7 @@ export class Game3D {
     this.landMarker.userData.keepAlive();
     this.missMarker.userData.keepAlive();
     for (const dot of this.plumbDots) if (dot.visible) applySnap(dot);
+    for (const dot of this.arcDots) if (dot.visible) applySnap(dot);
     for (const group of [this.worldGroup, this.vfxGroup]) {
       for (const child of group.children) if (child.userData.snap) applySnap(child);
     }
@@ -1427,25 +1447,28 @@ export class Game3D {
     return true;
   }
 
-  _updatePlayer(dt) {
+  _updatePlayer(realDt) {
     const p = this.player;
     const evo = this.getEvo();
     const ab = evo.abilities;
+    // Movement runs on Pipo's own, slower clock (see PLAYER_PACE); cooldowns, shields and
+    // recharge keep real time
+    const dt = realDt * CONST.PLAYER_PACE;
 
-    p.invuln = Math.max(0, p.invuln - dt);
-    p.flash = Math.max(0, p.flash - dt);
-    p.pulseCd = Math.max(0, p.pulseCd - dt);
-    p.powerCd = Math.max(0, p.powerCd - dt);
-    p.apexCd = Math.max(0, p.apexCd - dt);
+    p.invuln = Math.max(0, p.invuln - realDt);
+    p.flash = Math.max(0, p.flash - realDt);
+    p.pulseCd = Math.max(0, p.pulseCd - realDt);
+    p.powerCd = Math.max(0, p.powerCd - realDt);
+    p.apexCd = Math.max(0, p.apexCd - realDt);
     p.coyote = Math.max(0, p.coyote - dt);
     p.jumpBuf = Math.max(0, p.jumpBuf - dt);
     p.phaseTimer = Math.max(0, p.phaseTimer - dt);
-    p.aegisTimer = Math.max(0, p.aegisTimer - dt);
-    p.poiseCd = Math.max(0, p.poiseCd - dt);
+    p.aegisTimer = Math.max(0, p.aegisTimer - realDt);
+    p.poiseCd = Math.max(0, p.poiseCd - realDt);
 
     // Passive Regen on Tier 3+ forms
     if (ab.regen && p.hp < this.getMaxHp()) {
-      p.regenTimer += dt;
+      p.regenTimer += realDt;
       if (p.regenTimer >= 18) {
         p.regenTimer = 0;
         p.hp = Math.min(this.getMaxHp(), p.hp + 1);
@@ -1454,7 +1477,7 @@ export class Game3D {
     }
 
     // Gentle passive energy recharge
-    p.energy = Math.min(this.getMaxEnergy(), p.energy + dt * 5.2);
+    p.energy = Math.min(this.getMaxEnergy(), p.energy + realDt * 5.2);
 
     // The view is fixed, so stick directions map straight onto the world: right is +x, up is away
     const mv = this.input.getMoveVector();
@@ -1686,6 +1709,32 @@ export class Game3D {
       }
     }
 
+    // Edge hold: about to run off a ledge with only a long fall beyond it, Pipo teeters on the
+    // brink for a moment instead. A stick still held after that walks him off, and a jump from
+    // the brink leaves at full speed, so nothing deliberate is taken away.
+    if (p.onGround && p.vy <= 0 && p.dashTimer <= 0 && !p.slamActive && (p.x !== startX || p.z !== startZ)
+      && !this._hasFooting(p.x, p.y, p.z, r) && this._overLongDrop(p.x, p.y, p.z, p.x - startX, p.z - startZ)) {
+      if ((p.edgeT || 0) < CONST.EDGE_HOLD) {
+        if (!p.edgeT) {
+          p.squashX = 1.14;
+          p.squashY = 0.9;
+          this.spawnBurst(p.x, p.y + 0.1, p.z, '#ffffff', 3);
+        }
+        p.edgeT = (p.edgeT || 0) + dt;
+        // Slide along the brink if one axis on its own keeps him on it
+        if (this._hasFooting(startX, p.y, p.z, r)) p.x = startX;
+        else if (this._hasFooting(p.x, p.y, startZ, r)) p.z = startZ;
+        else {
+          p.x = startX;
+          p.z = startZ;
+        }
+      }
+    } else if (!p.onGround) {
+      p.edgeT = 0;
+    } else if (p.edgeT > 0) {
+      p.edgeT = Math.max(0, p.edgeT - dt);
+    }
+
     // Kick walls: in the air against one, Pipo slides down it slowly and a jump springs him
     // off it (handled with the other jumps above)
     p.wallT = Math.max(0, (p.wallT || 0) - dt);
@@ -1810,9 +1859,39 @@ export class Game3D {
       }
     }
 
+    if (this._hint) {
+      this._hint.t += realDt;
+      if (this._hint.t > 3) this._hint = null;
+      else if (this._hint.t > 1.1 && Math.hypot(p.x - this._hint.x, p.z - this._hint.z) > 2.5) {
+        this.ui.hideToast(this._hint.text);
+        this._hint = null;
+      }
+    }
+
     this._updateDropShadow(this.playerShadow, p.x, p.y, p.z);
     this._updateDepthAids(dt);
     this._updateWallFade(dt);
+  }
+
+  /** Whether something solid is under Pipo's feet at (x, y, z), by the same reach a landing uses. */
+  _hasFooting(x, y, z, r) {
+    for (const b of this.blocks) {
+      if (b.barrier || b.kind === 'hazard' || !this._isBlockSolid(b, false)) continue;
+      const top = b.curY + b.h / 2;
+      if (top > y + 0.25 || top < y - 0.35) continue;
+      if (Math.abs(x - b.curX) < b.w / 2 + r * 0.85 && Math.abs(z - b.curZ) < b.d / 2 + r * 0.85) return true;
+    }
+    return false;
+  }
+
+  /** True when stepping off at (x, z) heading (dx, dz) meets no ground within a short drop. */
+  _overLongDrop(x, y, z, dx, dz) {
+    const len = Math.hypot(dx, dz) || 1;
+    for (const ahead of [0, 0.7, 1.4]) {
+      const g = this._groundBelow(x + (dx / len) * ahead, y, z + (dz / len) * ahead);
+      if (g != null && y - g <= 2.4) return false;
+    }
+    return true;
   }
 
   /** Top of the highest solid block at or below y under (x, z); null over open air or the sea. */
@@ -1875,7 +1954,8 @@ export class Game3D {
     const p = this.player;
     const air = !p.onGround && this.mode === 'playing';
     p.airT = air ? (p.airT || 0) + dt : 0;
-    const ground = air ? this._groundBelow(p.x, p.y, p.z) : null;
+    // (over open water the line runs down to his shadow on the sea)
+    const ground = air ? this._groundBelow(p.x, p.y, p.z) ?? this.seaY ?? null : null;
     const height = ground == null ? 0 : p.y - ground;
     const dots = height > 0.7 ? Math.min(this.plumbDots.length, Math.floor((height - 0.4) / 0.5)) : 0;
     for (let i = 0; i < this.plumbDots.length; i++) {
@@ -1889,6 +1969,19 @@ export class Game3D {
     this.landMarker.visible = show && !land.danger;
     this.missMarker.visible = show && land.danger;
     if (show) (land.danger ? this.missMarker : this.landMarker).position.set(land.x, land.y + 0.03, land.z);
+
+    // The path there, as a dotted arc: it is what ties a point in the air to a point on the
+    // ground in this view. Dots are spread evenly along it and stop short of the ring.
+    const n = show ? land.n : 0;
+    const every = Math.max(1, Math.ceil(n / this.arcDots.length));
+    for (let i = 0; i < this.arcDots.length; i++) {
+      const dot = this.arcDots[i];
+      const k = (i + 1) * every - 1;
+      dot.visible = k < n - 1;
+      if (!dot.visible) continue;
+      dot.userData.setDanger(land.danger);
+      dot.position.set(this._arc[k * 3], this._arc[k * 3 + 1], this._arc[k * 3 + 2]);
+    }
   }
 
   /**
@@ -1928,10 +2021,18 @@ export class Game3D {
     let kickLock = p.kickLock || 0;
     let found = false;
     out.danger = false;
+    out.n = 0;
 
     sim: for (let i = 0; i < 160; i++) {
       out.t = i * dt;
-      for (const b of near) if (b.kind === 'moving') this._placeMover(b, b.moveT + (i + 1) * dt * (b.speed || 2.2) * 0.45);
+      if (i % 4 === 3 && out.n < 40) {
+        this._arc[out.n * 3] = x;
+        this._arc[out.n * 3 + 1] = y + 0.5;
+        this._arc[out.n * 3 + 2] = z;
+        out.n++;
+      }
+      // (the world runs on real time while Pipo's steps are on his own slower clock)
+      for (const b of near) if (b.kind === 'moving') this._placeMover(b, b.moveT + (((i + 1) * dt) / CONST.PLAYER_PACE) * (b.speed || 2.2) * 0.45);
 
       if (kickLock > 0) {
         kickLock -= dt;

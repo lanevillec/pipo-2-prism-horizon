@@ -280,6 +280,14 @@ export class UIManager {
     this.el.toast.classList.remove('hidden');
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => this.el.toast.classList.add('hidden'), durationMs);
+    this.toastText = text;
+  }
+
+  /** Takes the toast down early; with `ifText`, only if that is still the one showing. */
+  hideToast(ifText = null) {
+    if (ifText != null && this.toastText !== ifText) return;
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.el.toast.classList.add('hidden');
   }
 
   // ===== TYPEWRITER DIALOGUE + CUSTOM PORTRAITS + VOICE BLIPS =====
@@ -434,10 +442,11 @@ export class UIManager {
     }
 
     const canEvo = g.hasAvailableEvolution();
-    const hasUnspent = prog.skillPoints > 0 || g.hasAvailablePerk();
+    const canUpgrade = g.hasAffordableUpgrade();
+    const hasUnspent = canUpgrade || g.hasAvailablePerk();
     this.el.btnEvo.classList.toggle('evo-ready', canEvo);
     this.el.btnEvo.classList.toggle('pulse-glow', !canEvo && hasUnspent);
-    put('evoBtn', this.el.btnEvo, 'textContent', canEvo ? '★ EVOLVE READY!' : prog.skillPoints > 0 ? `Evolve (+${prog.skillPoints} SP)` : hasUnspent ? '★ Pick Perk!' : 'Evolve');
+    put('evoBtn', this.el.btnEvo, 'textContent', canEvo ? '★ EVOLVE READY!' : canUpgrade ? `Evolve (+${prog.skillPoints} SP)` : hasUnspent ? '★ Pick Perk!' : 'Evolve');
 
     // Dynamic mobile button labels & cooldown states (just like Pipo 1!)
     const hasPower = g.hasEvoPower();
@@ -476,7 +485,7 @@ export class UIManager {
     const g = this.game;
     const hasNext = Object.values(EVOLUTIONS).some((e) => e.parents.includes(g.progress.evoId));
     this.evoTierFilter = hasNext ? 'next' : '5';
-    this.activeTab = g.hasAvailableEvolution() ? 'tree' : g.progress.skillPoints > 0 ? 'stats' : 'tree';
+    this.activeTab = g.hasAvailableEvolution() ? 'tree' : g.hasAffordableUpgrade() ? 'stats' : 'tree';
     this._syncActiveTabDom();
     this.renderEvoModal();
   }
@@ -672,7 +681,8 @@ export class UIManager {
     for (const u of UPGRADES) {
       const rank = prog.upgrades[u.id] || 0;
       const maxed = rank >= u.maxRank;
-      const canBuy = !maxed && prog.skillPoints > 0;
+      const cost = g.getUpgradeCost(u.id);
+      const canBuy = !maxed && prog.skillPoints >= cost;
       upHtml += `
         <div class="upgrade-row">
           <div class="evo-name">${u.name} <span class="evo-meta">(${rank}/${u.maxRank})</span></div>
@@ -682,7 +692,7 @@ export class UIManager {
           <div>
             ${maxed
               ? '<span class="pill gold">MAXED ★</span>'
-              : `<button class="ui-btn sm ${canBuy ? 'primary' : ''}" ${canBuy ? '' : 'disabled'} data-upgrade="${u.id}">Upgrade (1 SP)</button>`}
+              : `<button class="ui-btn sm ${canBuy ? 'primary' : ''}" ${canBuy ? '' : 'disabled'} data-upgrade="${u.id}">Upgrade (${cost} SP)</button>`}
           </div>
         </div>
       `;

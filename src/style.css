@@ -669,12 +669,34 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   justify-content: center;
 }
 
-.install-icon {
-  width: 16px;
-  height: 16px;
-  margin-right: 6px;
-  vertical-align: -3px;
+/* The offer to keep the game on the home screen: its app icon, a line of what you get, one button */
+.install-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: min(400px, 100%);
+  margin: 2px auto 0;
+  padding: 7px 9px;
+  text-align: left;
+  background: rgba(255, 212, 82, 0.1);
+  border: 2px solid rgba(255, 212, 82, 0.7);
+}
+.install-card.hidden { display: none; }
+.install-card-icon {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
   image-rendering: pixelated;
+  border-radius: 11px;
+  border: 2px solid #0d1221;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28), 3px 3px 0 rgba(4, 8, 22, 0.6);
+}
+.install-card-text { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; line-height: 1.3; color: var(--muted); }
+.install-card-text b { font-size: 12.5px; color: #ffe8a3; }
+.install-card .ui-btn { flex: 0 0 auto; }
+/* A short phone screen has room for the pitch or the offer, not both */
+@media (max-height: 460px) {
+  .title-card.has-install .title-tagline { display: none; }
 }
 
 /* How-to for browsers that cannot install on request (Safari, Firefox, in-app browsers) */

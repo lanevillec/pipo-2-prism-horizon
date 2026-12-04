@@ -99,14 +99,14 @@ export class InputManager {
       const nx = dist > 0.001 ? (dx / dist) * (clamped / maxR) : 0;
       const ny = dist > 0.001 ? (dy / dist) * (clamped / maxR) : 0;
 
-      // A small dead zone, then full speed by 60% of the throw: a short flick of the thumb is a
-      // run, and only the first part of the travel is a walk
+      // A small dead zone, then a curve that keeps the inner half of the throw for walking and
+      // small corrections; a run needs the thumb most of the way out
       const mag = Math.hypot(nx, ny);
       if (mag < 0.1) {
         this.joyX = 0;
         this.joyZ = 0;
       } else {
-        const scaled = Math.min(1, (mag - 0.1) / 0.5);
+        const scaled = Math.min(1, (mag - 0.1) / 0.75) ** 1.4;
         this.joyX = (nx / mag) * scaled;
         this.joyZ = (ny / mag) * scaled;
       }

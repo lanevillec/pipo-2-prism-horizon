@@ -118,6 +118,7 @@ export async function auditStage(game, index, { budgetMs = 45000, lockGates = fa
     p.dashTimer = 0;
     p.slamActive = false;
     p.launched = false;
+    p.edgeT = 0;
     died = false;
     for (const blk of g.blocks) {
       if (blk.kind === 'crumble') { blk.crumbleState = 'solid'; blk.crumbleTimer = 0; }
@@ -151,6 +152,11 @@ export async function auditStage(game, index, { budgetMs = 45000, lockGates = fa
       if (p.launched || !p.onGround) continue;
       if (jump && f > 4) { ok = true; break; }
       if (!jump && launchedAt >= 0) { ok = true; break; }
+    }
+    // A walk that ended teetering on a ledge (the edge hold): keep the stick held, as a player
+    // who means to drop off would, until Pipo goes over
+    if (!jump && !died && !reached && p.onGround && p.edgeT > 0) {
+      for (let f = 0; f < 30 && p.onGround && !died && !reached; f++) stepWorld();
     }
     if (!jump && !died && p.onGround) ok = true;
     // A walk that ran off an edge or into a launcher: let it play out

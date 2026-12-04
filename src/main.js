@@ -54,24 +54,31 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // "Add to Home Screen": the game still runs in the browser, but from its own icon, fullscreen
   const btnInstall = document.getElementById('btn-install-app');
+  const installCard = document.getElementById('install-card');
   const steps = document.getElementById('install-steps');
   const stepsList = document.getElementById('install-steps-list');
   let deferredPrompt = null;
 
-  if (!isStandalone && btnInstall && steps) {
+  if (!isStandalone && btnInstall && installCard && steps) {
     const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-    const setLabel = (text) => { btnInstall.lastChild.textContent = text; };
+    const showCard = (on) => {
+      installCard.classList.toggle('hidden', !on);
+      installCard.parentElement.classList.toggle('has-install', on);
+    };
 
-    // Phones always get the button. Where the browser can install on request it does; where it
+    // Phones always get the card. Where the browser can install on request it does; where it
     // cannot (Safari, Firefox, in-app browsers), the button shows how to do it by hand.
-    if (isTouchDevice) btnInstall.classList.remove('hidden');
-    else setLabel('Install App');
+    if (isTouchDevice) showCard(true);
+    else {
+      document.getElementById('install-card-title').textContent = 'Install Pipo 2 as an app';
+      btnInstall.textContent = 'Install';
+    }
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      btnInstall.classList.remove('hidden');
+      showCard(true);
     });
 
     const showSteps = () => {
@@ -90,14 +97,14 @@ window.addEventListener('DOMContentLoaded', () => {
       deferredPrompt.prompt();
       try {
         const res = await deferredPrompt.userChoice;
-        if (res?.outcome === 'accepted') btnInstall.classList.add('hidden');
+        if (res?.outcome === 'accepted') showCard(false);
       } catch {}
       deferredPrompt = null;
     });
     document.getElementById('btn-install-close')?.addEventListener('click', () => steps.classList.add('hidden'));
 
     window.addEventListener('appinstalled', () => {
-      btnInstall.classList.add('hidden');
+      showCard(false);
       steps.classList.add('hidden');
     });
   }

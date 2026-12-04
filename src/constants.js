@@ -15,6 +15,12 @@ export const CONST = {
   JUMP_BUFFER: 0.17,
   PLAYER_RADIUS: 0.52,
   PLAYER_HEIGHT: 1.05,
+  // Pipo's own clock: all of his movement runs at this fraction of real time. Every jump covers
+  // exactly the ground it did at 1.0 (so no stage has to be re-measured); it just takes longer,
+  // which leaves time to read a landing and steer onto it.
+  PLAYER_PACE: 0.86,
+  // How long Pipo teeters on a ledge over a long fall before a held stick walks him off it
+  EDGE_HOLD: 0.3,
 
   // 6 Sequel Realms + Horizon Summit
   BIOMES: {

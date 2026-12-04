@@ -883,8 +883,9 @@ function addAirCourse(lvl, [x, T, z]) {
   lvl.entities.push(
     dew(0.9, 1.8), dew(-0.9, 3.9), dew(0.9, 6.0), dew(4.6, 6.0),
     dew(9.5, 7.6), dew(12.4, 7.4),
-    { type: 'bubble', x: x + 15.2, y: T + 6.9, z },
-    dew(15.6, 9.6), dew(18.2, 8.8), dew(20.8, 8.8),
+    // (high enough that a full jump off the wheel flies into it, not over it)
+    { type: 'bubble', x: x + 15.2, y: T + 7.5, z },
+    dew(15.6, 10.0), dew(18.2, 8.8), dew(20.8, 8.8),
     { type: 'crown', x: x + 19.5, y: T + 9.0, z }
   );
 }
