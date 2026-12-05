@@ -1,6 +1,17 @@
-// Pipo 2: Prism Horizon — HD 4-Channel Remixed Web Audio Synthesizer!
-// Faithful to all 8 iconic 64-step Pipo 1 soundtracks, enhanced with warm dual-oscillator
-// shimmer leads, low-pass warmth, musical echo tails, sub-bass, and crisp synthesized percussion.
+// Pipo 2: Prism Horizon: the synthesizer. Everything is made in the browser with Web Audio.
+//
+// Each song is written as four parts on a grid of eighth notes: melody, arpeggio, bass, drums.
+// The engine arranges them into a fuller band: it reads the chords off the arpeggio and adds
+// pads or off-beat stabs, answers the melody's rests with bells, swings the off-beats, ducks the
+// chords under the kick, and sends it all through a tempo-timed echo and a small room. A song's
+// settings:
+//   swing    how late the off-beat steps fall, as a fraction of a step
+//   voice    the melody's instrument: soft, mallet, bell, reed, chip or saw
+//   pad      level of the sustained chords (padWave, padCut shape them)
+//   stab     steps of the bar (0-7) that get a short chord, at stabVol
+//   shaker   level of the shaker;  clap  doubles each snare with a hand clap
+//   bells    answer the melody's rests every time round, not just on alternate passes
+//   echo, room   how much goes to the echo and to the reverb;  pump  how far chords duck
 
 const NOTE_SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
@@ -15,13 +26,17 @@ function noteHz(tok) {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
+/** Overall level of the music against the sound effects. */
+const MUSIC_LEVEL = 0.34;
+
 const parseSeq = (str) => str.trim().split(/\s+/).map(noteHz);
 const parseDrums = (str) => str.trim().split(/\s+/);
 
-const SOUNDTRACKS = {
+export const SOUNDTRACKS = {
   // TITLE: Prism Horizon Dawn — Dreamy floating-island remix of Pipo's Meadow motif!
   title: {
-    bpm: 118, leadWave: 'triangle', leadVol: 0.14, shimmer: 0.35, arpWave: 'sine', arpVol: 0.08, bassWave: 'triangle', bassVol: 0.16, echo: 0.34,
+    bpm: 112, swing: 0, voice: 'soft', leadVol: 0.14, arpWave: 'sine', arpVol: 0.08, bassVol: 0.16,
+    pad: 0.05, bells: true, echo: 0.34, room: 0.5, pump: 0.25,
     lead: parseSeq(`
       E5 - G5 - C6 - B5 G5   A5 - G5 E5 D5 - E5 -
       F5 - A5 - G5 - E5 C5   D5 - - - - - - -
@@ -50,7 +65,8 @@ const SOUNDTRACKS = {
 
   // AREA 1: Sunpetal Isles — Enhanced HD remix of Pipo 1's sunny Dewdrop Meadows!
   sunpetal: {
-    bpm: 140, leadWave: 'square', leadVol: 0.095, shimmer: 0.45, arpWave: 'triangle', arpVol: 0.085, bassWave: 'triangle', bassVol: 0.18, echo: 0.22,
+    bpm: 136, swing: 0.14, voice: 'mallet', leadVol: 0.15, arpWave: 'triangle', arpVol: 0.07, bassVol: 0.18,
+    pad: 0.028, stab: [3, 6], stabVol: 0.03, stabWave: 'square', shaker: 1, clap: true, echo: 0.22, room: 0.28, pump: 0.4,
     lead: parseSeq(`
       E5 - G5 - C6 - B5 G5   A5 - G5 E5 D5 - E5 -
       F5 - A5 - G5 - E5 C5   D5 - E5 D5 C5 - - -
@@ -95,7 +111,8 @@ const SOUNDTRACKS = {
 
   // AREA 2: Sunken Temple Ruins — Enhanced A-Dorian Whispering Ruins groove!
   sunken: {
-    bpm: 126, leadWave: 'square', leadVol: 0.095, shimmer: 0.4, arpWave: 'triangle', arpVol: 0.09, bassWave: 'triangle', bassVol: 0.18, echo: 0.3,
+    bpm: 122, swing: 0.1, voice: 'reed', leadVol: 0.1, leadCut: 2600, arpWave: 'triangle', arpVol: 0.08, bassVol: 0.18,
+    pad: 0.04, shaker: 0.6, echo: 0.3, room: 0.4, pump: 0.3,
     lead: parseSeq(`
       A4 - C5 - E5 - D5 C5   B4 - A4 G4 A4 - E4 -
       A4 - C5 - F#5 - E5 D5  E5 - - - - - - -
@@ -140,7 +157,8 @@ const SOUNDTRACKS = {
 
   // AREA 3: Frostprism Glacier — Shimmering Crystal Caverns remix with bell echo!
   glacier: {
-    bpm: 114, leadWave: 'sine', leadVol: 0.15, shimmer: 0.55, arpWave: 'triangle', arpVol: 0.085, bassWave: 'triangle', bassVol: 0.18, echo: 0.44,
+    bpm: 112, swing: 0, voice: 'bell', leadVol: 0.16, arpWave: 'triangle', arpVol: 0.075, bassVol: 0.18,
+    pad: 0.024, padWave: 'sine', padCut: 2600, bells: true, echo: 0.42, room: 0.6, pump: 0.15,
     lead: parseSeq(`
       E5 - B5 - G5 - F#5 -   E5 - - - B4 - - -
       C5 - G5 - F#5 - D5 -   E5 - - - - - - -
@@ -185,7 +203,8 @@ const SOUNDTRACKS = {
 
   // AREA 4: Nimbus Archipelago — Soaring Cloudspire Gardens G-Major anthem!
   nimbus: {
-    bpm: 146, leadWave: 'triangle', leadVol: 0.16, shimmer: 0.45, arpWave: 'square', arpVol: 0.055, bassWave: 'triangle', bassVol: 0.17, echo: 0.24,
+    bpm: 144, swing: 0.08, voice: 'soft', leadVol: 0.16, leadCut: 5200, arpWave: 'square', arpVol: 0.045, bassVol: 0.17,
+    pad: 0.028, stab: [2, 6], stabVol: 0.028, stabWave: 'square', shaker: 0.8, clap: true, echo: 0.24, room: 0.3, pump: 0.35,
     lead: parseSeq(`
       G5 - B5 - D6 - B5 A5   G5 - E5 - D5 - B4 -
       C5 - E5 - G5 - F#5 E5  D5 - - - - - - -
@@ -230,7 +249,8 @@ const SOUNDTRACKS = {
 
   // AREA 5: Moonbloom Canopy — Dreamy Starbloom Lydian shimmer synth!
   moonbloom: {
-    bpm: 130, leadWave: 'sine', leadVol: 0.15, shimmer: 0.5, arpWave: 'triangle', arpVol: 0.09, bassWave: 'triangle', bassVol: 0.18, echo: 0.36,
+    bpm: 126, swing: 0.16, voice: 'soft', leadVol: 0.15, arpWave: 'triangle', arpVol: 0.08, bassVol: 0.18,
+    pad: 0.045, bells: true, shaker: 0.7, echo: 0.36, room: 0.5, pump: 0.3,
     lead: parseSeq(`
       F#5 - A5 - C#6 - B5 A5  G#5 - F#5 E5 F#5 - D5 -
       E5 - G#5 - B5 - A5 G#5  A5 - - - - - - -
@@ -275,7 +295,8 @@ const SOUNDTRACKS = {
 
   // AREA 6: Prism Citadel — Driving E-minor fortress march!
   citadel: {
-    bpm: 152, leadWave: 'sawtooth', leadVol: 0.08, shimmer: 0.35, arpWave: 'square', arpVol: 0.06, bassWave: 'triangle', bassVol: 0.2, echo: 0.18,
+    bpm: 150, swing: 0, voice: 'saw', leadVol: 0.085, leadCut: 3400, arpWave: 'square', arpVol: 0.06, bassVol: 0.17,
+    pad: 0.03, padWave: 'sawtooth', padCut: 1200, echo: 0.18, room: 0.25, pump: 0.45,
     lead: parseSeq(`
       E5 - E5 F#5 G5 - F#5 E5  D#5 - B4 - E5 - - -
       G5 - G5 A5 B5 - A5 G5    F#5 - - - B4 - - -
@@ -320,7 +341,8 @@ const SOUNDTRACKS = {
 
   // BOSS: Rival Clash & Prism Horizon Showdown — Blazing 172 BPM D-minor anthem!
   boss: {
-    bpm: 172, leadWave: 'square', leadVol: 0.1, shimmer: 0.42, arpWave: 'sawtooth', arpVol: 0.055, bassWave: 'triangle', bassVol: 0.21, echo: 0.14,
+    bpm: 168, swing: 0, voice: 'chip', leadVol: 0.1, leadCut: 3800, arpWave: 'sawtooth', arpVol: 0.06, bassVol: 0.18,
+    pad: 0.028, padWave: 'sawtooth', padCut: 1200, echo: 0.14, room: 0.2, pump: 0.5,
     lead: parseSeq(`
       D5 D5 F5 E5 D5 - A5 -    G5 F5 E5 F5 D5 - A4 -
       Bb4 Bb4 D5 C5 Bb4 - F5 - E5 D5 C#5 E5 A5 - - -
@@ -365,7 +387,8 @@ const SOUNDTRACKS = {
 
   // VICTORY: Prism Horizon Restored — Triumphant golden fanfare!
   victory: {
-    bpm: 134, leadWave: 'triangle', leadVol: 0.16, shimmer: 0.55, arpWave: 'square', arpVol: 0.07, bassWave: 'triangle', bassVol: 0.18, echo: 0.25,
+    bpm: 134, swing: 0.1, voice: 'soft', leadVol: 0.16, leadCut: 5200, arpWave: 'square', arpVol: 0.055, bassVol: 0.18,
+    pad: 0.03, stab: [2, 6], stabVol: 0.03, stabWave: 'square', shaker: 0.8, clap: true, bells: true, echo: 0.25, room: 0.35, pump: 0.3,
     lead: parseSeq(`
       C5 - E5 G5 C6 - - -    B5 - A5 G5 A5 - G5 -
       F5 - A5 C6 B5 - G5 -   C6 - - - - - - -
@@ -393,16 +416,103 @@ const SOUNDTRACKS = {
   },
 };
 
+// How far ahead of the audio clock notes are kept scheduled, and how often the queue is topped
+// up. Notes are placed on the audio clock itself, so the beat stays steady however busy the
+// frame loop is.
+const LOOKAHEAD = 0.3;
+const PUMP_MS = 40;
+
+const midiOf = (f) => Math.round(69 + 12 * Math.log2(f / 440));
+const hzOf = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+/**
+ * Works out what the arrangement needs from a song's written parts: how long each lead and
+ * bass note is held, the chord under every half bar (read off the arpeggio), and a short bell
+ * phrase to answer the melody wherever it rests for most of a bar.
+ */
+function prepareSong(song) {
+  if (song.len) return song;
+  const len = song.lead.length;
+  const holds = (seq) => seq.map((f, i) => {
+    if (!(f > 0)) return 0;
+    let n = 1;
+    while (n < 8 && i + n < seq.length && seq[i + n] === 0) n++;
+    return n;
+  });
+  song.len = len;
+  song.stepSec = 60 / song.bpm / 2;
+  song.leadHold = holds(song.lead);
+  song.bassHold = holds(song.bass);
+
+  song.chords = [];
+  let cur = null;
+  for (let w = 0; w * 4 < len; w++) {
+    const pcs = [];
+    for (let i = w * 4; i < w * 4 + 4; i++) {
+      const f = song.arp[i % song.arp.length];
+      if (f > 0 && !pcs.includes(midiOf(f) % 12)) pcs.push(midiOf(f) % 12);
+    }
+    let change = false;
+    if (pcs.length >= 2 && !(cur && pcs.every((pc) => cur.pcs.includes(pc)))) {
+      // Voiced close together between A3 and G#4
+      const notes = pcs.slice(0, 4).map((pc) => hzOf(57 + ((pc + 3) % 12))).sort((a, b) => a - b);
+      // (a semitone rub low in the chord is muddy: lift its lower note to the top)
+      for (let k = 0; k + 1 < notes.length; k++) {
+        if (notes[k + 1] / notes[k] < 1.09) {
+          notes.push(notes.splice(k, 1)[0] * 2);
+          break;
+        }
+      }
+      cur = { pcs, notes };
+      change = true;
+    }
+    song.chords.push(cur ? { notes: cur.notes, change } : null);
+  }
+
+  song.answers = {};
+  for (let i = 0; i < len; i++) {
+    if (!(song.lead[i] > 0)) continue;
+    let rests = 0;
+    while (i + 1 + rests < len && song.lead[i + 1 + rests] === 0) rests++;
+    if (rests < 6) continue;
+    const ch = song.chords[(i + 3) >> 2] || song.chords[i >> 2];
+    if (!ch) continue;
+    const n = ch.notes;
+    [n[0], n[1 % n.length], n[2 % n.length]].forEach((f, k) => { song.answers[i + 3 + k] = f * 4; });
+  }
+  return song;
+}
+
+/** A short burst of decaying noise for the reverb: bright at first, duller as it dies away. */
+function makeImpulse(ctx, seconds) {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buf.getChannelData(ch);
+    let low = 0;
+    for (let i = 0; i < len; i++) {
+      const p = i / len;
+      low += (Math.random() * 2 - 1 - low) * (0.55 - 0.4 * p);
+      data[i] = low * Math.pow(1 - p, 2.6) * (i < 400 ? i / 400 : 1);
+    }
+  }
+  return buf;
+}
+
+export { prepareSong };
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
     this.currentTrack = null;
+    this.song = null;
+    this.track = null;
     this.step = 0;
+    this.nextTime = 0;
     this.timer = null;
     this.masterGain = null;
     this.musicGain = null;
-    this.musicFilter = null;
     this.sfxGain = null;
     this.noiseBuf = null;
   }
@@ -416,31 +526,42 @@ export class AudioEngine {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
-
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.4;
-      this.masterGain.connect(this.ctx.destination);
-
-      // Warm musical low-pass shelf so Pipo 1's iconic square/saw leads sound glossy & HD!
-      this.musicFilter = this.ctx.createBiquadFilter();
-      this.musicFilter.type = 'lowpass';
-      this.musicFilter.frequency.value = 3800;
-      this.musicFilter.Q.value = 0.7;
-
-      this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = 0.28;
-      this.musicFilter.connect(this.musicGain);
-      this.musicGain.connect(this.masterGain);
-
-      this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = 0.58;
-      this.sfxGain.connect(this.masterGain);
-
-      const len = Math.max(1, Math.floor(this.ctx.sampleRate * 0.25));
-      this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-      const data = this.noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      this._build();
     } catch {}
+  }
+
+  /** Builds the mixer on this.ctx: music and effects into a master level, then a soft limiter. */
+  _build() {
+    const ctx = this.ctx;
+    this.masterGain = ctx.createGain();
+    this.masterGain.gain.value = this.muted ? 0 : 0.4;
+    // Catches the peaks when a busy bar and a burst of effects land together
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.knee.value = 10;
+    limiter.ratio.value = 4;
+    limiter.attack.value = 0.004;
+    limiter.release.value = 0.16;
+    this.masterGain.connect(limiter);
+    limiter.connect(ctx.destination);
+
+    this.musicGain = ctx.createGain();
+    this.musicGain.gain.value = MUSIC_LEVEL;
+    this.musicGain.connect(this.masterGain);
+
+    this.sfxGain = ctx.createGain();
+    this.sfxGain.gain.value = 0.58;
+    this.sfxGain.connect(this.masterGain);
+
+    const len = Math.max(1, Math.floor(ctx.sampleRate * 0.5));
+    this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = this.noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+    // One room shared by every track
+    this.reverb = ctx.createConvolver();
+    this.reverb.buffer = makeImpulse(ctx, 1.5);
+    this.reverb.connect(this.musicGain);
   }
 
   toggleMute() {
@@ -453,56 +574,330 @@ export class AudioEngine {
 
   playMusic(name) {
     if (this.currentTrack === name && this.timer) return;
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
     this.currentTrack = name;
+    this.song = prepareSong(SOUNDTRACKS[name] || SOUNDTRACKS.sunpetal);
     this.step = 0;
-
-    const song = SOUNDTRACKS[name] || SOUNDTRACKS.sunpetal;
-    const stepSec = 60 / song.bpm / 2;
-    this.timer = setInterval(() => this._tickMusic(song, stepSec), stepSec * 1000);
+    this.nextTime = 0;
+    if (!this.timer) this.timer = setInterval(() => this._pump(), PUMP_MS);
   }
 
-  _tickMusic(song, stepSec) {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-    const len = song.lead.length;
-    const idx = this.step % len;
-
-    const leadNote = song.lead[idx];
-    const arpNote = song.arp ? song.arp[idx % song.arp.length] : 0;
-    const bassNote = song.bass ? song.bass[idx % song.bass.length] : 0;
-    const drumHit = song.drums ? song.drums[idx % song.drums.length] : '-';
-
-    if (leadNote > 0) {
-      const nextRest = song.lead[(idx + 1) % len] === 0;
-      const dur = stepSec * (nextRest ? 1.6 : 0.88);
-      this._tone(leadNote, dur, song.leadWave || 'square', song.leadVol || 0.1, null, 'music', 0);
-      // HD 3D Shimmer Layer: warm detuned sine/triangle octave harmonic!
-      if (song.shimmer) {
-        this._tone(leadNote * 1.003, dur * 1.05, 'triangle', (song.leadVol || 0.1) * song.shimmer, null, 'music', 0);
+  /** Tops up the queue of scheduled notes. */
+  _pump() {
+    const ctx = this.ctx;
+    const song = this.song;
+    if (this.muted || !ctx || ctx.state !== 'running' || !song) {
+      this.nextTime = 0;
+      return;
+    }
+    try {
+      const now = ctx.currentTime;
+      if (!this.track || this.track.song !== song) this._openTrack(song);
+      // Just started, or the timer was held up (a stage loading, the tab in the background):
+      // carry on from now rather than rushing to catch up
+      if (!this.nextTime || this.nextTime < now) this.nextTime = now + 0.06;
+      while (this.nextTime < now + LOOKAHEAD) {
+        const swing = this.step % 2 === 1 ? song.swing * song.stepSec : 0;
+        this._scheduleStep(song, this.step, this.nextTime + swing);
+        this.step++;
+        this.nextTime += song.stepSec;
       }
-      if (song.echo > 0) {
-        this._tone(leadNote, dur * 0.85, 'sine', (song.leadVol || 0.1) * song.echo, null, 'music', stepSec * 1.5);
+    } catch {}
+  }
+
+  /**
+   * A track's own corner of the mixer: a bus per instrument, an echo timed to the tempo, a send
+   * to the room, and a slow wobble for held lead notes. The outgoing track fades out under it.
+   */
+  _openTrack(song) {
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    if (this.track) this._closeTrack(this.track, now);
+
+    const out = ctx.createGain();
+    out.connect(this.musicGain);
+    const wet = ctx.createGain();
+    wet.gain.value = song.room;
+    wet.connect(this.reverb);
+
+    const delay = ctx.createDelay(1);
+    delay.delayTime.value = Math.min(0.95, song.stepSec * 1.5);
+    const damp = ctx.createBiquadFilter();
+    damp.type = 'lowpass';
+    damp.frequency.value = 2600;
+    const feedback = ctx.createGain();
+    feedback.gain.value = 0.34;
+    delay.connect(damp);
+    damp.connect(feedback);
+    feedback.connect(delay);
+    damp.connect(out);
+    const echo = ctx.createGain();
+    echo.gain.value = song.echo;
+    echo.connect(delay);
+
+    const bus = (cut, toEcho, toRoom) => {
+      const g = ctx.createGain();
+      let tail = g;
+      if (cut) {
+        tail = ctx.createBiquadFilter();
+        tail.type = 'lowpass';
+        tail.frequency.value = cut;
+        tail.Q.value = 0.6;
+        g.connect(tail);
+      }
+      tail.connect(out);
+      for (const [level, to] of [[toEcho, echo], [toRoom, wet]]) {
+        if (!level) continue;
+        const send = ctx.createGain();
+        send.gain.value = level;
+        tail.connect(send);
+        send.connect(to);
+      }
+      return g;
+    };
+    const arp = bus(5200, 0.7, 0.5);
+    const side = (p) => {
+      if (!ctx.createStereoPanner) return arp;
+      const n = ctx.createStereoPanner();
+      n.pan.value = p;
+      n.connect(arp);
+      return n;
+    };
+
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 5.4;
+    const vib = ctx.createGain();
+    vib.gain.value = 7; // cents
+    lfo.connect(vib);
+    lfo.start();
+
+    this.track = {
+      song, out, wet, lfo, vib, arp,
+      arpL: side(-0.45),
+      arpR: side(0.45),
+      lead: bus(song.leadCut || 4200, 1, 0.8),
+      pad: bus(song.padCut || 1900, 0, 1),
+      bass: bus(1100, 0, 0),
+      kit: bus(0, 0, 0),
+      perc: bus(0, 0, 0.45),
+    };
+  }
+
+  _closeTrack(tr, now) {
+    tr.out.gain.setTargetAtTime(0, now, 0.07);
+    tr.wet.gain.setTargetAtTime(0, now, 0.07);
+    setTimeout(() => {
+      try {
+        tr.lfo.stop();
+        tr.out.disconnect();
+        tr.wet.disconnect();
+      } catch {}
+    }, 1200);
+  }
+
+  /** Everything that sounds on step n of the song, placed at time t on the audio clock. */
+  _scheduleStep(song, n, t) {
+    const tr = this.track;
+    const S = song.stepSec;
+    const i = n % song.len;
+    const pass = Math.floor(n / song.len);
+    // Each time round the tune is dressed a little differently: every second pass adds sparkle
+    // and lifts the arpeggio; every fourth opens with the drums and bass dropped out
+    const vary = pass % 2 === 1;
+    const long = song.len >= 64;
+    const dropLen = song.len >> 2;
+    const drop = long && pass % 4 === 2 && i < dropLen;
+
+    const lead = song.lead[i];
+    if (lead > 0) this._lead(song, tr, lead, t, Math.min(song.leadHold[i], 3.5) * S * 0.94, vary);
+
+    const answer = song.answers[i];
+    if (answer && (song.bells || vary)) this._bell(tr, answer, t, S * 2.6, song.leadVol * 0.42);
+
+    const arp = song.arp[i % song.arp.length];
+    if (arp > 0) {
+      const lift = vary && (i >> 3) % 2 === 1 ? 2 : 1;
+      this._osc(i % 2 ? tr.arpL : tr.arpR, song.arpWave, arp * lift, t, S * 1.15, song.arpVol * (lift > 1 ? 1.3 : 1.9), 'pluck');
+    }
+
+    const chord = song.chords[i >> 2];
+    if (chord) {
+      if (song.stab && song.stab.includes(i % 8) && !drop) {
+        for (const f of chord.notes) this._osc(tr.arp, song.stabWave || 'square', f * 2, t, S * 0.6, song.stabVol * 1.5, 'pluck');
+      }
+      if (song.pad && (i % 8 === 0 || (i % 4 === 0 && chord.change))) {
+        const next = song.chords[(i >> 2) + 1];
+        const steps = i % 8 === 0 && !(next && next.change) ? 8 : 4;
+        const vol = song.pad * (drop ? 1.5 : 1);
+        for (const f of chord.notes) {
+          this._osc(tr.pad, song.padWave || 'triangle', f, t, steps * S, vol, 'swell', -7);
+          this._osc(tr.pad, song.padWave || 'triangle', f, t, steps * S, vol, 'swell', 7);
+        }
       }
     }
 
-    if (arpNote > 0) {
-      this._tone(arpNote, stepSec * 0.68, song.arpWave || 'triangle', song.arpVol || 0.08, null, 'music', 0);
+    const bass = song.bass[i % song.bass.length];
+    if (bass > 0 && !drop) {
+      const dur = Math.min(song.bassHold[i], 4) * S * 0.9;
+      // (a little saw on the attack lets small speakers, which have no real bass, still hear it)
+      this._osc(tr.bass, 'triangle', bass, t, dur, song.bassVol * 0.8, 'hold');
+      this._osc(tr.bass, 'sine', bass, t, dur, song.bassVol * 0.3, 'hold');
+      this._osc(tr.bass, 'sawtooth', bass, t, Math.min(dur, 0.2), song.bassVol * 0.3, 'pluck');
     }
 
-    if (bassNote > 0) {
-      this._tone(bassNote, stepSec * 0.92, song.bassWave || 'triangle', song.bassVol || 0.18, null, 'music', 0);
-      // Subtle warm sub-sine reinforcement for modern richness
-      this._tone(bassNote, stepSec * 0.85, 'sine', (song.bassVol || 0.18) * 0.45, null, 'music', 0);
-    }
+    const hit = song.drums[i % song.drums.length];
+    if (hit && hit !== '-' && !(drop && (hit === 'k' || hit === 's'))) this._hit(tr, hit, t, song);
+    if (long && pass % 4 === 2 && i === dropLen) this._noiseAt(tr.perc, t, 0.7, 0.1, 6000, 'highpass');
 
-    if (drumHit && drumHit !== '-') {
-      this._drum(drumHit);
+    if (song.shaker) {
+      const odd = i % 2 === 1;
+      this._noiseAt(tr.perc, t, 0.04, song.shaker * (odd ? 0.11 : 0.065), 5600, 'bandpass', 1.2);
+      const half = S * (0.5 + (odd ? -0.5 : 0.5) * song.swing);
+      this._noiseAt(tr.perc, t + half, 0.03, song.shaker * 0.04, 5600, 'bandpass', 1.2);
     }
+  }
 
-    this.step++;
+  /**
+   * One oscillator with a shaped level. 'hold': struck, then sustained to the end of the note.
+   * 'pluck': struck, then dying away over the note. 'swell': faded in and out.
+   */
+  _osc(dest, type, freq, t, dur, vol, shape = 'hold', detune = 0, vib = null) {
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    if (detune) osc.detune.value = detune;
+    if (vib) vib.connect(osc.detune);
+    const gain = g.gain;
+    let end = t + dur;
+    gain.setValueAtTime(0.0001, t);
+    if (shape === 'pluck') {
+      gain.linearRampToValueAtTime(vol, t + 0.004);
+      gain.exponentialRampToValueAtTime(vol * 0.03, end);
+      end += 0.03;
+      gain.linearRampToValueAtTime(0.0001, end);
+    } else if (shape === 'swell') {
+      gain.linearRampToValueAtTime(vol, t + Math.min(0.09, dur * 0.3));
+      gain.setValueAtTime(vol, end);
+      end += 0.22;
+      gain.linearRampToValueAtTime(0.0001, end);
+    } else {
+      const settle = t + 0.008 + Math.min(0.14, dur * 0.5);
+      const release = Math.max(settle, end - 0.05);
+      end = Math.max(end, release + 0.02);
+      gain.linearRampToValueAtTime(vol, t + 0.008);
+      gain.exponentialRampToValueAtTime(vol * 0.62, settle);
+      gain.setValueAtTime(vol * 0.62, release);
+      gain.linearRampToValueAtTime(0.0001, end);
+    }
+    osc.connect(g);
+    g.connect(dest);
+    osc.start(t);
+    osc.stop(end + 0.03);
+  }
+
+  /** The melody, in the song's own voice. */
+  _lead(song, tr, f, t, dur, sparkle) {
+    const v = song.leadVol;
+    const b = tr.lead;
+    const vib = dur > 0.3 ? tr.vib : null;
+    switch (song.voice) {
+      case 'mallet': // a wooden bar: a round strike with a bright tick on top
+        this._osc(b, 'sine', f, t, Math.max(dur * 1.3, 0.4), v * 1.2, 'pluck');
+        this._osc(b, 'sine', f * 4, t, 0.07, v * 0.3, 'pluck');
+        this._osc(b, 'triangle', f, t, dur, v * 0.5, 'hold', 5, vib);
+        break;
+      case 'bell':
+        this._osc(b, 'sine', f, t, Math.max(dur * 1.6, 0.7), v, 'pluck');
+        this._osc(b, 'sine', f * 2, t, Math.max(dur, 0.4), v * 0.3, 'pluck', 4);
+        this._osc(b, 'sine', f * 3.01, t, 0.25, v * 0.14, 'pluck');
+        this._osc(b, 'triangle', f, t, dur, v * 0.3, 'hold', -5, vib);
+        break;
+      case 'reed':
+        this._osc(b, 'square', f, t, dur, v * 0.8, 'hold', 0, vib);
+        this._osc(b, 'triangle', f, t, dur, v * 0.7, 'hold', 7, vib);
+        break;
+      case 'saw':
+        this._osc(b, 'sawtooth', f, t, dur, v * 0.8, 'hold', -6, vib);
+        this._osc(b, 'sawtooth', f, t, dur, v * 0.6, 'hold', 7, vib);
+        break;
+      case 'chip':
+        this._osc(b, 'square', f, t, dur, v * 0.85, 'hold', 0, vib);
+        this._osc(b, 'triangle', f, t, dur, v * 0.5, 'hold', 6, vib);
+        break;
+      default: // 'soft'
+        this._osc(b, 'triangle', f, t, dur, v, 'hold', 0, vib);
+        this._osc(b, 'sine', f, t, dur, v * 0.5, 'hold', 6, vib);
+        this._osc(b, 'sine', f * 2, t, 0.3, v * 0.18, 'pluck');
+    }
+    if (sparkle) this._osc(b, 'sine', f * 2, t, Math.max(dur, 0.3), v * 0.22, 'pluck');
+  }
+
+  _bell(tr, f, t, dur, vol) {
+    this._osc(tr.lead, 'sine', f, t, dur, vol, 'pluck');
+    this._osc(tr.lead, 'sine', f * 2, t, dur * 0.5, vol * 0.25, 'pluck', 5);
+  }
+
+  /** A tone that slides from f0 to f1 as it dies away (drum bodies, ticks). */
+  _sweep(dest, type, f0, f1, t, dur, vol) {
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(24, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g);
+    g.connect(dest);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  _noiseAt(dest, t, dur, vol, freq, filterType = 'bandpass', q = 0.8) {
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.value = freq;
+    filter.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(dest);
+    src.start(t, Math.random() * 0.4);
+    src.stop(t + dur + 0.02);
+  }
+
+  _hit(tr, kind, t, song) {
+    if (kind === 'k') {
+      this._sweep(tr.kit, 'sine', 150, 46, t, 0.17, 0.5);
+      this._sweep(tr.kit, 'triangle', 900, 180, t, 0.02, 0.12);
+      // The chords duck under each kick and swell back: the whole band breathes with the beat
+      if (song.pump) {
+        tr.pad.gain.setValueAtTime(1 - song.pump, t);
+        tr.pad.gain.linearRampToValueAtTime(1, t + song.stepSec * 0.9);
+      }
+    } else if (kind === 's') {
+      this._noiseAt(tr.perc, t, 0.13, 0.34, 1900, 'bandpass');
+      this._noiseAt(tr.perc, t, 0.07, 0.15, 4500, 'highpass');
+      this._sweep(tr.perc, 'triangle', 210, 110, t, 0.07, 0.2);
+      if (song.clap) {
+        for (const d of [0, 0.011, 0.022]) this._noiseAt(tr.perc, t + d, 0.02, 0.18, 1300, 'bandpass', 1.4);
+        this._noiseAt(tr.perc, t + 0.03, 0.11, 0.16, 1300, 'bandpass', 1.1);
+      }
+    } else if (kind === 'h') {
+      this._noiseAt(tr.perc, t, 0.035, 0.11, 7200, 'highpass');
+    } else if (kind === 't') {
+      this._sweep(tr.perc, 'sine', 1320, 1760, t, 0.06, 0.12);
+      this._sweep(tr.perc, 'sine', 2640, 2640, t, 0.03, 0.05);
+    }
   }
 
   _tone(freq, dur, type = 'sine', vol = 0.14, slideTo = null, dest = 'sfx', delay = 0) {
@@ -518,7 +913,7 @@ export class AudioEngine {
       gain.gain.linearRampToValueAtTime(vol, t0 + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       osc.connect(gain);
-      gain.connect(dest === 'music' ? this.musicFilter : this.sfxGain);
+      gain.connect(dest === 'music' ? this.musicGain : this.sfxGain);
       osc.start(t0);
       osc.stop(t0 + dur + 0.025);
     } catch {}
@@ -542,19 +937,6 @@ export class AudioEngine {
       src.start(t0);
       src.stop(t0 + dur + 0.015);
     } catch {}
-  }
-
-  _drum(kind) {
-    if (kind === 'k') {
-      this._tone(152, 0.095, 'triangle', 0.28, 42, 'music');
-    } else if (kind === 's') {
-      this._noise(0.085, 0.14, 0, 1900, 'music', 'bandpass');
-      this._tone(215, 0.055, 'triangle', 0.13, 92, 'music');
-    } else if (kind === 'h') {
-      this._noise(0.032, 0.06, 0, 6500, 'music', 'highpass');
-    } else if (kind === 't') {
-      this._tone(1320, 0.05, 'sine', 0.075, 1760, 'music');
-    }
   }
 
   play(sfx) {

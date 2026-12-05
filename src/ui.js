@@ -76,6 +76,7 @@ export class UIManager {
       btnReplayBoss: id('btn-replay-boss'),
       btnPlayAgain: id('btn-play-again'),
 
+      stageWipe: id('stage-wipe'),
       touchControls: id('touch-controls'),
       joyZone: id('joystick-zone'),
       joyBase: id('joystick-base'),

@@ -1,5 +1,5 @@
 import { px, drawBackground } from './pixelArt.js';
-import { ART_BIOMES, BG_HEIGHT } from './palette.js';
+import { ART_BIOMES, BG_HEIGHT, ditherGradient, mixHex } from './palette.js';
 
 // Backdrop for realms whose islands stand in water. The 3D water plane ends at a horizon line
 // part-way up the screen; the sky, sun, clouds and parallax hills are painted to sit on it.
@@ -18,39 +18,22 @@ function forParallax(camX, W, spacing, speed, fn) {
 // which is what makes them feel far away.
 const SKY_DRIFT = 0.25;
 
-function drawSky(ctx, b, W, horizon) {
-  const top = Math.max(0, horizon - 62);
-  const mid = Math.max(top, horizon - 24);
-  px(ctx, 0, 0, W, top, b.skyTop);
-  px(ctx, 0, top, W, mid - top, b.skyMid);
-  px(ctx, 0, mid, W, horizon - mid, b.skyBot);
-  // Checker-dithered seams keep the bands from reading as hard stripes
-  for (let x = 0; x < W; x += 2) {
-    px(ctx, x, top - 1, 1, 1, b.skyMid);
-    px(ctx, x + 1, top, 1, 1, b.skyTop);
-    px(ctx, x, top - 3, 1, 1, b.skyMid);
-    px(ctx, x + 1, top + 2, 1, 1, b.skyTop);
-    px(ctx, x, mid - 1, 1, 1, b.skyBot);
-    px(ctx, x + 1, mid, 1, 1, b.skyMid);
-    px(ctx, x, mid - 3, 1, 1, b.skyBot);
-    px(ctx, x + 1, mid + 2, 1, 1, b.skyMid);
-  }
-}
-
-// The banded sky is hundreds of single-pixel fills; it is painted once and kept until the
-// horizon moves or the view is resized.
+// The sky is a dithered gradient that hangs from the horizon: SKY_SPAN rows of it, the top
+// colour above. It is painted once per realm and view width, then only moved.
+const SKY_SPAN = 112;
 let skyCache = null;
 
 function drawSkyCached(ctx, b, W, horizon, artKey) {
-  const key = `${artKey}|${W}|${horizon}`;
+  const key = `${artKey}|${W}`;
   if (!skyCache || skyCache.key !== key) {
     const canvas = (skyCache && skyCache.canvas) || document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = horizon;
-    drawSky(canvas.getContext('2d'), b, W, horizon);
-    skyCache = { key, canvas };
+    const stops = b.sky || [[0, b.skyTop], [0.5, b.skyMid], [1, b.skyBot]];
+    ditherGradient(canvas, W, SKY_SPAN, stops);
+    skyCache = { key, canvas, top: stops[0][1] };
   }
-  ctx.drawImage(skyCache.canvas, 0, 0);
+  const y = horizon - SKY_SPAN;
+  if (y > 0) px(ctx, 0, 0, W, y, skyCache.top);
+  ctx.drawImage(skyCache.canvas, 0, y);
 }
 
 function drawClouds(ctx, camX, time, W, drift, col, colHi) {
@@ -60,9 +43,16 @@ function drawClouds(ctx, camX, time, W, drift, col, colHi) {
     const x = Math.round((((i * 96 + time * 5 - camX * 0.08) % span) + span) % span) - 60;
     const y = 6 + ((i * 37) % 44) + drift;
     const w = 30 + ((i * 13) % 22);
-    px(ctx, x, y + 4, w, 6, col);
-    px(ctx, x + 5, y, w - 14, 5, colHi);
-    px(ctx, x + w - 12, y + 2, 9, 3, colHi);
+    // A flat-bottomed heap: a long base, two lobes on it, the lit tops picked out
+    px(ctx, x + 2, y + 9, w - 4, 2, col);
+    px(ctx, x, y + 5, w, 4, col);
+    px(ctx, x + 4, y + 1, w - 16, 4, col);
+    px(ctx, x + w - 15, y + 3, 11, 2, col);
+    px(ctx, x + 7, y - 1, w - 24, 2, col);
+    px(ctx, x + 5, y + 1, w - 18, 2, colHi);
+    px(ctx, x + 8, y - 1, w - 26, 1, colHi);
+    px(ctx, x + w - 14, y + 3, 9, 1, colHi);
+    px(ctx, x + 1, y + 5, 5, 1, colHi);
   }
 }
 
@@ -74,8 +64,17 @@ function meadow(ctx, b, camX, time, W, horizon, drift) {
   px(ctx, sx - 12, sy - 12, 24, 24, '#fff6c933');
   px(ctx, sx - 9, sy - 9, 18, 18, '#fff2b8');
   px(ctx, sx - 7, sy - 7, 8, 5, '#ffffff');
-  drawClouds(ctx, camX, time, W, drift, '#ffffffa0', '#ffffffd0');
+  drawClouds(ctx, camX, time, W, drift, '#ffffffb0', '#ffffffe6');
 
+  // The far range: pale with distance, barely moving
+  const haze = mixHex(b.hillFar, b.skyBot, 0.6);
+  forParallax(camX, W, 132, 0.05, (hx, i, seed) => {
+    const hh = 30 + ((seed * 17) % 12);
+    px(ctx, hx + 6, horizon - hh, 96, hh, haze);
+    px(ctx, hx + 20, horizon - hh - 6, 66, 6, haze);
+    px(ctx, hx + 36, horizon - hh - 10, 34, 4, haze);
+    px(ctx, hx + 46, horizon - hh - 13, 14, 3, haze);
+  });
   // Far hills, some with a thread of waterfall
   forParallax(camX, W, 86, 0.12, (hx, i, seed) => {
     const hh = 26 + ((seed * 31) % 22);
@@ -107,7 +106,8 @@ function meadow(ctx, b, camX, time, W, horizon, drift) {
     }
   });
   // Haze where the hills meet the water
-  px(ctx, 0, horizon - 2, W, 2, '#ffffff30');
+  px(ctx, 0, horizon - 5, W, 2, '#ffffff18');
+  px(ctx, 0, horizon - 3, W, 3, '#ffffff38');
 }
 
 const sway = (camX) => Math.max(-12, Math.min(48, camX * 0.02));
@@ -154,10 +154,10 @@ function ruins(ctx, b, camX, time, W, horizon, drift) {
   px(ctx, sx - 8, sy - 8, 7, 4, '#ffffff');
   px(ctx, sx + 2, sy + 1, 4, 3, '#f0c9a0');
   px(ctx, sx - 5, sy + 4, 3, 2, '#f0c9a0');
-  drawClouds(ctx, camX, time, W, drift + 10, '#e8a0b040', '#ffc8b860');
+  drawClouds(ctx, camX, time, W, drift + 10, '#f4a0a858', '#ffd8b488');
 
-  const far = '#5b4a78';
-  const farHi = '#7a6796';
+  const far = mixHex(b.hillFar, b.skyBot, 0.28);
+  const farHi = mixHex(b.hillFar, b.skyBot, 0.6);
   forParallax(camX, W, 40, 0.1, (hx, i, seed) => {
     const top = horizon - 38;
     const broken = seed % 5 === 3;
@@ -185,8 +185,8 @@ function ruins(ctx, b, camX, time, W, horizon, drift) {
     px(ctx, hx + 38, top + 4, 2, 3, far);
   });
 
-  const near = '#2b2244';
-  const nearHi = '#43365f';
+  const near = b.hillNear;
+  const nearHi = mixHex(b.hillNear, b.skyBot, 0.3);
   forParallax(camX, W, 66, 0.22, (hx, i, seed) => {
     const hh = 6 + ((seed * 19) % 7);
     px(ctx, hx, horizon - hh, 60, hh, near);
@@ -218,7 +218,8 @@ function ruins(ctx, b, camX, time, W, horizon, drift) {
       }
     }
   });
-  px(ctx, 0, horizon - 2, W, 2, '#ffd9a826');
+  px(ctx, 0, horizon - 5, W, 2, '#ffd9a81c');
+  px(ctx, 0, horizon - 3, W, 3, '#ffd9a840');
 }
 
 // Crystal Glacier by night: aurora over an ice range, bergs and crystal spires on the water
@@ -333,33 +334,13 @@ const PAINTERS = { meadow, ruins, caverns: glacier, starbloom: moonbloom };
 
 const openSky = { key: null, canvas: null };
 
-/** Vertical colour bands with dithered seams, painted once per view size. stops: [fraction, colour]. */
+/** A dithered top-to-bottom gradient, painted once per view size. stops: [fraction, colour]. */
 function drawBands(ctx, key, W, H, stops) {
   if (openSky.key !== key) {
     const canvas = openSky.canvas || document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
-    const c = canvas.getContext('2d');
-    for (let i = 0; i < stops.length; i++) {
-      const y0 = Math.round(stops[i][0] * H);
-      const y1 = i + 1 < stops.length ? Math.round(stops[i + 1][0] * H) : H;
-      px(c, 0, y0, W, y1 - y0, stops[i][1]);
-    }
-    for (let i = 1; i < stops.length; i++) {
-      const y = Math.round(stops[i][0] * H);
-      const above = stops[i - 1][1];
-      const below = stops[i][1];
-      for (let x = 0; x < W; x += 2) {
-        px(c, x, y - 1, 1, 1, below);
-        px(c, x + 1, y, 1, 1, above);
-        px(c, x, y - 3, 1, 1, below);
-        px(c, x + 1, y + 2, 1, 1, above);
-        if (x % 4 === 0) {
-          px(c, x, y - 5, 1, 1, below);
-          px(c, x + 2, y + 4, 1, 1, above);
-        }
-      }
-    }
+    ditherGradient(canvas, W, H, stops);
     openSky.key = key;
     openSky.canvas = canvas;
   }

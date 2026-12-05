@@ -308,10 +308,12 @@ function drawTile(ctx, ch, tx, ty, biomeKey, time, channels, keysDone) {
       px(ctx, x + TILE - 2, y, 2, TILE, b.tileDark);
       if ((tx + ty) % 2 === 0) {
         px(ctx, x + 3, y + 6, 4, 3, b.tileDark);
-        px(ctx, x + 10, y + 10, 3, 2, '#69513f');
+        px(ctx, x + 10, y + 10, 3, 2, '#a8704c');
+        px(ctx, x + 10, y + 10, 2, 1, '#c48a60');
       } else {
         px(ctx, x + 8, y + 6, 4, 3, b.tileDark);
-        px(ctx, x + 2, y + 11, 3, 2, '#69513f');
+        px(ctx, x + 2, y + 11, 3, 2, '#a8704c');
+        px(ctx, x + 2, y + 11, 2, 1, '#c48a60');
       }
     }
 

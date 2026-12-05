@@ -623,6 +623,13 @@ export class Game3D {
   }
 
   loadStage(index, showIntro = true) {
+    // The new stage is built under a curtain that lifts at once, so the swap is never seen
+    const wipe = this.ui && this.ui.el && this.ui.el.stageWipe;
+    if (wipe) {
+      wipe.classList.remove('run');
+      void wipe.offsetWidth;
+      wipe.classList.add('run');
+    }
     const lvl = LEVELS[index] || LEVELS[0];
     this.stageIndex = lvl.id;
     this.progress.maxUnlockedStage = Math.max(this.progress.maxUnlockedStage, this.stageIndex);
