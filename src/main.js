@@ -24,6 +24,12 @@ window.addEventListener('DOMContentLoaded', () => {
   // Expose for quick testing/inspection
   window.__PIPO2_GAME__ = game;
 
+  // Dev server only: ?dev=<check> runs one of the checks in src/dev (see docs/testing.md)
+  if (import.meta.env.DEV) {
+    const check = new URLSearchParams(location.search).get('dev');
+    if (check) import('./dev/harness.js').then((h) => h.run(game, check));
+  }
+
   // Unlock Web Audio cleanly on first pointer/touch (iOS Safari + Android Chrome)
   const unlock = () => audio.init();
   window.addEventListener('pointerdown', unlock, { passive: true });
