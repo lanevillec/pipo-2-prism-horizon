@@ -914,7 +914,7 @@ function addSkyLines(lvl) {
     const z0 = Math.max(A.z - A.d / 2, B.z - B.d / 2) + 1.2;
     const z1 = Math.min(A.z + A.d / 2, B.z + B.d / 2) - 1.2;
     if (z1 < z0) continue;
-    const gate = lvl.blocks.find((b) => b.kind.startsWith('gate_') && Math.abs(b.x - from) < 1.6);
+    const gate = lvl.blocks.find((b) => b.kind.startsWith('gate_') && from - b.x > -0.6 && from - b.x < GATE_PORCH + 1.6);
     const z = Math.max(z0, Math.min(z1, gate ? gate.z : 0));
     const yA = A.y + A.h / 2;
     const yB = B.y + B.h / 2;
@@ -937,4 +937,63 @@ for (const [index, extra] of Object.entries(REALM_EXTRAS)) {
   LEVELS[index].blocks.push(...(extra.blocks || []));
   LEVELS[index].entities.push(...(extra.entities || []));
 }
+// --- Gate porches ------------------------------------------------------------------------------
+// A gate's walls stand five and a half units tall, and in this view a wall that tall covers the
+// ground for 2.75 past it. A ledge inside that strip cannot be seen from the side Pipo walks in
+// from, so nothing may start there. A small level gap behind a gate is closed. Anything else (a
+// real jump, a ferry, a crumbling plate) is moved out, with everything east of it, until
+// GATE_PORCH of open ground lies between the wall and the ledge: every jump keeps the length it
+// was built with, and it now starts where it can be seen.
+export const GATE_PORCH = 3.0;
+const GATE_WALL_HALF = 0.625;
+const isGround = (b) => (b.kind === 'island' || b.kind === 'ice') && !b.route;
+
+/** How much open ground lies past each gate before the first ledge (the dev check reads this). */
+export function gateLedges(lvl) {
+  return lvl.blocks.filter((b) => b.kind.startsWith('gate_')).sort((a, b) => a.x - b.x).map((gate) => {
+    const base = gate.y - gate.h / 2;
+    // The run of level ground the gate stands on, followed east through any islands joined to it
+    let under = lvl.blocks.find((b) => isGround(b) && Math.abs(b.y + b.h / 2 - base) < 0.05
+      && Math.abs(gate.x - b.x) <= b.w / 2 + 0.7 && Math.abs(gate.z - b.z) <= b.d / 2);
+    if (!under) return { gate, under: null, edge: gate.x, porch: 0, next: null, gap: Infinity };
+    const eastOf = (edge) => lvl.blocks
+      .filter((b) => isGround(b) && b.x - b.w / 2 >= edge - 0.02 && Math.abs(gate.z - b.z) <= b.d / 2)
+      .sort((a, b) => a.x - a.w / 2 - (b.x - b.w / 2))[0] || null;
+    let edge = under.x + under.w / 2;
+    let next = eastOf(edge);
+    while (next && next.x - next.w / 2 - edge < 0.05 && Math.abs(next.y + next.h / 2 - base) < 0.05) {
+      under = next;
+      edge = under.x + under.w / 2;
+      next = eastOf(edge);
+    }
+    return { gate, under, edge, porch: edge - (gate.x + GATE_WALL_HALF), next, gap: next ? next.x - next.w / 2 - edge : Infinity };
+  });
+}
+
+function addGatePorches(lvl) {
+  const count = lvl.blocks.filter((b) => b.kind.startsWith('gate_')).length;
+  for (let i = 0; i < count; i++) {
+    const { gate, under, edge, porch, next, gap } = gateLedges(lvl)[i];
+    const need = GATE_PORCH - porch;
+    if (!under || need <= 0.05) continue;
+    const base = gate.y - gate.h / 2;
+    if (next && gap <= 2.6 && Math.abs(next.y + next.h / 2 - base) < 0.05) {
+      next.x -= gap / 2;
+      next.w += gap;
+      continue;
+    }
+    const line = gate.x + GATE_WALL_HALF + 0.05;
+    for (const b of lvl.blocks) if (b !== under && b.x > line) b.x += need;
+    for (const e of lvl.entities) if (e.x > line) e.x += need;
+    for (const m of lvl.landmarks || []) if (m.x > line) m.x += need;
+    if (lvl.boss && lvl.boss.x > line) {
+      lvl.boss.x += need;
+      lvl.boss.center[0] += need;
+    }
+    under.x += need / 2;
+    under.w += need;
+  }
+}
+for (const lvl of LEVELS) addGatePorches(lvl);
+
 for (const lvl of LEVELS) addSkyLines(lvl);

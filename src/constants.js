@@ -21,6 +21,11 @@ export const CONST = {
   PLAYER_PACE: 0.86,
   // How long Pipo teeters on a ledge over a long fall before a held stick walks him off it
   EDGE_HOLD: 0.3,
+  // The lock-on frame is drawn on platforms up to this size; bigger ground needs no frame
+  LOCK_MAX_SIZE: 7.5,
+  // Tempest: how long the cyclones circle Pipo, and how often they may cut the same target
+  STORM_TIME: 3.6,
+  STORM_TICK: 0.35,
 
   // 6 Sequel Realms + Horizon Summit
   BIOMES: {

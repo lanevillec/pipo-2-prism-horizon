@@ -12,7 +12,7 @@ import { artKeyFor, ART_BIOMES, BG_HEIGHT } from './pixel/palette.js';
 import { drawBackground } from './pixel/pixelArt.js';
 import {
   buildBlobSprite, buildEnemySprite, buildPropSprite, createPixelShadow, buildProjectileSprite,
-  createLandingMarker, createPlumbDot, createArcDot, createDeckShadow, buildBridgeGhost,
+  createLandingMarker, createPlumbDot, createArcDot, createLockCorner, LOCK_INSET, createDeckShadow, buildBridgeGhost,
   particleGeometry, applySnap, tickSharedSprites, releaseSharedSprites,
 } from './pixel/sprites.js';
 import { buildPixelBlock, buildPixelCrate, buildWater } from './pixel/blocks.js';
@@ -120,12 +120,15 @@ export class Game3D {
     this.missMarker = createLandingMarker(true);
     this.plumbDots = Array.from({ length: 10 }, () => createPlumbDot());
     this.arcDots = Array.from({ length: 12 }, () => createArcDot());
+    this.lockCorners = [0, 1, 2, 3].map((i) => createLockCorner(i));
+    this._lockBlock = null;
+    this._lockT = 0;
     this._arc = new Float32Array(40 * 3);
     this.deckShadows = [];
     this._nearBlocks = [];
     this._nearLifts = [];
-    this._land = { x: 0, y: 0, z: 0, t: 0, n: 0, danger: false };
-    for (const aid of [this.landMarker, this.missMarker, ...this.plumbDots, ...this.arcDots]) {
+    this._land = { x: 0, y: 0, z: 0, t: 0, n: 0, danger: false, block: null };
+    for (const aid of [this.landMarker, this.missMarker, ...this.plumbDots, ...this.arcDots, ...this.lockCorners]) {
       aid.visible = false;
       this.scene.add(aid);
     }
@@ -333,7 +336,7 @@ export class Game3D {
     if (a.blizzardRing) return 'FROST';
     if (a.sunburstBloom) return 'BLOOM';
     if (a.maelstrom) return 'VORTEX';
-    if (a.tempestBlades) return 'BLADES';
+    if (a.tempestBlades) return 'STORM';
     return 'APEX';
   }
 
@@ -975,6 +978,13 @@ export class Game3D {
       chill: !!opts.chill || this.hasPerk('frostbite_chill'),
       chargesConduit: !!opts.chargesConduit,
       splits: !!opts.splits,
+      // Wind cuts through: a piercing shot carries on after a hit. With a `hitSet` (shared by
+      // every shot of one cast) each enemy is struck once; without one, as often as STORM_TICK
+      pierce: !!opts.pierce,
+      hitSet: opts.hitSet || null,
+      slow: opts.slow || 0,
+      // A storm cyclone circles Pipo instead of flying off: { a, spin, t }
+      orbit: opts.orbit || null,
     });
   }
 
@@ -1257,6 +1267,10 @@ export class Game3D {
     this.missMarker.userData.keepAlive();
     for (const dot of this.plumbDots) if (dot.visible) applySnap(dot);
     for (const dot of this.arcDots) if (dot.visible) applySnap(dot);
+    for (const c of this.lockCorners) {
+      if (c.visible) applySnap(c);
+      c.userData.keepAlive();
+    }
     for (const group of [this.worldGroup, this.vfxGroup]) {
       for (const child of group.children) if (child.userData.snap) applySnap(child);
     }
@@ -1990,6 +2004,30 @@ export class Game3D {
       dot.userData.setDanger(land.danger);
       dot.position.set(this._arc[k * 3], this._arc[k * 3 + 1], this._arc[k * 3 + 2]);
     }
+
+    // Lock-on: when the landing is a platform (anything small enough to miss), a frame snaps
+    // shut on its corners. No frame means no landing there, whatever the view suggests.
+    const tb = show && !land.danger ? land.block : null;
+    const framed = !!tb && tb.w <= CONST.LOCK_MAX_SIZE && tb.d <= CONST.LOCK_MAX_SIZE;
+    if (tb !== this._lockBlock) {
+      this._lockBlock = tb;
+      this._lockT = 0;
+    } else {
+      this._lockT += dt;
+    }
+    const open = Math.max(0, 0.5 - this._lockT * 5);
+    for (let i = 0; i < 4; i++) {
+      const c = this.lockCorners[i];
+      c.visible = framed;
+      if (!framed) continue;
+      const sx = i % 2 ? 1 : -1;
+      const sz = i >= 2 ? 1 : -1;
+      c.position.set(
+        tb.curX + sx * (tb.w / 2 - LOCK_INSET.x + open),
+        tb.curY + tb.h / 2 + 0.03,
+        tb.curZ + sz * (tb.d / 2 - LOCK_INSET.z + open),
+      );
+    }
   }
 
   /**
@@ -2029,6 +2067,7 @@ export class Game3D {
     let kickLock = p.kickLock || 0;
     let found = false;
     out.danger = false;
+    out.block = null;
     out.n = 0;
 
     sim: for (let i = 0; i < 160; i++) {
@@ -2130,6 +2169,7 @@ export class Game3D {
         if (b.barrier) continue;
         if (vy <= 0 && prevY >= top - 0.35) {
           out.x = x; out.y = top; out.z = z;
+          out.block = b;
           found = true;
           break sim;
         }
@@ -2371,6 +2411,18 @@ export class Game3D {
       p.vx += fx * 5;
       p.vz += fz * 5;
     } else if (ab.galeGust) {
+      // A fan of wind tears out ahead of Pipo along the ground, cutting through everything in
+      // its path, while the updraft under him throws him skyward
+      const gy = p.y + 0.6;
+      const struck = new Set();
+      for (const s of [-0.34, 0, 0.34]) {
+        const a = p.yaw + s;
+        this.spawnPlayerProjectile(p.x + Math.sin(a) * 0.5, gy, p.z + Math.cos(a) * 0.5, Math.sin(a) * 15, 0, Math.cos(a) * 15, '#8cf2ff',
+          this.rollDamage(1.3, true), { radius: 0.8, life: 0.6, pierce: true, hitSet: struck, slow: 2.0 });
+      }
+      for (let i = 1; i <= 3; i++) {
+        this.fx.pillar(el, p.x + fx * i * 2.6, p.y, p.z + fz * i * 2.6, { life: 0.5, delay: 0.03 + i * 0.07 });
+      }
       p.vy = this.getJumpVel() * 1.15;
       p.onGround = false;
       this.audio.play('bounce');
@@ -2521,11 +2573,23 @@ export class Game3D {
         const a = p.yaw + s;
         this.spawnPlayerProjectile(p.x, p.y + 0.7, p.z, Math.sin(a) * 18, 0, Math.cos(a) * 18, '#ffe14d', this.rollDamage(1.45, true), { chargesConduit: true });
       }
-    } else if (ab.blizzardRing || ab.maelstrom || ab.solarFlare || ab.tempestBlades) {
+    } else if (ab.tempestBlades) {
+      // The storm stays with Pipo: cyclones circle him, sweeping in and out, and everything they
+      // touch is cut again and again until they blow out. Enemy shots that meet one are gone.
+      this.audio.play('shoot');
+      crown(6, 2.6);
+      const count = evo.tier >= 4 ? 5 : 4;
+      for (let i = 0; i < count; i++) {
+        this.spawnPlayerProjectile(p.x, p.y + 0.7, p.z, 0, 0, 0, '#8cf2d8', this.rollDamage(0.7, true), {
+          radius: 0.75, life: CONST.STORM_TIME, pierce: true,
+          orbit: { a: p.yaw + (i / count) * Math.PI * 2, spin: 5.2, t: 0 },
+        });
+      }
+    } else if (ab.blizzardRing || ab.maelstrom || ab.solarFlare) {
       this.audio.play('shoot');
       crown(8, 3.0);
       const count = 8;
-      const col = ab.blizzardRing ? '#8cf2ff' : ab.maelstrom ? '#33b8ff' : ab.solarFlare ? '#ff6e42' : '#8cf2d8';
+      const col = ab.blizzardRing ? '#8cf2ff' : ab.maelstrom ? '#33b8ff' : '#ff6e42';
       for (let i = 0; i < count; i++) {
         const a = p.yaw + (i / count) * Math.PI * 2;
         this.spawnPlayerProjectile(p.x, p.y + 0.75, p.z, Math.sin(a) * 12, 0, Math.cos(a) * 12, col, this.rollDamage(1.2, true), { chill: !!ab.blizzardRing });
@@ -2986,6 +3050,18 @@ export class Game3D {
     }
   }
 
+  /** May this piercing shot strike this target now? Once a cast, or once every STORM_TICK. */
+  _pierceHit(pr, target) {
+    if (pr.hitSet) {
+      if (pr.hitSet.has(target)) return false;
+      pr.hitSet.add(target);
+      return true;
+    }
+    if ((target.stormAt || 0) > this.time) return false;
+    target.stormAt = this.time + CONST.STORM_TICK;
+    return true;
+  }
+
   _hitEnemy(e, dmg) {
     if (e.dead) return;
     e.hp -= dmg;
@@ -3320,9 +3396,24 @@ export class Game3D {
         }
       }
 
-      pr.x += pr.vx * dt;
-      pr.y += pr.vy * dt;
-      pr.z += pr.vz * dt;
+      if (pr.orbit) {
+        const o = pr.orbit;
+        const pl = this.player;
+        o.t += dt;
+        o.a += o.spin * dt;
+        // Out fast, then breathing between 1.7 and 3.5 so the ring sweeps the ground around him
+        const rad = Math.min(1, o.t / 0.25) * (2.6 - Math.sin(o.t * 3.1) * 0.9);
+        pr.x = pl.x + Math.sin(o.a) * rad;
+        pr.y = pl.y + 0.7;
+        pr.z = pl.z + Math.cos(o.a) * rad;
+        for (const ep of this.enemyProjectiles) {
+          if (Math.hypot(ep.x - pr.x, ep.z - pr.z) < 1.0 && Math.abs(ep.y - pr.y) < 1.6) ep.life = 0;
+        }
+      } else {
+        pr.x += pr.vx * dt;
+        pr.y += pr.vy * dt;
+        pr.z += pr.vz * dt;
+      }
       pr.mesh.position.set(pr.x, pr.y, pr.z);
       pr.trail -= dt;
       if (pr.trail <= 0) {
@@ -3333,6 +3424,7 @@ export class Game3D {
       let hit = false;
       // Trigger switches / conduits / pylons!
       for (const wp of this.props) {
+        if (pr.orbit) break;
         if (Math.hypot(wp.x - pr.x, wp.z - pr.z) < 1.2 && Math.abs(wp.y + 0.8 - pr.y) < 1.5) {
           if (wp.type === 'switch' || (wp.type === 'conduit' && pr.chargesConduit)) {
             this._activateProp(wp);
@@ -3347,9 +3439,12 @@ export class Game3D {
       // Hit enemies
       for (const e of this.enemies) {
         if (e.dead) continue;
-        if (Math.hypot(e.x - pr.x, e.z - pr.z) < pr.radius + 0.7 && Math.abs(e.y + 0.5 - pr.y) < 1.2) {
+        if (Math.hypot(e.x - pr.x, e.z - pr.z) < pr.radius + 0.7 && Math.abs(e.y + 0.5 - pr.y) < (pr.orbit ? 2.4 : 1.2)) {
+          if (pr.pierce && !this._pierceHit(pr, e)) continue;
           if (pr.chill) e.chill = 3.0;
+          else if (pr.slow) e.chill = Math.max(e.chill, pr.slow);
           this._hitEnemy(e, pr.dmg);
+          if (pr.pierce) continue;
           hit = true;
           break;
         }
@@ -3357,9 +3452,13 @@ export class Game3D {
 
       // Hit boss
       if (!hit && this.boss && this.boss.active && !this.boss.defeated) {
-        if (Math.hypot(this.boss.x - pr.x, this.boss.z - pr.z) < pr.radius + this.boss.radius && Math.abs(this.boss.y + 0.9 - pr.y) < 1.8) {
-          this.boss.takeDamage(pr.dmg, this);
-          hit = true;
+        if (Math.hypot(this.boss.x - pr.x, this.boss.z - pr.z) < pr.radius + this.boss.radius && Math.abs(this.boss.y + 0.9 - pr.y) < (pr.orbit ? 2.6 : 1.8)) {
+          if (!pr.pierce) {
+            this.boss.takeDamage(pr.dmg, this);
+            hit = true;
+          } else if (this._pierceHit(pr, this.boss)) {
+            this.boss.takeDamage(pr.dmg, this);
+          }
         }
       }
 

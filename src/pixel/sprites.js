@@ -656,6 +656,34 @@ export function createLandingMarker(danger = false) {
   return outer;
 }
 
+/**
+ * One corner of the frame that closes on the platform an airborne Pipo is going to land on: the
+ * ring says where, the frame says "that one, and you have it". `corner` is 0-3: far-west,
+ * far-east, near-west, near-east. Place it with its centre LOCK_INSET in from the corner.
+ */
+export const LOCK_INSET = { x: 5 / PPU, z: 3.5 / TOP_PPU };
+export function createLockCorner(corner) {
+  const w = 10;
+  const d = 7;
+  const s = sharedSprite(`lockCorner${corner}`, w, d, (ctx, time) => {
+    ctx.save();
+    if (corner % 2) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+    if (corner >= 2) { ctx.translate(0, d); ctx.scale(1, -1); }
+    ctx.fillStyle = 'rgba(13, 18, 33, 0.85)';
+    ctx.fillRect(0, 0, w, 4);
+    ctx.fillRect(0, 0, 4, d);
+    ctx.fillStyle = Math.floor(time * 6) % 2 ? '#ffffff' : '#ffe14d';
+    ctx.fillRect(1, 1, w - 2, 2);
+    ctx.fillRect(1, 1, 2, d - 2);
+    ctx.restore();
+  });
+  const mesh = new THREE.Mesh(flatGeo(w, d), s.mat);
+  mesh.renderOrder = -1;
+  const outer = wrapSnapped(mesh, 0, 0, 0, 0.014);
+  outer.userData.keepAlive = () => { s.used = true; };
+  return outer;
+}
+
 const DECK_SHADOW_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 DECK_SHADOW_GEO.userData.shared = true;
 const DECK_SHADOW_MAT = new THREE.MeshBasicMaterial({
