@@ -26,6 +26,11 @@ export const CONST = {
   // Tempest: how long the cyclones circle Pipo, and how often they may cut the same target
   STORM_TIME: 3.6,
   STORM_TICK: 0.35,
+  // Geysers: the whole cycle, and when in it the basin starts to rumble and then erupts. Every
+  // geyser reads the same clock, so their offsets from one another never drift.
+  GEYSER_PERIOD: 2.6,
+  GEYSER_RUMBLE: 1.2,
+  GEYSER_ERUPT: 1.8,
 
   // 6 Sequel Realms + Horizon Summit
   BIOMES: {

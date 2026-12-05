@@ -2799,9 +2799,9 @@ export class Game3D {
     }
 
     // Geyser: rest, rumble, then a column of water that throws Pipo skyward
-    const t = pr.clock % 3.6;
-    pr.mesh.userData.setState(t > 2.1 && t < 2.8 ? 'rumble' : 'off');
-    const erupting = t >= 2.8;
+    const t = (this.time + (pr.offset || 0)) % CONST.GEYSER_PERIOD;
+    pr.mesh.userData.setState(t > CONST.GEYSER_RUMBLE && t < CONST.GEYSER_ERUPT ? 'rumble' : 'off');
+    const erupting = t >= CONST.GEYSER_ERUPT;
     if (erupting && !pr.erupting) {
       this.fx.pillar('water', pr.x, pr.y, pr.z, { life: 0.8 });
       this.spawnBurst(pr.x, pr.y + 0.4, pr.z, '#9aeaff', 8, 'water');

@@ -13,6 +13,9 @@
 // height, it skips enemies and boss fights, and "not reached" for a pickup only means the flood
 // did not happen to fly through it.
 import { LEVELS } from '../levels3d.js';
+import { CONST } from '../constants.js';
+
+const { GEYSER_ERUPT } = CONST;
 
 const DT = 1 / 60;
 const CELL = 1.25;
@@ -122,6 +125,11 @@ export async function auditStage(game, index, { budgetMs = 45000, lockGates = fa
     died = false;
     for (const blk of g.blocks) {
       if (blk.kind === 'crumble') { blk.crumbleState = 'solid'; blk.crumbleTimer = 0; }
+    }
+    // Every geyser is three frames from erupting: a player can always wait for one, so each
+    // attempt starts as if they had, and a replay of the same attempt sees the same eruption
+    for (const q of g.props) {
+      if (q.type === 'geyser') { q.offset = GEYSER_ERUPT - 0.05 - g.time; q.erupting = false; }
     }
   }
 
