@@ -15,10 +15,10 @@ export async function renderTrack(name, seconds = 30, opts = {}) {
   const song = prepareSong(SOUNDTRACKS[name]);
   eng._openTrack(song);
   if (opts.solo) {
-    for (const bus of ['lead', 'arp', 'pad', 'bass', 'kit', 'perc']) {
+    for (const bus of ['lead', 'arp', 'keys', 'pad', 'bass', 'kit', 'perc']) {
       if (bus !== opts.solo) eng.track[bus].gain.value = 0;
     }
-    if (opts.solo !== 'pad') song.pump = 0;
+    eng.track.dustLevel.gain.value = 0;
   }
   let steps = 0;
   for (let t = 0.05; t < seconds - 1.5; t += song.stepSec, steps++) {
@@ -34,6 +34,10 @@ export async function renderTrack(name, seconds = 30, opts = {}) {
   let hiSum = 0;
   let loSum = 0;
   let side = 0;
+  // Tone balance: how the energy divides between five bands (split at 150, 500, 2000, 6000 Hz)
+  const edges = [150, 500, 2000, 6000].map((hz) => 1 - Math.exp((-2 * Math.PI * hz) / rate));
+  const lp = edges.map(() => [0, 0]);
+  const bandSum = [0, 0, 0, 0, 0];
   const win = Math.floor(rate * 0.4);
   let wsum = 0;
   let quiet = Infinity;
@@ -49,6 +53,14 @@ export async function renderTrack(name, seconds = 30, opts = {}) {
     lo += (m - lo) * 0.042;
     loSum += lo * lo;
     hiSum += (m - lo) * (m - lo);
+    let below = 0;
+    for (let b = 0; b < edges.length; b++) {
+      lp[b][0] += (m - lp[b][0]) * edges[b];
+      lp[b][1] += (lp[b][0] - lp[b][1]) * edges[b];
+      bandSum[b] += (lp[b][1] - below) ** 2;
+      below = lp[b][1];
+    }
+    bandSum[4] += (m - below) ** 2;
     wsum += m * m;
     if ((i + 1) % win === 0) {
       const r = Math.sqrt(wsum / win);
@@ -65,6 +77,7 @@ export async function renderTrack(name, seconds = 30, opts = {}) {
     quietDb: db(quiet), loudDb: db(loud),
     bassShare: +(loSum / (loSum + hiSum)).toFixed(2),
     width: +(Math.sqrt(side / Math.max(sum, 1e-12))).toFixed(2),
+    bandsDb: bandSum.map((v) => db(Math.sqrt(v / L.length))),
   };
 }
 
@@ -76,7 +89,7 @@ export async function checkAll(seconds = 30) {
 
 export async function soloLevels(name, seconds = 20) {
   const out = {};
-  for (const bus of ['lead', 'arp', 'pad', 'bass', 'kit', 'perc']) {
+  for (const bus of ['lead', 'arp', 'keys', 'pad', 'bass', 'kit', 'perc']) {
     out[bus] = (await renderTrack(name, seconds, { solo: bus })).rmsDb;
   }
   return out;
