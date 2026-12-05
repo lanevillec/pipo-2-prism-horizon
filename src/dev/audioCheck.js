@@ -15,14 +15,14 @@ export async function renderTrack(name, seconds = 30, opts = {}) {
   const song = prepareSong(SOUNDTRACKS[name]);
   eng._openTrack(song);
   if (opts.solo) {
-    for (const bus of ['lead', 'arp', 'keys', 'pad', 'bass', 'kit', 'perc']) {
+    for (const bus of ['lead', 'seq', 'keys', 'pad', 'bass', 'kit', 'perc']) {
       if (bus !== opts.solo) eng.track[bus].gain.value = 0;
     }
-    eng.track.dustLevel.gain.value = 0;
+    eng.track.dust.disconnect();
   }
   let steps = 0;
   for (let t = 0.05; t < seconds - 1.5; t += song.stepSec, steps++) {
-    eng._scheduleStep(song, steps + (opts.from || 0), t + (steps % 2 ? song.swing * song.stepSec : 0));
+    eng._scheduleStep(song, steps + (opts.from || 0), t);
   }
   const buf = await ctx.startRendering();
   const L = buf.getChannelData(0);
@@ -89,7 +89,7 @@ export async function checkAll(seconds = 30) {
 
 export async function soloLevels(name, seconds = 20) {
   const out = {};
-  for (const bus of ['lead', 'arp', 'keys', 'pad', 'bass', 'kit', 'perc']) {
+  for (const bus of ['lead', 'seq', 'keys', 'pad', 'bass', 'kit', 'perc']) {
     out[bus] = (await renderTrack(name, seconds, { solo: bus })).rmsDb;
   }
   return out;

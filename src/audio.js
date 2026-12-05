@@ -1,22 +1,29 @@
 // Pipo 2: Prism Horizon: the synthesizer. Everything is made in the browser with Web Audio.
 //
-// Each song is written as four parts on a grid of eighth notes: melody, arpeggio, bass, drums.
-// The engine plays them as a lofi band. It reads the chords off the arpeggio, colours them with
-// sevenths and ninths that suit the melody, and gives them to an electric piano. The melody goes
-// to a mellow voice, the arpeggio becomes a quiet pluck, and the drums become a soft, swung kit.
-// The band dips under each kick, and the whole mix runs through a tape machine: a few cents of
-// pitch drift, gentle saturation, the top end rolled off, record dust underneath. A song's
-// settings:
-//   bpm      written beats a minute (two steps to a beat)
-//   swing    how late the off-beat steps fall, as a fraction of a step
-//   voice    the melody's instrument: soft, mallet, bell, flute, keys, warm or chip
-//   keys     level of the electric piano;  comp  steps of the bar (0-7) that get a soft re-strike
-//   pad      level of the held wash under the chords
-//   hats     level of the hi-hat that ticks on every step
-//   groove   'boom' turns plain kick-snare bars into a boom-bap pattern;  thin  ghosts extra kicks
-//   bells    answer the melody's rests every time round, not just on alternate passes
-//   echo, room   how much goes to the echo and to the reverb;  pump  how far the band ducks
-//   tape     where the top end rolls off, in Hz;  dust  level of the record crackle
+// The soundtrack is warm, straight-time techno: a kick on every beat, a clap on two and four,
+// the band dipping under each kick, and the whole mix run through a tape machine (a few cents
+// of pitch drift, gentle saturation, the top end rolled off, a little record dust).
+//
+// A song is written on a grid of eighth notes, eight steps to the bar:
+//   lead      the melody, one note or rest per step
+//   chords    one chord name per half bar ('.' holds the last one), or
+//   arp       an older written arpeggio, used only to read the chords from
+// The rest of the band plays patterns over those chords, one bar long unless written longer:
+//   bassPat   sixteenths: r root, R root an octave up, 5 fifth, - rest
+//   seqPat    sixteenths: the synth line, as steps up the chord's notes (0 is the root)
+//   keysPat   eighths: X a held electric-piano chord, x a short stab
+//   drums     eighths: k kick, s clap or snare, h open hat, t rim (several may share a step)
+// The engine colours the chords with sevenths and ninths that suit the melody. Other settings:
+//   bpm       beats a minute (two steps to a beat)
+//   voice     the melody's instrument: soft, mallet, bell, flute, keys, warm or chip
+//   keys, pad, seq, hats, kick   levels of the electric piano, the held wash, the synth line,
+//             the closed hats that tick on every sixteenth, and the kick
+//   seqWave, seqBase, seqCut     the synth line's wave, lowest note (MIDI) and filter
+//   snare     'clap', 'snare' or 'rim';  fill  'roll' or 'drop' at the end of each eight bars
+//   bells     answer the melody's rests every time round, not just on alternate passes
+//   echo, echoSteps, room   level and length of the echo, and how much goes to the reverb
+//   pump      how far the band ducks under the kick
+//   tape      where the top end rolls off, in Hz;  dust  level of the record crackle
 
 const NOTE_SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
@@ -34,14 +41,18 @@ function noteHz(tok) {
 /** Overall level of the music against the sound effects. */
 const MUSIC_LEVEL = 0.34;
 
-const parseSeq = (str) => str.trim().split(/\s+/).map(noteHz);
-const parseDrums = (str) => str.trim().split(/\s+/);
+const words = (str) => str.trim().split(/\s+/).filter((w) => w !== '|');
+const parseSeq = (str) => words(str).map(noteHz);
 
 export const SOUNDTRACKS = {
-  // TITLE: Prism Horizon Dawn — Dreamy floating-island remix of Pipo's Meadow motif!
+  // TITLE: Prism Horizon Dawn. The main theme, slow and wide, before the day starts.
   title: {
-    bpm: 100, swing: 0.12, voice: 'soft', leadVol: 0.13, leadCut: 2600, arpVol: 0.05, bassVol: 0.17,
-    keys: 0.116, pad: 0.03, hats: 0.4, bells: true, echo: 0.36, room: 0.55, pump: 0.3, tape: 6000, dust: 1,
+    bpm: 104, voice: 'soft', leadVol: 0.13, leadCut: 2600, bells: true,
+    keys: 0.11, keysPat: 'X - - - - - - -', pad: 0.035,
+    seq: 0.03, seqPat: '0 - 2 - 4 - 2 - 3 - 2 - 4 - 2 -', seqWave: 'triangle', seqBase: 60, seqCut: 1800,
+    bassVol: 0.16, bassPat: 'r - - - - - - - - - - - - - - -',
+    drums: 'k - - - kt - - -', hats: 0.3, kick: 0.7,
+    echo: 0.36, echoSteps: 2, room: 0.55, pump: 0.3, tape: 6000, dust: 0.6,
     lead: parseSeq(`
       E5 - G5 - C6 - B5 G5   A5 - G5 E5 D5 - E5 -
       F5 - A5 - G5 - E5 C5   D5 - - - - - - -
@@ -54,24 +65,16 @@ export const SOUNDTRACKS = {
       C5 E5 G5 C6 G5 E5 C5 E5  G4 B4 D5 G5 C5 E5 G5 C6
       F4 A4 C5 F5 G4 B4 D5 G5  C5 E5 G5 C6 - - - -
     `),
-    bass: parseSeq(`
-      C3 - - - G2 - - -  A2 - - - E2 - - -
-      F2 - - - C3 - - -  G2 - - - D3 - - -
-      C3 - - - G2 - - -  G2 - - - C3 - - -
-      F2 - - - G2 - - -  C3 - - - - - - -
-    `),
-    drums: parseDrums(`
-      k - - t - - h - k - - t - - - -
-      k - - t - - h - k - - t - - h -
-      k - - t - - h - k - - t - - - -
-      k - - t - - h - k - - - - - - -
-    `),
   },
 
-  // AREA 1: Sunpetal Isles — Enhanced HD remix of Pipo 1's sunny Dewdrop Meadows!
+  // AREA 1: Sunpetal Isles. Home: the main theme at a sunny bounce, bass on the off-beats.
   sunpetal: {
-    bpm: 124, swing: 0.2, voice: 'mallet', leadVol: 0.15, leadCut: 3400, arpVol: 0.045, bassVol: 0.18,
-    keys: 0.124, comp: [6], pad: 0.02, hats: 0.9, groove: 'boom', echo: 0.26, room: 0.34, pump: 0.4, tape: 7000, dust: 0.8,
+    bpm: 122, voice: 'mallet', leadVol: 0.15, leadCut: 3400,
+    keys: 0.11, keysPat: '- x - - - x - -', pad: 0.03,
+    seq: 0.034, seqPat: '0 - 2 3 - 2 4 - 0 - 2 3 - 2 5 -', seqWave: 'sawtooth', seqBase: 60, seqCut: 1500,
+    bassVol: 0.18, bassPat: '- - r - - - r - - - r - - - R -',
+    drums: 'k h ks h k h ks h', hats: 0.8, fill: 'roll',
+    echo: 0.26, echoSteps: 2, room: 0.34, pump: 0.45, tape: 7000, dust: 0.5,
     lead: parseSeq(`
       E5 - G5 - C6 - B5 G5   A5 - G5 E5 D5 - E5 -
       F5 - A5 - G5 - E5 C5   D5 - E5 D5 C5 - - -
@@ -92,262 +95,141 @@ export const SOUNDTRACKS = {
       F4 A4 C5 A4 G4 B4 D5 B4  A4 C5 E5 C5 E4 G4 C5 G4
       F4 A4 C5 A4 G4 B4 D5 B4  C5 E5 G5 C6 - - - -
     `),
-    bass: parseSeq(`
-      C3 - G2 - C3 - G2 -  A2 - E2 - A2 - E2 -
-      F2 - C3 - C3 - G2 -  G2 - D3 - C3 - G2 -
-      C3 - G2 - C3 - G2 -  G2 - D3 - C3 - G2 -
-      F2 - C3 - C3 - G2 -  G2 - B2 - C3 - - -
-      F2 - C3 - G2 - D3 -  F2 - C3 - C3 - G2 -
-      D2 - A2 - C3 - G2 -  G2 - D3 - G2 - B2 -
-      F2 - C3 - G2 - D3 -  A2 - E2 - C3 - G2 -
-      F2 - C3 - G2 - D3 -  C3 - G2 - C3 - - -
-    `),
-    drums: parseDrums(`
-      k - h - s - h - k - h - s - h -
-      k - h - s - h - k - h - s - h s
-      k - h - s - h - k - h - s - h -
-      k - h - s - h - k - s - k - - -
-      k - h - s - h - k - h - s - h -
-      k - h - s - h - k - h - s - h s
-      k - h - s - h - k - h - s - h -
-      k - h - s - h - k - s s k - - -
-    `),
   },
 
-  // AREA 2: Sunken Temple Ruins — Enhanced A-Dorian Whispering Ruins groove!
+  // AREA 2: Sunken Ruins. Dub techno in A Dorian: one long flute note at a time, answered
+  // from far off, chord stabs trailing echoes down the halls.
   sunken: {
-    bpm: 114, swing: 0.18, voice: 'flute', leadVol: 0.12, leadCut: 2400, arpVol: 0.05, bassVol: 0.18,
-    keys: 0.116, comp: [3], pad: 0.03, hats: 0.7, groove: 'boom', echo: 0.32, room: 0.5, pump: 0.35, tape: 6000, dust: 1,
+    bpm: 112, voice: 'flute', leadVol: 0.12, leadCut: 2400,
+    keys: 0.12, keysPat: '- x - - - - - x', keysEcho: 0.8, pad: 0.035,
+    seq: 0.026, seqPat: '0 - - 2 - - 3 - 0 - - 2 - 4 - -', seqWave: 'triangle', seqBase: 57, seqCut: 1300,
+    bassVol: 0.17, bassPat: 'r - - - - - - - r - - - - - r -',
+    drums: 'k - kt h k - kt h', hats: 0.6, snare: 'rim', fill: 'drop',
+    echo: 0.4, echoSteps: 2, room: 0.55, pump: 0.4, tape: 6000, dust: 0.7,
+    chords: `
+      Am . Am . | D . Am . | Am . G . | D . Em .
+      C . D . | Am . Am . | C . D . | Em . Em .
+    `,
     lead: parseSeq(`
-      A4 - C5 - E5 - D5 C5   B4 - A4 G4 A4 - E4 -
-      A4 - C5 - F#5 - E5 D5  E5 - - - - - - -
-      G5 - F#5 E5 D5 - B4 -  C5 - D5 E5 A4 - - -
-      B4 - C5 B4 A4 - G4 E4  A4 - - - - - - -
-      E5 - G5 - F#5 - D5 -   E5 - D5 C5 B4 - G4 -
-      A4 - B4 C5 D5 - F#5 -  E5 - - - B4 - - -
-      E5 - G5 - A5 - G5 F#5  E5 - D5 C5 D5 - B4 -
-      C5 - B4 A4 G4 - B4 -   A4 - - - - - - -
-    `),
-    arp: parseSeq(`
-      A3 E4 A4 E4 A3 E4 A4 E4  G3 D4 G4 D4 A3 E4 A4 E4
-      F#3 D4 A4 D4 F#3 D4 A4 D4 E3 B3 E4 G4 B4 G4 E4 B3
-      G3 D4 G4 D4 B3 F#4 B4 F#4 A3 E4 A4 E4 A3 E4 A4 E4
-      G3 D4 G4 D4 E3 B3 E4 B3  A3 E4 A4 E4 A3 - - -
-      C4 E4 G4 E4 D4 F#4 A4 F#4 C4 E4 G4 E4 G3 B3 D4 B3
-      A3 C4 E4 C4 D4 F#4 A4 F#4 E3 B3 E4 G4 B4 G4 E4 B3
-      C4 E4 G4 E4 D4 F#4 A4 F#4 A3 C4 E4 C4 G3 B3 D4 B3
-      F3 A3 C4 A3 G3 B3 D4 B3  A3 E4 A4 - - - - -
-    `),
-    bass: parseSeq(`
-      A2 - - A2 E2 - G2 -  G2 - - G2 A2 - E2 -
-      D2 - - D2 A2 - F#2 - E2 - B2 - E3 - B2 -
-      G2 - - G2 B2 - F#2 - A2 - - A2 E2 - A2 -
-      G2 - D2 - E2 - G2 -  A2 - E2 - A2 - - -
-      C3 - - C3 D3 - - D3  C3 - - C3 G2 - - G2
-      A2 - - A2 D2 - - D2  E2 - B2 - E2 - G2 -
-      C3 - - C3 D3 - - D3  A2 - - A2 G2 - - G2
-      F2 - - F2 G2 - - G2  A2 - E2 - A2 - - -
-    `),
-    drums: parseDrums(`
-      k - h h s - h - k h - h s - h -
-      k - h h s - h - k - h - s h s -
-      k - h h s - h - k h - h s - h -
-      k - h - s - h - k - s - k - - -
-      k - h h s - h - k h - h s - h -
-      k - h h s - h - k - h - s - s h
-      k - h h s - h - k h - h s - h -
-      k - h - s - h - k - s - k - - -
+      A4 - - - - - - -       - - - - C5 D5 E5 -
+      F#5 - - - - - E5 D5    E5 - - - - - - -
+      A4 - - - - - - -       - - - - B4 D5 G5 -
+      F#5 - - - E5 - D5 -    B4 - - - - - - -
+      E5 - G5 - E5 - C5 -    D5 - F#5 - A5 - - -
+      G5 - E5 - C5 - A4 -    - - - - - - E5 G5
+      A5 - - - G5 - E5 -     F#5 - - - D5 - - -
+      E5 - - - - - B4 -      E5 - - - - - - -
     `),
   },
 
-  // AREA 3: Frostprism Glacier — Shimmering Crystal Caverns remix with bell echo!
+  // AREA 3: Frostprism Glacier. Slow and glassy in E minor: a music box in half notes with
+  // wide leaps, a half-time beat, sixteenths ticking like ice.
   glacier: {
-    bpm: 104, swing: 0.1, voice: 'bell', leadVol: 0.14, leadCut: 4200, arpVol: 0.05, bassVol: 0.18,
-    keys: 0.093, pad: 0.035, hats: 0.35, bells: true, echo: 0.44, room: 0.65, pump: 0.2, tape: 7500, dust: 0.7,
+    bpm: 108, voice: 'bell', leadVol: 0.14, leadCut: 4200, bells: true,
+    keys: 0.09, keysPat: 'X - - - - - - -', pad: 0.045,
+    seq: 0.03, seqPat: '0 2 4 2 3 2 4 2 0 2 4 2 5 2 4 2', seqWave: 'triangle', seqBase: 64, seqCut: 2400,
+    bassVol: 0.18, bassPat: 'r - - - - - - - - - - - - - - -',
+    drums: 'k - - - t - - -', hats: 0.45, kick: 0.8,
+    echo: 0.44, echoSteps: 2, room: 0.65, pump: 0.25, tape: 7500, dust: 0.5,
+    chords: `
+      Em . Em . | C . D . | Em . Em . | C . B .
+      G . D . | Em . C . | G . D . | C . B .
+    `,
     lead: parseSeq(`
-      E5 - B5 - G5 - F#5 -   E5 - - - B4 - - -
-      C5 - G5 - F#5 - D5 -   E5 - - - - - - -
-      G5 - B5 - A5 - F#5 -   G5 - F#5 E5 D5 - B4 -
-      C5 - D5 - B4 - F#4 -   E4 - - - - - - -
-      B5 - A5 G5 F#5 - D5 -  E5 - F#5 G5 B4 - - -
-      C5 - E5 G5 A5 - F#5 -  B5 - - - - - - -
-      E6 - D6 B5 C6 - A5 -   B5 - A5 G5 F#5 - D5 -
-      E5 - G5 F#5 D5 - B4 -  E5 - - - - - - -
-    `),
-    arp: parseSeq(`
-      E5 - G5 B5 - G5 E5 -   E5 - G5 B5 - G5 E5 -
-      C5 - E5 G5 D5 - F#5 A5 E5 - G5 B5 - - - -
-      G5 - B5 D6 F#5 - A5 D6 E5 - G5 B5 D5 - F#5 B5
-      C5 - E5 G5 B4 - D#5 F#5 E5 - G5 B5 - - - -
-      G5 - B5 D6 D5 - F#5 A5 E5 - G5 B5 - G5 E5 -
-      C5 - E5 G5 D5 - F#5 A5 B4 - D#5 F#5 B5 - - -
-      E5 - G5 B5 C5 - E5 A5  G5 - B5 D6 D5 - F#5 A5
-      C5 - E5 G5 B4 - D#5 F#5 E5 - B5 - E6 - - -
-    `),
-    bass: parseSeq(`
-      E2 - - - B2 - - -  E2 - - - B2 - - -
-      C2 - - - D2 - - -  E2 - - - B2 - - -
-      G2 - - - D2 - - -  E2 - - - B2 - - -
-      C2 - - - B1 - - -  E2 - - - - - - -
-      G2 - - - D2 - - -  E2 - - - B2 - - -
-      C2 - - - D2 - - -  B1 - - - F#2 - - -
-      E2 - - - C2 - - -  G2 - - - D2 - - -
-      C2 - - - B1 - - -  E2 - - - - - - -
-    `),
-    drums: parseDrums(`
-      k - - t - - h - k - - t - - - -
-      k - - t - - h - k - - t - - h -
-      k - - t - - h - k - - t - - - -
-      k - - t - - h - k - - - - - - -
-      k - - t - - h - k - - t - - h -
-      k - - t - - h - k - - t h - - -
-      k - - t - - h - k - - t - - h -
-      k - - t - - h - k - - - - - - -
+      B5 - - - E5 - - -      G5 - - - - - - -
+      E6 - - - C6 - - -      D6 - A5 - F#5 - D5 -
+      B5 - - - E5 - - -      G5 - - - B5 - - -
+      C6 - - - G5 - E5 -     F#5 - - - D#5 - - -
+      D6 - - - B5 - G5 -     A5 - - - F#5 - - -
+      G5 - - - E5 - B4 -     C5 - E5 - G5 - C6 -
+      D6 - - - B5 - - -      A5 - F#5 - D5 - A5 -
+      G5 - - - E5 - - -      F#5 - - - B5 - - -
     `),
   },
 
-  // AREA 4: Nimbus Archipelago — Soaring Cloudspire Gardens G-Major anthem!
+  // AREA 4: Nimbus Archipelago. Uplifting in G major: long notes that climb and hang in the
+  // air, then runs up through the chords, over a rushing synth line.
   nimbus: {
-    bpm: 130, swing: 0.16, voice: 'soft', leadVol: 0.15, leadCut: 3000, arpVol: 0.045, bassVol: 0.17,
-    keys: 0.124, comp: [6], pad: 0.025, hats: 0.9, groove: 'boom', echo: 0.28, room: 0.38, pump: 0.4, tape: 7200, dust: 0.7,
+    bpm: 128, voice: 'soft', leadVol: 0.125, leadCut: 3000,
+    keys: 0.085, keysPat: '- x - x - x - x', pad: 0.04,
+    seq: 0.036, seqPat: '0 3 2 3 1 3 2 3 0 3 2 3 1 3 2 4', seqWave: 'sawtooth', seqBase: 62, seqCut: 1700,
+    bassVol: 0.17, bassPat: '- - r - - - R - - - r - - - R -',
+    drums: 'k h ks h k h ks h', hats: 0.9, fill: 'roll',
+    echo: 0.3, echoSteps: 2, room: 0.4, pump: 0.5, tape: 7200, dust: 0.4,
+    chords: `
+      G . D . | Em . C . | G . D . | C . D .
+      Em . C . | G . D . | Em . C . | D . D .
+    `,
     lead: parseSeq(`
-      G5 - B5 - D6 - B5 A5   G5 - E5 - D5 - B4 -
-      C5 - E5 - G5 - F#5 E5  D5 - - - - - - -
-      G5 - B5 - D6 - E6 D6   C6 - B5 A5 B5 - G5 -
-      A5 - B5 C6 B5 - A5 F#5 G5 - - - - - - -
-      E6 - D6 - C6 - B5 A5   B5 - G5 - D5 - G5 -
-      A5 - C6 - B5 - G5 E5   F#5 - A5 - D6 - - -
-      E6 - D6 C6 B5 - D6 -   C6 - B5 A5 G5 - E5 -
-      D5 - G5 B5 A5 - F#5 -  G5 - - - - - - -
-    `),
-    arp: parseSeq(`
-      G4 B4 D5 G5 D5 B4 G4 B4  E4 G4 B4 E5 B4 G4 E4 G4
-      C4 E4 G4 C5 G4 E4 C4 E4  D4 F#4 A4 D5 A4 F#4 D4 F#4
-      G4 B4 D5 G5 D5 B4 G4 B4  C4 E4 G4 C5 G4 E4 C4 E4
-      A4 C5 E5 C5 D4 F#4 A4 D5 G4 B4 D5 G5 - - - -
-      C4 E4 G4 C5 G4 E4 C4 E4  G4 B4 D5 G5 D5 B4 G4 B4
-      A4 C5 E5 A5 E4 G4 B4 E5  D4 F#4 A4 D5 A4 F#4 D4 F#4
-      C4 E4 G4 C5 G4 B4 D5 G5  A4 C5 E5 A5 E4 G4 B4 E5
-      D4 F#4 A4 D5 D4 F#4 A4 D5 G4 B4 D5 G5 - - - -
-    `),
-    bass: parseSeq(`
-      G2 - D3 - G2 - D3 -  E2 - B2 - E2 - B2 -
-      C2 - G2 - C2 - G2 -  D2 - A2 - D2 - F#2 -
-      G2 - D3 - G2 - B2 -  C2 - G2 - E2 - B2 -
-      A2 - E2 - D2 - A2 -  G2 - D3 - G2 - - -
-      C2 - G2 - C2 - G2 -  G2 - D3 - G2 - B2 -
-      A2 - E2 - E2 - B2 -  D2 - A2 - D2 - F#2 -
-      C2 - G2 - G2 - D3 -  A2 - E2 - E2 - B2 -
-      D2 - A2 - D2 - F#2 - G2 - D3 - G2 - - -
-    `),
-    drums: parseDrums(`
-      k - h - s - h - k - h - s - h -
-      k - h - s - h - k - h - s - h s
-      k - h - s - h - k - h - s - h -
-      k - h - s - h - k - s - k - - -
-      k - h - s - h - k - h - s - h -
-      k - h - s - h - k - h - s s h s
-      k - h - s - h - k - h - s - h -
-      k - h - s - h - k - s - k - - -
+      B5 - - - - - - -       A5 - - - - - F#5 A5
+      B5 - - - - - - -       G5 - - - - - E5 G5
+      D6 - - - - - - -       A5 - - - - - D6 -
+      E6 - - - D6 - C6 -     D6 - - - - - - -
+      E5 G5 B5 G5 E6 - D6 -  C6 - G5 - E5 - G5 -
+      D5 G5 B5 G5 D6 - B5 -  A5 - F#5 - D5 - - -
+      E5 G5 B5 E6 D6 - B5 -  C6 - E6 - D6 - C6 -
+      B5 - A5 - F#5 - A5 -   D6 - - - - - - -
     `),
   },
 
-  // AREA 5: Moonbloom Canopy — Dreamy Starbloom Lydian shimmer synth!
+  // AREA 5: Moonbloom Canopy. Deep house in D Lydian: the electric piano takes the tune and
+  // plays it between the beats, landing only at the ends of its phrases.
   moonbloom: {
-    bpm: 116, swing: 0.22, voice: 'keys', leadVol: 0.15, leadCut: 3000, arpVol: 0.05, bassVol: 0.18,
-    keys: 0.109, comp: [3], pad: 0.035, hats: 0.7, groove: 'boom', bells: true, echo: 0.36, room: 0.5, pump: 0.35, tape: 6200, dust: 1,
+    bpm: 118, voice: 'keys', leadVol: 0.15, leadCut: 3000, bells: true,
+    keys: 0.1, keysPat: 'X - - - - - - -', pad: 0.045,
+    seq: 0.026, seqPat: '0 - 2 - 3 - 2 - 4 - 2 - 3 - 2 -', seqWave: 'triangle', seqBase: 62, seqCut: 1600,
+    bassVol: 0.18, bassPat: 'r - - - - - r - R - - - - - 5 -',
+    drums: 'k h kt h k h ks h', hats: 0.7, fill: 'drop',
+    echo: 0.36, echoSteps: 2, room: 0.5, pump: 0.4, tape: 6200, dust: 0.7,
+    chords: `
+      D . E . | D . E . | Bm . E . | A . A .
+      D . E . | F#m . F#m . | Bm . E . | D . D .
+    `,
     lead: parseSeq(`
-      F#5 - A5 - C#6 - B5 A5  G#5 - F#5 E5 F#5 - D5 -
-      E5 - G#5 - B5 - A5 G#5  A5 - - - - - - -
-      D6 - C#6 B5 A5 - F#5 -  G#5 - A5 B5 C#6 - A5 -
-      B5 - A5 G#5 F#5 - E5 -  D5 - - - - - - -
-      A5 - B5 C#6 D6 - C#6 A5 B5 - A5 G#5 A5 - F#5 -
-      G#5 - B5 - C#6 - B5 G#5 A5 - - - E5 - - -
-      F#5 - A5 C#6 D6 - E6 -  C#6 - B5 A5 G#5 - E5 -
-      F#5 - G#5 A5 B5 - C#6 - D6 - - - - - - -
-    `),
-    arp: parseSeq(`
-      D5 F#5 A5 C#6 A5 F#5 D5 F#5 E5 G#5 B5 E6 B5 G#5 E5 G#5
-      E5 G#5 B5 D6 B5 G#5 E5 G#5  A4 C#5 E5 A5 E5 C#5 A4 C#5
-      B4 D5 F#5 B5 F#5 D5 B4 D5   E5 G#5 B5 E6 A4 C#5 E5 A5
-      G#4 B4 E5 G#5 A4 C#5 E5 A5  D5 F#5 A5 D6 - - - -
-      D5 F#5 A5 D6 F#5 A5 D6 A5   E5 G#5 B5 E6 F#5 A5 C#6 A5
-      E5 G#5 B5 E6 E5 G#5 B5 E6   A4 C#5 E5 A5 C#5 E5 A5 E5
-      D5 F#5 A5 D6 B4 D5 F#5 B5   A4 C#5 E5 A5 E5 G#5 B5 E6
-      D5 F#5 A5 D6 E5 G#5 B5 E6   D5 F#5 A5 D6 - - - -
-    `),
-    bass: parseSeq(`
-      D2 - A2 - D3 - A2 -  E2 - B2 - E3 - B2 -
-      E2 - B2 - G#2 - B2 - A2 - E2 - A2 - C#3 -
-      B2 - F#2 - B2 - D3 - E2 - B2 - A2 - E2 -
-      G#2 - B2 - A2 - E2 - D2 - A2 - D2 - - -
-      D2 - A2 - F#2 - A2 - E2 - B2 - F#2 - C#3 -
-      E2 - B2 - G#2 - B2 - A2 - E2 - A2 - E2 -
-      D2 - A2 - B2 - F#2 - A2 - E2 - E2 - B2 -
-      D2 - A2 - E2 - B2 -  D2 - A2 - D2 - - -
-    `),
-    drums: parseDrums(`
-      k - h - t - h h k - h - s - h -
-      k - h - t - h h k - h - s - t -
-      k - h - t - h h k - h - s - h -
-      k - h - t - h - k - t s k - - -
-      k - h - t - h h k - h - s - h -
-      k - h - t - h h k - h - s - h t
-      k - h - t - h h k - h - s - h -
-      k - h - t - h - k - s - k - - -
+      - F#5 - A5 - C#6 - -   - B5 - G#5 - E5 - -
+      - F#5 - A5 - C#6 - E6  - D6 - B5 - G#5 - -
+      - F#5 - B5 - D6 - -    - E6 - D6 - B5 - G#5
+      A5 - - - - - - -       - - - - E5 - A5 -
+      - A5 - F#5 - D5 - -    - G#5 - B5 - E6 - -
+      - C#6 - A5 - F#5 - A5  C#6 - - - - - - -
+      - D6 - B5 - F#5 - -    - E6 - D6 - B5 - G#5
+      - F#5 - A5 - D6 - -    C#6 - - - A5 - - -
     `),
   },
 
-  // AREA 6: Prism Citadel — Driving E-minor fortress march!
+  // AREA 6: Prism Citadel. Dark and driving in E minor: a machine line in straight eighths
+  // over a rolling bass, then long warning notes held above it.
   citadel: {
-    bpm: 136, swing: 0.1, voice: 'warm', leadVol: 0.1, leadCut: 1700, arpVol: 0.045, bassVol: 0.17,
-    keys: 0.109, pad: 0.03, hats: 0.5, thin: true, echo: 0.22, room: 0.34, pump: 0.45, tape: 5200, dust: 0.9,
+    bpm: 132, voice: 'warm', leadVol: 0.13, leadCut: 1900,
+    keys: 0.11, keysPat: 'X - - - - - - -', pad: 0.028,
+    seq: 0.024, seqPat: '0 - 0 2 - 0 3 - 0 - 0 2 - 3 2 -', seqWave: 'square', seqBase: 52, seqCut: 1100,
+    bassVol: 0.13, bassPat: '- r r r - r r r - r r r - r r R', bassSaw: 0.25,
+    drums: 'k h ks h k h ks h', hats: 0.9, snare: 'snare', kick: 1.1, fill: 'roll',
+    echo: 0.22, echoSteps: 2, room: 0.34, pump: 0.5, tape: 5400, dust: 0.6,
+    chords: `
+      Em . Em . | Em . Em . | C . C . | B . B .
+      Em . Em . | G . G . | C . C . | B . B .
+    `,
     lead: parseSeq(`
-      E5 - E5 F#5 G5 - F#5 E5  D#5 - B4 - E5 - - -
-      G5 - G5 A5 B5 - A5 G5    F#5 - - - B4 - - -
-      C6 - B5 A5 B5 - A5 G5    A5 - G5 F#5 G5 - E5 -
-      F#5 - G5 F#5 D#5 - B4 -  E5 - - - - - - -
-      B5 - G5 E5 C6 - A5 F#5   B5 - G5 E5 D#5 - F#5 -
-      E5 - G5 B5 C6 - B5 A5    B5 - - - - - - -
-      E6 - D6 C6 B5 - A5 G5    A5 - G5 F#5 G5 - F#5 E5
-      D#5 - F#5 A5 B5 - D#5 -  E5 - - - - - - -
-    `),
-    arp: parseSeq(`
-      E4 B4 E5 B4 E4 B4 E5 B4  B3 F#4 B4 F#4 E4 B4 E5 B4
-      G4 D5 G5 D5 G4 D5 G5 D5  B3 F#4 B4 D#5 F#5 D#5 B4 F#4
-      C4 G4 C5 G4 E4 B4 E5 B4  A3 E4 A4 E4 E4 B4 E5 B4
-      B3 F#4 B4 F#4 B3 F#4 B4 D#5 E4 B4 E5 B4 - - - -
-      E4 G4 B4 G4 C4 E4 A4 E4  E4 G4 B4 G4 B3 D#4 F#4 D#4
-      E4 G4 B4 G4 C4 E4 A4 E4  B3 D#4 F#4 B4 D#5 B4 F#4 D#4
-      C4 E4 G4 C5 G4 B4 D5 G5  A3 C4 E4 A4 E4 G4 B4 E5
-      B3 D#4 F#4 B4 B3 D#4 F#4 B4 E4 G4 B4 E5 - - - -
-    `),
-    bass: parseSeq(`
-      E2 E2 E2 G2 E2 E2 E2 G2  B1 B1 B1 D#2 E2 E2 G2 B2
-      G2 G2 G2 B2 G2 G2 G2 B2  B1 B1 B1 F#2 B2 B1 D#2 F#2
-      C2 C2 C2 G2 E2 E2 E2 B2  A1 A1 A1 E2 E2 E2 E2 B2
-      B1 B1 B1 F#2 B1 B1 D#2 F#2 E2 E2 B1 - E2 - - -
-      E2 E2 B2 E2 C2 C2 G2 C2  E2 E2 B2 E2 B1 B1 F#2 B1
-      E2 E2 B2 E2 C2 C2 G2 C2  B1 B1 F#2 B1 B1 D#2 F#2 B1
-      C2 C2 G2 C2 G2 G2 D3 G2  A1 A1 E2 A1 E2 E2 B2 E2
-      B1 B1 F#2 B1 B1 D#2 F#2 B1 E2 E2 B1 - E2 - - -
-    `),
-    drums: parseDrums(`
-      k h k h s h k h k h k h s h k s
-      k h k h s h k h k h k h s s s s
-      k h k h s h k h k h k h s h k s
-      k h s h k h s h k - s s k - - -
-      k h k h s h k h k h k h s h k s
-      k h k h s h k h k h s h s s s s
-      k h k h s h k h k h k h s h k s
-      k h s h k h s s k - s s k - - -
+      E5 B4 E5 G5 F#5 B4 E5 -   E5 B4 E5 G5 A5 G5 F#5 -
+      E5 B4 E5 G5 F#5 B4 E5 -   B5 A5 G5 F#5 E5 - - -
+      E5 C5 E5 G5 F#5 C5 E5 -   E5 C5 E5 G5 A5 G5 E5 -
+      D#5 B4 D#5 F#5 A5 F#5 D#5 -  B5 - A5 - F#5 - D#5 -
+      B5 - - - - - - -          G5 - - - E5 - - -
+      D6 - - - - - - -          B5 - - - G5 - A5 -
+      C6 - - - - - - -          G5 - - - E5 - G5 -
+      F#5 - - - - - - -         D#5 - F#5 - B5 - D#6 -
     `),
   },
 
-  // BOSS: Rival Clash & Prism Horizon Showdown — Blazing 172 BPM D-minor anthem!
+  // BOSS: Rival Clash and the Prism Horizon Showdown. D minor at full tilt, an acid bass line.
   boss: {
-    bpm: 150, swing: 0.06, voice: 'chip', leadVol: 0.1, leadCut: 2100, arpVol: 0.045, bassVol: 0.18,
-    keys: 0.101, pad: 0.025, hats: 0.5, echo: 0.16, room: 0.26, pump: 0.5, tape: 5600, dust: 0.6,
+    bpm: 140, voice: 'chip', leadVol: 0.1, leadCut: 2300,
+    keys: 0.09, keysPat: '- x - x - x - x', pad: 0.03,
+    seq: 0.022, seqPat: '0 2 3 2 0 2 4 2 0 2 3 2 0 3 4 3', seqWave: 'square', seqBase: 62, seqCut: 1300,
+    bassVol: 0.14, bassPat: 'r r R r r r R r r r R r r 5 R r', bassSaw: 0.35,
+    drums: 'k h ks h k h ks h', hats: 0.9, snare: 'snare', kick: 1.1, fill: 'roll',
+    echo: 0.16, echoSteps: 2, room: 0.26, pump: 0.5, tape: 5800, dust: 0.4,
     lead: parseSeq(`
       D5 D5 F5 E5 D5 - A5 -    G5 F5 E5 F5 D5 - A4 -
       Bb4 Bb4 D5 C5 Bb4 - F5 - E5 D5 C#5 E5 A5 - - -
@@ -368,32 +250,16 @@ export const SOUNDTRACKS = {
       D4 F4 A4 D5 F4 A4 D5 F5  Bb3 D4 F4 Bb4 C4 E4 G4 C5
       D4 F4 A4 D5 A3 C#4 E4 A4 D4 F4 A4 D5 - - - -
     `),
-    bass: parseSeq(`
-      D2 D2 A2 D2 D2 D2 A2 D2  C2 C2 G2 C2 D2 D2 A2 D2
-      Bb1 Bb1 F2 Bb1 Bb1 Bb1 F2 Bb1 A1 A1 E2 A1 A1 C#2 E2 A2
-      D2 D2 A2 D2 F2 F2 C3 F2  G2 G2 D3 G2 C2 C2 G2 C2
-      D2 D2 A2 D2 A1 A1 E2 A1  A1 A1 C#2 E2 A2 E2 C#2 A1
-      D2 D3 D2 D3 D2 D3 D2 D3  G2 G3 G2 G3 D2 D3 D2 D3
-      Bb1 Bb2 Bb1 Bb2 F2 F3 F2 F3 A1 A2 A1 A2 A1 C#2 E2 A2
-      D2 D3 D2 D3 F2 F3 F2 F3  Bb1 Bb2 Bb1 Bb2 C2 C3 C2 C3
-      D2 D3 A2 D3 A1 A2 E2 A2  D2 D2 A2 - D2 - - -
-    `),
-    drums: parseDrums(`
-      k h k s k h s h k h k s k h s s
-      k h k s k h s h k s k s s s s s
-      k h k s k h s h k h k s k h s s
-      k h s h k h s h k s s s k s s s
-      k h k s k h s h k h k s k h s s
-      k h k s k h s h k s k s s s s s
-      k h k s k h s h k h k s k h s s
-      k s k s k s s s k - s s k - - -
-    `),
   },
 
-  // VICTORY: Prism Horizon Restored — Triumphant golden fanfare!
+  // VICTORY: Prism Horizon Restored. The fanfare, with the whole band behind it.
   victory: {
-    bpm: 122, swing: 0.18, voice: 'mallet', leadVol: 0.15, leadCut: 3600, arpVol: 0.045, bassVol: 0.18,
-    keys: 0.124, comp: [6], pad: 0.025, hats: 0.8, groove: 'boom', bells: true, echo: 0.28, room: 0.4, pump: 0.35, tape: 7200, dust: 0.7,
+    bpm: 124, voice: 'mallet', leadVol: 0.15, leadCut: 3600, bells: true,
+    keys: 0.11, keysPat: '- x - x - x - x', pad: 0.035,
+    seq: 0.034, seqPat: '0 2 3 2 4 2 3 2 0 2 3 2 5 2 3 2', seqWave: 'sawtooth', seqBase: 60, seqCut: 1700,
+    bassVol: 0.18, bassPat: '- - r - - - r - - - r - - - R -',
+    drums: 'k h ks h k h ks h', hats: 0.8, fill: 'roll',
+    echo: 0.28, echoSteps: 2, room: 0.4, pump: 0.45, tape: 7200, dust: 0.4,
     lead: parseSeq(`
       C5 - E5 G5 C6 - - -    B5 - A5 G5 A5 - G5 -
       F5 - A5 C6 B5 - G5 -   C6 - - - - - - -
@@ -405,18 +271,6 @@ export const SOUNDTRACKS = {
       F4 A4 C5 F5 G4 B4 D5 G5  C4 E4 G4 C5 E5 G5 C6 -
       C4 E4 G4 C5 E5 G5 C6 G5  G4 B4 D5 G5 C4 E4 G4 C5
       F4 A4 C5 F5 G4 B4 D5 G5  C4 E4 G4 C5 C6 - - -
-    `),
-    bass: parseSeq(`
-      C3 - G2 - C3 - E2 -  G2 - D3 - F2 - C3 -
-      F2 - C3 - G2 - D3 -  C3 - G2 - C3 - - -
-      C3 - G2 - E2 - C3 -  G2 - D3 - C3 - G2 -
-      F2 - C3 - G2 - B2 -  C3 - G2 - C3 - - -
-    `),
-    drums: parseDrums(`
-      k - h - s - h - k - h - s - h -
-      k - h - s - h - k - s s k - - -
-      k - h - s - h - k - h - s - h -
-      k - h - s - h s k - s s k - - -
     `),
   },
 };
@@ -431,16 +285,27 @@ const midiOf = (f) => Math.round(69 + 12 * Math.log2(f / 440));
 const hzOf = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const mod12 = (n) => ((n % 12) + 12) % 12;
 
+/** 'Am', 'F#m', 'Bb': the pitch classes of a major or minor triad, root first. */
+function triadOf(name) {
+  const m = /^([A-G])([#b]?)(m?)$/.exec(name);
+  if (!m) return null;
+  const root = mod12(NOTE_SEMI[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0));
+  return [root, mod12(root + (m[3] ? 3 : 4)), mod12(root + 7)];
+}
+
 /**
- * Voices one chord for the electric piano. `pcs` are the pitch classes the arpeggio spells out.
- * Where they make a plain triad it is coloured the way a lofi player would: a seventh and a
- * ninth from the song's own scale, each left out if it would grate against a melody note that
- * sounds over the chord. The notes sit between F3 and E4 with the ninth an octave above.
+ * Voices one chord for the electric piano. `pcs` are the chord's pitch classes. Where they
+ * make a plain triad it is coloured: a seventh and a ninth from the song's own scale, each
+ * left out if it would grate against a melody note that sounds over the chord. The notes sit
+ * between F3 and E4 with the ninth an octave above. Also returns the chord's root and the
+ * steps above it that the bass and the synth line climb.
  */
 function voiceChord(pcs, scale, melody) {
   const has = (pc) => pcs.includes(mod12(pc));
   const root = pcs.find((r) => has(r + 7) && (has(r + 4) || has(r + 3))) ?? pcs.find((r) => has(r + 7));
   const slot = (pc) => 53 + mod12(pc - 5);
+  const base = root ?? pcs[0];
+  const steps = new Set(pcs.map((pc) => mod12(pc - base)));
   let notes = pcs.slice(0, 4).map(slot);
   if (root !== undefined) {
     const rubs = (c) => [...melody].some((m) => {
@@ -453,6 +318,7 @@ function voiceChord(pcs, scale, melody) {
       const c = root + (scale.has(mod12(root + 4)) ? 4 : 3);
       if (!rubs(c)) third = c;
     }
+    if (third !== null) steps.add(third - root);
     const minor = third !== root + 4;
     const fits = (c) => has(c) || (scale.has(mod12(c)) && !rubs(c));
     const seventh = (minor ? [root + 10] : [root + 11, root + 10]).find((c) => scale.has(mod12(c)));
@@ -473,43 +339,50 @@ function voiceChord(pcs, scale, melody) {
     notes.push(notes.splice(k, 1)[0] + 12);
     notes.sort((a, b) => a - b);
   }
-  return notes.map(hzOf);
+  return { notes: notes.map(hzOf), root: base, steps: [...steps].sort((a, b) => a - b) };
 }
 
 /**
- * Works out what the arrangement needs from a song's written parts: how long each lead and
- * bass note is held, the chord under every half bar (read off the arpeggio), the drum kit's
- * hits with their strengths, and a short bell phrase to answer the melody wherever it rests
- * for most of a bar.
+ * Works out what the band needs from a song as written: how long each melody note is held,
+ * the voiced chord under every half bar, the patterns as lists with their note lengths, and
+ * a short bell phrase to answer the melody wherever it rests for most of a bar.
  */
 function prepareSong(song) {
   if (song.len) return song;
   const len = song.lead.length;
-  const holds = (seq) => seq.map((f, i) => {
-    if (!(f > 0)) return 0;
-    let n = 1;
-    while (n < 8 && i + n < seq.length && seq[i + n] === 0) n++;
-    return n;
-  });
   song.len = len;
   song.stepSec = 60 / song.bpm / 2;
-  song.leadHold = holds(song.lead);
-  song.bassHold = holds(song.bass);
+  song.leadHold = song.lead.map((f, i) => {
+    if (!(f > 0)) return 0;
+    let n = 1;
+    while (n < 8 && i + n < len && song.lead[i + n] === 0) n++;
+    return n;
+  });
 
-  const scale = new Set();
-  for (const seq of [song.lead, song.arp, song.bass]) {
-    for (const f of seq) if (f > 0) scale.add(midiOf(f) % 12);
-  }
+  // The chord under each half bar: as named, or read off the written arpeggio
   const wins = [];
-  for (let w = 0; w * 4 < len; w++) {
-    const pcs = [];
-    for (let i = w * 4; i < w * 4 + 4; i++) {
-      const f = song.arp[i % song.arp.length];
-      if (f > 0 && !pcs.includes(midiOf(f) % 12)) pcs.push(midiOf(f) % 12);
+  if (song.chords) {
+    const names = words(song.chords);
+    let last = [];
+    for (let w = 0; w * 4 < len; w++) {
+      const name = names[w % names.length];
+      if (name !== '.') last = triadOf(name) || last;
+      wins.push(last);
     }
-    wins.push(pcs);
+  } else {
+    for (let w = 0; w * 4 < len; w++) {
+      const pcs = [];
+      for (let i = w * 4; i < w * 4 + 4; i++) {
+        const f = song.arp[i % song.arp.length];
+        if (f > 0 && !pcs.includes(midiOf(f) % 12)) pcs.push(midiOf(f) % 12);
+      }
+      wins.push(pcs);
+    }
   }
-  song.chords = [];
+  const scale = new Set(wins.flat());
+  for (const f of song.lead) if (f > 0) scale.add(midiOf(f) % 12);
+
+  song.harmony = [];
   let cur = null;
   for (let w = 0; w < wins.length; w++) {
     const pcs = wins[w];
@@ -522,33 +395,27 @@ function prepareSong(song) {
       for (let i = w * 4; i < end * 4 && i < len; i++) {
         if (song.lead[i] > 0) melody.add(midiOf(song.lead[i]) % 12);
       }
-      cur = { pcs, notes: voiceChord(pcs, scale, melody) };
+      cur = { pcs, ...voiceChord(pcs, scale, melody) };
       change = true;
     }
-    song.chords.push(cur ? { notes: cur.notes, change } : null);
+    song.harmony.push(cur ? { notes: cur.notes, root: cur.root, steps: cur.steps, change } : null);
   }
 
-  // The kit. Hits on the main beats land at full strength, the rest are ghosted. With
-  // groove 'boom' a plain bar of kick-snare-kick-snare gets the lazy boom-bap push instead:
-  // the second kick splits into a soft one just before the beat and a firm one just after.
-  const d = song.drums;
-  song.kit = d.map((tok, i) => {
-    if (tok === 'k') return { k: i % 8 === 0 ? 1 : song.thin ? 0.5 : 0.72 };
-    if (tok === 's') return { s: i % 8 === 4 ? 1 : 0.55 };
-    if (tok === 'h') return { h: 1 };
-    if (tok === 't') return { t: 1 };
-    return null;
+  // Patterns, and how long each of their notes lasts before the next one
+  const gates = (list, max) => list.map((tok, q) => {
+    if (tok === '-') return 0;
+    let n = 1;
+    while (n < max && list[(q + n) % list.length] === '-') n++;
+    return n;
   });
-  if (song.groove === 'boom') {
-    const beat = (i) => d[i] === 'k' || d[i] === 's';
-    for (let w = 0; w + 16 <= d.length; w += 16) {
-      if (d[w] !== 'k' || d[w + 4] !== 's' || d[w + 8] !== 'k' || d[w + 12] !== 's') continue;
-      if ([7, 9, 10, 11].some((o) => beat(w + o))) continue;
-      song.kit[w + 8] = null;
-      song.kit[w + 7] = { ...(song.kit[w + 7] || {}), k: 0.5 };
-      song.kit[w + 10] = { ...(song.kit[w + 10] || {}), k: 0.85 };
-    }
-  }
+  song.bassSteps = words(song.bassPat || '-');
+  song.bassGate = gates(song.bassSteps, 16);
+  song.seqSteps = words(song.seqPat || '-').map((tok) => (tok === '-' ? -1 : parseInt(tok, 10)));
+  song.keysSteps = words(song.keysPat || 'X - - - - - - -');
+  song.keysGate = gates(song.keysSteps, 8);
+  song.kit = words(song.drums || 'k - k - k - k -').map((tok) => (tok === '-' ? null : {
+    k: tok.includes('k'), s: tok.includes('s'), h: tok.includes('h'), t: tok.includes('t'),
+  }));
 
   song.answers = {};
   for (let i = 0; i < len; i++) {
@@ -556,7 +423,7 @@ function prepareSong(song) {
     let rests = 0;
     while (i + 1 + rests < len && song.lead[i + 1 + rests] === 0) rests++;
     if (rests < 6) continue;
-    const ch = song.chords[(i + 3) >> 2] || song.chords[i >> 2];
+    const ch = song.harmony[(i + 3) >> 2] || song.harmony[i >> 2];
     if (!ch) continue;
     const n = ch.notes;
     [n[0], n[1 % n.length], n[2 % n.length]].forEach((f, k) => { song.answers[i + 3 + k] = f * 4; });
@@ -674,7 +541,7 @@ export class AudioEngine {
     this.musicIn = ctx.createGain();
     const wow = ctx.createDelay(0.05);
     wow.delayTime.value = 0.012;
-    for (const [hz, depth] of [[0.47, 0.0009], [5.9, 0.00002]]) {
+    for (const [hz, depth] of [[0.47, 0.0006], [5.9, 0.00002]]) {
       const lfo = ctx.createOscillator();
       lfo.frequency.value = hz;
       const amount = ctx.createGain();
@@ -737,8 +604,7 @@ export class AudioEngine {
       // carry on from now rather than rushing to catch up
       if (!this.nextTime || this.nextTime < now) this.nextTime = now + 0.06;
       while (this.nextTime < now + LOOKAHEAD) {
-        const swing = this.step % 2 === 1 ? song.swing * song.stepSec : 0;
-        this._scheduleStep(song, this.step, this.nextTime + swing);
+        this._scheduleStep(song, this.step, this.nextTime);
         this.step++;
         this.nextTime += song.stepSec;
       }
@@ -746,9 +612,10 @@ export class AudioEngine {
   }
 
   /**
-   * A track's own corner of the mixer: a bus per instrument, an echo timed to the tempo, a send
+   * A track's own corner of the mixer: a bus per instrument, an echo timed to the beat, a send
    * to the room, the tone filter the whole band plays through, and the record dust underneath.
-   * The chords, arpeggio and bass share a level that dips under each kick. The outgoing track
+   * The chords, synth line and bass share a level that dips under each kick. The synth line
+   * has its own filter, which opens and closes slowly over sixteen bars. The outgoing track
    * fades out under the new one.
    */
   _openTrack(song) {
@@ -765,29 +632,27 @@ export class AudioEngine {
       f.Q.value = q;
       return f;
     };
+    const level = (amount, to) => {
+      const g = ctx.createGain();
+      g.gain.value = amount;
+      g.connect(to);
+      return g;
+    };
     const tone = lowpass(song.tape, 0.5);
     tone.connect(out);
-    const duck = ctx.createGain();
-    duck.connect(tone);
+    const duck = level(1, tone);
 
-    const wet = ctx.createGain();
-    wet.gain.value = song.room;
     const wetCut = lowpass(3200);
-    wet.connect(wetCut);
     wetCut.connect(this.reverb);
+    const wet = level(song.room, wetCut);
 
     const delay = ctx.createDelay(1);
-    delay.delayTime.value = Math.min(0.95, song.stepSec * 1.5);
+    delay.delayTime.value = Math.min(0.95, song.stepSec * (song.echoSteps || 2));
     const damp = lowpass(1900);
-    const feedback = ctx.createGain();
-    feedback.gain.value = 0.36;
     delay.connect(damp);
-    damp.connect(feedback);
-    feedback.connect(delay);
+    damp.connect(level(0.36, delay));
     damp.connect(tone);
-    const echo = ctx.createGain();
-    echo.gain.value = song.echo;
-    echo.connect(delay);
+    const echo = level(song.echo, delay);
 
     const lfos = [];
     const lfo = (hz, depth, param) => {
@@ -813,43 +678,37 @@ export class AudioEngine {
       const g = ctx.createGain();
       let tail = g;
       if (cut) {
-        tail = lowpass(cut);
+        tail = typeof cut === 'number' ? lowpass(cut) : cut;
         g.connect(tail);
       }
       tail.connect(to);
-      for (const [level, send] of [[toEcho, echo], [toRoom, wet]]) {
-        if (!level) continue;
-        const amount = ctx.createGain();
-        amount.gain.value = level;
-        tail.connect(amount);
-        amount.connect(send);
-      }
+      if (toEcho) tail.connect(level(toEcho, echo));
+      if (toRoom) tail.connect(level(toRoom, wet));
       return g;
     };
 
     // The electric piano drifts slowly from side to side, as the old stereo ones do
     const keysPan = panner(0, duck);
     if (keysPan !== duck) lfo(0.19, 0.38, keysPan.pan);
-    const arp = bus(2400, 0.8, 0.5, duck);
+    const seqTone = lowpass(song.seqCut || 1500, 3);
+    lfo(1 / (128 * song.stepSec), 1300, seqTone.detune); // cents
+    const seq = bus(seqTone, 0.5, 0.3, duck);
     const perc = bus(0, 0, 0.3);
 
     const dust = ctx.createBufferSource();
     dust.buffer = this.dustBuf;
     dust.loop = true;
-    const dustLevel = ctx.createGain();
-    dustLevel.gain.value = 0.3 * (song.dust || 0);
-    dust.connect(dustLevel);
-    dustLevel.connect(out);
+    dust.connect(level(0.3 * (song.dust || 0), out));
     dust.start(now);
 
     this.track = {
-      song, out, wet, lfos, dust, dustLevel, tone, duck, arp, perc,
+      song, out, wet, lfos, dust, tone, duck, seq, perc,
       vib: lfo(4.8, 6, null), // cents, for held lead notes
-      arpL: panner(-0.45, arp),
-      arpR: panner(0.45, arp),
+      seqL: panner(-0.4, seq),
+      seqR: panner(0.4, seq),
       hat: panner(0.22, perc),
       lead: bus(song.leadCut || 3000, 1, 0.8),
-      keys: bus(2600, 0.25, 0.6, keysPan),
+      keys: bus(2600, song.keysEcho ?? 0.25, 0.6, keysPan),
       pad: bus(1400, 0, 1, duck),
       bass: bus(900, 0, 0, duck),
       kit: bus(0, 0, 0),
@@ -869,16 +728,20 @@ export class AudioEngine {
     }, 1200);
   }
 
-  /** Everything that sounds on step n of the song, placed at time t on the audio clock. */
+  /**
+   * Everything that sounds on step n of the song (an eighth note, and the sixteenth after it),
+   * placed at time t on the audio clock.
+   */
   _scheduleStep(song, n, t) {
     const tr = this.track;
     const S = song.stepSec;
+    const half = S / 2;
     const i = n % song.len;
     const pass = Math.floor(n / song.len);
-    // Each time round the tune is dressed a little differently. The first pass is spare: the
-    // arpeggio plays every other note. The second fills it in and adds a glint to the melody.
-    // Every fourth opens with the drums and bass dropped out and the tone filter closed down,
-    // opening again as the beat comes back.
+    // Each time round the tune is dressed a little differently. Every second pass adds a glint
+    // to the melody and an octave to the synth line. Every fourth opens as a breakdown: the
+    // kick, clap and bass drop out and the tone filter closes, opening again as the beat
+    // comes back. Each eight bars end with the song's fill.
     const full = pass % 2 === 1;
     const long = song.len >= 64;
     const dropLen = song.len >> 2;
@@ -889,59 +752,86 @@ export class AudioEngine {
       cut.exponentialRampToValueAtTime(640, t + 0.15);
       cut.exponentialRampToValueAtTime(song.tape, t + dropLen * S);
     }
+    const beat = i % 8;
+    const fill = (i >> 3) % 8 === 7 && !drop ? song.fill : null;
 
     const lead = song.lead[i];
-    if (lead > 0) this._lead(song, tr, lead, t, Math.min(song.leadHold[i], 4) * S * 0.96, full);
+    if (lead > 0) this._lead(song, tr, lead, t, song.leadHold[i] * S * 0.96, full);
 
     const answer = song.answers[i];
     if (answer && (song.bells || full)) this._bell(tr, answer, t, S * 3, song.leadVol * 0.38);
 
-    const arp = song.arp[i % song.arp.length];
-    if (arp > 0 && (full || drop || i % 2 === 0)) {
-      this._osc(i % 4 < 2 ? tr.arpL : tr.arpR, 'sine', arp, t, S * 1.9, song.arpVol * 2, 'pluck');
-      this._osc(tr.arp, 'triangle', arp, t, S * 0.5, song.arpVol * 0.5, 'pluck');
-    }
-
-    const chord = song.chords[i >> 2];
+    const chord = song.harmony[i >> 2];
     if (chord) {
-      if (i % 8 === 0 || (i % 4 === 0 && chord.change)) {
-        const next = song.chords[(i >> 2) + 1];
-        const steps = i % 8 === 0 && !(next && next.change) ? 8 : 4;
-        // (rolled from the bottom note up, a touch unevenly, the way a hand lands)
-        chord.notes.forEach((f, k) => {
-          const at = t + k * 0.016 + Math.random() * 0.006;
-          this._ep(tr.keys, f, at, steps * S * 0.97, song.keys * (drop ? 1.2 : 1) * (k ? 0.85 : 1));
-        });
-        if (song.pad) {
-          for (const f of chord.notes) this._osc(tr.pad, 'sine', f, t, steps * S, song.pad, 'wash');
+      // The synth line climbs the chord's own notes
+      if (song.seq) {
+        const low = song.seqBase || 60;
+        const root = low + mod12(chord.root - low);
+        for (let sub = 0; sub < 2; sub++) {
+          const k = song.seqSteps[(i * 2 + sub) % song.seqSteps.length];
+          if (!(k >= 0)) continue;
+          const m = root + chord.steps[k % chord.steps.length] + 12 * Math.floor(k / chord.steps.length);
+          const at = t + sub * half;
+          this._osc(sub ? tr.seqL : tr.seqR, song.seqWave || 'sawtooth', hzOf(m), at, half * 1.7, song.seq * 5, 'pluck');
+          if (full) this._osc(tr.seq, 'triangle', hzOf(m + 12), at, half * 1.2, song.seq * 1.6, 'pluck');
         }
-      } else if (song.comp && song.comp.includes(i % 8) && !drop) {
-        chord.notes.forEach((f, k) => this._ep(tr.keys, f, t + k * 0.012, S * 1.7, song.keys * 0.5));
       }
-    }
 
-    const bass = song.bass[i % song.bass.length];
-    if (bass > 0 && !drop) {
-      const dur = Math.min(song.bassHold[i], 4) * S * 0.92;
-      // (the triangles let small speakers, which have no real bass, still hear the line)
-      this._osc(tr.bass, 'sine', bass, t, dur, song.bassVol * 0.65, 'hold');
-      this._osc(tr.bass, 'triangle', bass, t, dur, song.bassVol * 0.4, 'hold');
-      this._osc(tr.bass, 'triangle', bass * 2, t, Math.min(dur, 0.3), song.bassVol * 0.18, 'pluck');
+      const key = song.keysSteps[i % song.keysSteps.length];
+      const held = key === 'X' || (key === '-' && i % 4 === 0 && chord.change && song.keysSteps.includes('X'));
+      if (held || key === 'x') {
+        const next = song.harmony[(i >> 2) + 1];
+        let steps = key === 'X' ? song.keysGate[i % song.keysSteps.length] : 4;
+        if (i % 4 === 0 && next && next.change) steps = Math.min(steps, 4);
+        const dur = held ? steps * S * 0.97 : S * 0.85;
+        chord.notes.forEach((f, k) => {
+          this._ep(tr.keys, f, t + k * 0.008, dur, song.keys * (held ? 1 : 1.6) * (drop ? 1.15 : 1) * (k ? 0.85 : 1));
+        });
+      }
+      if (song.pad && (beat === 0 || (i % 4 === 0 && chord.change))) {
+        const next = song.harmony[(i >> 2) + 1];
+        const steps = beat === 0 && !(next && next.change) ? 8 : 4;
+        for (const f of chord.notes) this._osc(tr.pad, 'sine', f, t, steps * S, song.pad, 'wash');
+      }
+
+      if (!drop) {
+        const low = 38 + mod12(chord.root - 38);
+        for (let sub = 0; sub < 2; sub++) {
+          const q = (i * 2 + sub) % song.bassSteps.length;
+          const tok = song.bassSteps[q];
+          if (tok === '-') continue;
+          const f = hzOf(low + (tok === 'R' ? 12 : tok === '5' ? 7 : 0));
+          const at = t + sub * half;
+          const dur = Math.min(song.bassGate[q], 12) * half * 0.9;
+          // (the triangles let small speakers, which have no real bass, still hear the line)
+          this._osc(tr.bass, 'sine', f, at, dur, song.bassVol * 0.65, 'hold');
+          this._osc(tr.bass, 'triangle', f, at, dur, song.bassVol * 0.4, 'hold');
+          this._osc(tr.bass, 'triangle', f * 2, at, Math.min(dur, 0.3), song.bassVol * 0.18, 'pluck');
+          if (song.bassSaw) this._osc(tr.bass, 'sawtooth', f, at, Math.min(dur, 0.22), song.bassVol * song.bassSaw, 'pluck');
+        }
+      }
     }
 
     const kit = song.kit[i % song.kit.length];
     if (kit) {
-      if (kit.k && !drop) this._kick(tr, t, kit.k, song);
-      // (the snare sits a hair behind the beat)
-      if (kit.s && !drop) this._snare(tr, t + 0.012, kit.s);
-      if (kit.h) this._noiseAt(tr.hat, t, 0.07, 0.11, 7200, 'highpass');
-      if (kit.t) this._rim(tr, t);
+      if (kit.k && !drop && !(fill === 'drop' && beat >= 2)) this._kick(tr, t, song.kick || 1, song);
+      if (kit.s && !drop) this._snare(tr, t, 1, song.snare);
+      if (kit.h) this._noiseAt(tr.hat, t, 0.11, 0.15, 7000, 'highpass');
+      if (kit.t) this._rim(tr, t, 1);
     }
+    if (fill === 'roll' && beat >= 4) {
+      for (let sub = 0; sub < 2; sub++) {
+        this._snare(tr, t + sub * half, 0.2 + 0.06 * ((beat - 4) * 2 + sub), song.snare, true);
+      }
+    }
+    if (fill === 'drop' && beat === 2) this._riser(tr, t, 6 * S);
+    if (long && pass % 4 === 2 && i === dropLen - 8) this._riser(tr, t, 8 * S);
     if (long && pass % 4 === 2 && i === dropLen) this._noiseAt(tr.perc, t, 0.8, 0.06, 3200, 'bandpass', 0.5);
 
     if (song.hats) {
-      const level = song.hats * (i % 2 ? 0.07 : 0.1) * (0.8 + Math.random() * 0.35) * (drop ? 0.6 : 1);
-      this._noiseAt(tr.hat, t + (Math.random() - 0.5) * 0.008, 0.028, level, 7600, 'highpass');
+      const soft = drop ? 0.6 : 1;
+      if (!(kit && kit.h)) this._noiseAt(tr.hat, t, 0.028, song.hats * 0.13 * soft, 7800, 'highpass');
+      this._noiseAt(tr.hat, t + half, 0.024, song.hats * 0.08 * soft, 7800, 'highpass');
     }
   }
 
@@ -1066,7 +956,7 @@ export class AudioEngine {
         this._osc(b, 'sine', f, t, dur, v * 0.5, 'soft', 6, vib);
         this._osc(b, 'sine', f / 2, t, dur, v * 0.22, 'soft');
     }
-    if (glint) this._osc(b, 'sine', f * 2, t, Math.max(dur, 0.3), v * 0.16, 'pluck');
+    if (glint) this._osc(b, 'sine', f * 2, t, Math.max(Math.min(dur, 0.6), 0.3), v * 0.16, 'pluck');
   }
 
   _bell(tr, f, t, dur, vol) {
@@ -1111,45 +1001,78 @@ export class AudioEngine {
     src.stop(t + dur + 0.02);
   }
 
-  /** A soft, round kick: the pitch drops at once and the body rings on underneath. */
+  /** A swell of noise that rises in pitch and level up to the moment the beat comes back. */
+  _riser(tr, t, dur) {
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 1.2;
+    filter.frequency.setValueAtTime(700, t);
+    filter.frequency.exponentialRampToValueAtTime(5200, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.09, t + dur);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.04);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(tr.perc);
+    src.start(t);
+    src.stop(t + dur + 0.06);
+  }
+
+  /** A round, firm kick: the pitch drops at once and the body rings on underneath. */
   _kick(tr, t, vel, song) {
     const ctx = this.ctx;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    osc.frequency.setValueAtTime(128, t);
-    osc.frequency.setTargetAtTime(47, t, 0.028);
+    osc.frequency.setValueAtTime(150, t);
+    osc.frequency.setTargetAtTime(48, t, 0.022);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.32 * vel, t + 0.004);
-    g.gain.setTargetAtTime(0.0001, t + 0.06, 0.075);
+    g.gain.linearRampToValueAtTime(0.25 * vel, t + 0.004);
+    g.gain.setTargetAtTime(0.0001, t + 0.05, 0.07);
     osc.connect(g);
     g.connect(tr.kit);
     osc.start(t);
-    osc.stop(t + 0.5);
+    osc.stop(t + 0.45);
     // (what a phone speaker makes of it: the knock an octave or two up)
-    this._sweep(tr.kit, 'triangle', 190, 80, t, 0.09, 0.14 * vel);
+    this._sweep(tr.kit, 'triangle', 190, 80, t, 0.09, 0.12 * vel);
     this._sweep(tr.kit, 'triangle', 800, 200, t, 0.012, 0.04 * vel);
-    // The chords, arpeggio and bass dip under each kick and swell back: the band breathes
+    // The chords, synth line and bass dip under each kick and swell back: the band breathes
     if (song.pump) {
       const level = tr.duck.gain;
-      level.setTargetAtTime(1 - song.pump * vel, t, 0.008);
+      level.setTargetAtTime(1 - song.pump * Math.min(1, vel), t, 0.008);
       level.setTargetAtTime(1, t + 0.05, song.stepSec * 0.5);
     }
   }
 
-  /** A dusty snare: mostly a low wash of noise, with a hand-clap smear on the main beats. */
-  _snare(tr, t, vel) {
-    this._noiseAt(tr.perc, t, 0.17, 0.4 * vel, 1500, 'bandpass', 0.7);
-    this._noiseAt(tr.perc, t, 0.08, 0.11 * vel, 3800, 'highpass');
-    this._sweep(tr.perc, 'triangle', 200, 135, t, 0.09, 0.24 * vel);
-    if (vel > 0.9) {
-      for (const d of [0.012, 0.024]) this._noiseAt(tr.perc, t + d, 0.02, 0.1, 1100, 'bandpass', 1.4);
+  /**
+   * The backbeat, dead on the beat. 'clap': three quick slaps and a short tail. 'snare': a
+   * short tone under a bright burst of noise. 'rim': a stick on the rim. A ghost (used for
+   * rolls) is the tail alone.
+   */
+  _snare(tr, t, vel, style = 'clap', ghost = false) {
+    if (style === 'rim') {
+      this._rim(tr, t, vel);
+    } else if (style === 'snare') {
+      this._sweep(tr.perc, 'sine', 230, 175, t, 0.1, 0.32 * vel);
+      this._noiseAt(tr.perc, t, 0.13, 0.38 * vel, 2400, 'highpass');
+      this._noiseAt(tr.perc, t, 0.06, 0.23 * vel, 1100, 'bandpass', 1);
+    } else {
+      if (!ghost) {
+        for (const d of [0, 0.008]) this._noiseAt(tr.perc, t + d, 0.012, 0.7 * vel, 1500, 'bandpass', 1.6);
+      }
+      this._noiseAt(tr.perc, t + (ghost ? 0 : 0.016), 0.15, 0.65 * vel, 1500, 'bandpass', 1.1);
+      this._noiseAt(tr.perc, t, 0.07, 0.14 * vel, 4500, 'highpass');
     }
   }
 
   /** A stick on the rim. */
-  _rim(tr, t) {
-    this._sweep(tr.perc, 'triangle', 1700, 900, t, 0.025, 0.16);
-    this._noiseAt(tr.perc, t, 0.02, 0.09, 2600, 'bandpass', 1.5);
+  _rim(tr, t, vel) {
+    this._sweep(tr.perc, 'triangle', 1700, 900, t, 0.025, 0.26 * vel);
+    this._noiseAt(tr.perc, t, 0.02, 0.14 * vel, 2600, 'bandpass', 1.5);
   }
 
   _tone(freq, dur, type = 'sine', vol = 0.14, slideTo = null, dest = 'sfx', delay = 0) {
