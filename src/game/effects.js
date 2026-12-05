@@ -6,6 +6,7 @@ import { hintText } from '../hints.js';
 import { buildElementShot, particleMotion, particleColors } from '../pixel/fx.js';
 import { getBasicMat } from '../gpuPool.js';
 import { createPixelShadow, buildProjectileSprite, particleGeometry } from '../pixel/sprites.js';
+import { PROPS } from './props.js';
 
 const PARTICLE_GEO = particleGeometry();
 
@@ -210,13 +211,8 @@ export const effectsMethods = {
       for (const wp of this.props) {
         if (pr.orbit) break;
         if (Math.hypot(wp.x - pr.x, wp.z - pr.z) < 1.2 && Math.abs(wp.y + 0.8 - pr.y) < 1.5) {
-          if (wp.type === 'switch' || (wp.type === 'conduit' && pr.chargesConduit)) {
-            this._activateProp(wp);
-            hit = true;
-          } else if (wp.type === 'pylon' && wp.cooldown <= 0) {
-            this._activatePylon(wp);
-            hit = true;
-          }
+          const piece = PROPS[wp.type];
+          if (piece && piece.shot && piece.shot(this, wp, pr)) hit = true;
         }
       }
 

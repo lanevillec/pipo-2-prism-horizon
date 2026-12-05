@@ -5,16 +5,20 @@
 //   http://127.0.0.1:4175/?dev=courses           every air course reaches its crown
 //   http://127.0.0.1:4175/?dev=gates             open ground past every gate
 //   http://127.0.0.1:4175/?dev=audio             every track's level, balance and clipping
-//   http://127.0.0.1:4175/?dev=trace             play fingerprints; &save=1 records them,
-//                                                 a later run compares against the record
-//   http://127.0.0.1:4175/?dev=quick             gates, courses, trace and audio in one go
+//   http://127.0.0.1:4175/?dev=quick             gates, courses and audio in one go
+// Fingerprints, for proving a refactor changed nothing: run with &save=1 before the change to
+// record them, and without it afterwards to compare.
+//   http://127.0.0.1:4175/?dev=trace             how each stage plays
+//   http://127.0.0.1:4175/?dev=powers            what every evolution's buttons do
+//   http://127.0.0.1:4175/?dev=pixels            what each stage looks like
+//   http://127.0.0.1:4175/?dev=prints            all three
 // Options: &budget=900 (seconds per stage for routes), &frames=360 (per part for trace).
 // Results appear in the panel, in `window.__dev`, and in localStorage under `pipo2-dev-<name>`
 // (so another tab on the same port can read them). See docs/testing.md.
 import { LEVELS } from '../levels3d.js';
 import { CONST } from '../constants.js';
 
-const state = { name: '', rows: [], failures: [], done: false, error: null };
+const state = { name: '', rows: [], failures: [], done: false, error: null, finishedAt: '' };
 window.__dev = state;
 
 let panel = null;
@@ -46,6 +50,22 @@ function row(key, ok, text, data) {
   if (!ok) state.failures.push(key);
   say(`${ok ? 'ok  ' : 'FAIL'} ${key}  ${text}`);
   localStorage.setItem(`pipo2-dev-${state.name}`, JSON.stringify(state));
+}
+
+/** Records a set of fingerprints (&save=1), or compares it with the set recorded earlier. */
+function fingerprint(kind, now, q) {
+  const KEY = `pipo2-dev-${kind}-record`;
+  const count = Object.keys(now).length;
+  if (q.get('save')) {
+    localStorage.setItem(KEY, JSON.stringify(now));
+    row(kind, true, `recorded ${count} fingerprints`, { now });
+    return;
+  }
+  const before = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (!before) { row(kind, false, 'nothing recorded to compare with: run it with &save=1 before the change', { now }); return; }
+  const changed = Object.keys(now).filter((k) => now[k] !== before[k]);
+  for (const k of changed) row(`${kind} ${k}`, false, `${before[k]} -> ${now[k]}`, {});
+  if (!changed.length) row(kind, true, `all ${count} fingerprints match the record`, {});
 }
 
 const CHECKS = {
@@ -89,23 +109,27 @@ const CHECKS = {
       row(`audio ${name}`, ok, `rms ${r.rmsDb} dB, peak ${r.peakDb} dB, clipped ${r.clipped}, bass share ${r.bassShare}`, r);
     }
   },
+  // The three fingerprints: how each stage plays, what each evolution's buttons do, what is drawn
   async trace(game, q) {
     const { traceAll } = await import('./trace.js');
-    const now = traceAll(game, Number(q.get('frames')) || 360);
-    const KEY = 'pipo2-dev-trace-record';
-    if (q.get('save')) {
-      localStorage.setItem(KEY, JSON.stringify(now));
-      row('trace', true, `recorded ${Object.keys(now).length} stage fingerprints`, { now });
-      return;
-    }
-    const before = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (!before) { row('trace', true, `no record to compare with (add &save=1 first): ${JSON.stringify(now)}`, { now }); return; }
-    for (const k of Object.keys(now)) row(`trace ${k}`, now[k] === before[k], now[k] === before[k] ? now[k] : `${before[k]} -> ${now[k]}`, {});
+    fingerprint('trace', traceAll(game, Number(q.get('frames')) || 360), q);
+  },
+  async powers(game, q) {
+    const { tracePowers } = await import('./trace.js');
+    fingerprint('powers', tracePowers(game), q);
+  },
+  async pixels(game, q) {
+    const { tracePixels } = await import('./trace.js');
+    fingerprint('pixels', tracePixels(game), q);
+  },
+  async prints(game, q) {
+    await CHECKS.trace(game, q);
+    await CHECKS.powers(game, q);
+    await CHECKS.pixels(game, q);
   },
   async quick(game, q) {
     await CHECKS.gates(game, q);
     await CHECKS.courses(game, q);
-    await CHECKS.trace(game, q);
     await CHECKS.audio(game, q);
   },
 };
@@ -134,6 +158,7 @@ export async function run(game, name) {
     say('ERROR ' + state.error);
   }
   state.done = true;
+  state.finishedAt = new Date().toLocaleTimeString();
   localStorage.setItem(`pipo2-dev-${name}`, JSON.stringify(state));
   say(state.error ? 'stopped on an error' : state.failures.length ? `DONE: ${state.failures.length} failed` : 'DONE: all passed');
   say('Reload without ?dev= to play.');

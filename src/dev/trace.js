@@ -89,8 +89,8 @@ export function traceStage(game, index, frames = 360) {
   return hash.toString(16).padStart(8, '0');
 }
 
-/** One fingerprint per stage. The game's cosmetic and persistent hooks are stubbed first. */
-export function traceAll(game, frames = 360) {
+/** Stubs everything cosmetic or persistent, so a trace touches neither the save nor the speakers. */
+function quiet(game) {
   const g = game;
   const noop = () => {};
   g.saveGame = noop;
@@ -101,7 +101,130 @@ export function traceAll(game, frames = 360) {
   g.ui.updateHud = noop;
   g.ui.showToast = noop;
   g.ui.startDialogue = (lines, done) => { if (done) done(); };
+}
+
+/** One fingerprint per stage. */
+export function traceAll(game, frames = 360) {
+  quiet(game);
   const out = {};
-  LEVELS.forEach((lvl, i) => { out[lvl.name.slice(0, 3)] = traceStage(g, i, frames); });
+  LEVELS.forEach((lvl, i) => { out[lvl.name.slice(0, 3)] = traceStage(game, i, frames); });
+  return out;
+}
+
+/**
+ * One fingerprint per evolution: its button labels, then the Power, the Apex Skill and the
+ * Pulse cast on the ground and in the air beside the first enemies of a stage.
+ */
+export function tracePowers(game, stage = 1) {
+  const g = game;
+  quiet(g);
+  const out = {};
+  const realRandom = Math.random;
+  for (const id of EVO_IDS) {
+    Math.random = seeded(4242);
+    let hash = 0x811c9dc5;
+    const fold = (v) => {
+      hash ^= Math.round(v * 1000) | 0;
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    };
+    try {
+      g.progress = g._createFreshProgress();
+      g.progress.evoId = id;
+      g.progress.level = 40;
+      g.time = 0;
+      g._rebuildPlayerRig();
+      g.loadStage(stage, false);
+      const input = g.input;
+      const p = g.player;
+      for (const s of [g.getPowerLabel(), g.getApexLabel(), g.getPowerShortLabel(), g.getApexShortLabel()]) {
+        for (let i = 0; i < s.length; i++) fold(s.charCodeAt(i));
+      }
+      fold(g.hasEvoPower() ? 1 : 0); fold(g.hasApexSkill() ? 1 : 0);
+      // Stand Pipo next to the nearest enemy, so the casts have something to hit
+      const foe = g.enemies.slice().sort((a, b) => a.x - b.x)[0];
+      if (foe) { p.x = foe.x - 2.5; p.y = foe.y + 0.2; p.z = foe.z; }
+      input.joyX = 1;
+      for (let f = 0; f < 200; f++) {
+        if (f === 6 || f === 120) input.actionJustPressed.power = true;
+        if (f === 50 || f === 160) input.actionJustPressed.apex = true;
+        if (f === 90) input.actionJustPressed.pulse = true;
+        if (f === 110) { input.actionJustPressed.jump = true; input.actionHeld.jump = true; }
+        if (f === 30) input.joyX = 0;
+        g.mode = 'playing';
+        g.hitStop = 0;
+        p.energy = g.getMaxEnergy();
+        g.update(1 / 60);
+        fold(p.x); fold(p.y); fold(p.z); fold(p.hp); fold(p.vy);
+        fold(p.dashTimer); fold(p.phaseTimer); fold(p.aegisTimer); fold(p.powerCd); fold(p.apexCd);
+        for (const e of g.enemies) { fold(e.x); fold(e.z); fold(e.hp || 0); fold(e.dead ? 1 : 0); }
+        for (const s of g.projectiles) { fold(s.x); fold(s.y); fold(s.z); }
+        fold(g.projectiles.length); fold(g.particles.length); fold(g.shockwaves.length); fold(g.strikes.length);
+        fold(g.screenShake); fold(g.progress.xp);
+      }
+      input.clearAll();
+    } finally {
+      Math.random = realRandom;
+    }
+    out[id] = hash.toString(16).padStart(8, '0');
+  }
+  return out;
+}
+
+/**
+ * One fingerprint per stage of what is drawn: the stage is loaded, played for a moment at three
+ * places, and the rendered pixels (world and backdrop) are folded into a number. Catches changes
+ * to art, palettes, sprites and scenery. The numbers depend on the window size, so record and
+ * compare in the same tab without resizing it.
+ */
+export function tracePixels(game) {
+  const g = game;
+  quiet(g);
+  const out = {};
+  const realRandom = Math.random;
+  const gl = g.renderer.getContext();
+  LEVELS.forEach((lvl, index) => {
+    Math.random = seeded(900 + index);
+    let hash = 0x811c9dc5;
+    const foldBytes = (bytes) => {
+      for (let i = 0; i < bytes.length; i += 1) {
+        hash ^= bytes[i];
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+      }
+    };
+    try {
+      g.progress = g._createFreshProgress();
+      g.progress.evoId = EVO_IDS[(index * 7 + 1) % EVO_IDS.length];
+      g.time = 0;
+      g._rebuildPlayerRig();
+      g.loadStage(index, false);
+      const p = g.player;
+      const ground = lvl.blocks.filter((b) => b.kind === 'island' || b.kind === 'ice');
+      const endX = Math.max(...lvl.blocks.map((b) => b.x + b.w / 2));
+      for (const part of [0, 0.35, 0.7]) {
+        if (part > 0) {
+          const want = endX * part;
+          const b = ground.reduce((best, c) => (Math.abs(c.x - want) < Math.abs(best.x - want) ? c : best), ground[0]);
+          p.x = b.x; p.y = b.y + b.h / 2 + 0.5; p.z = b.z;
+          p.vx = 0; p.vy = 0; p.vz = 0;
+          g.camLook.set(p.x + 2, p.y * 0.85 + 2.8, p.z * 0.6);
+        }
+        p.hp = g.getMaxHp();
+        for (let f = 0; f < 24; f++) { g.mode = 'playing'; g.update(1 / 60); }
+        // Draw one real frame and read it straight back
+        delete g._renderFrame;
+        g._renderFrame();
+        const w = gl.drawingBufferWidth;
+        const h = gl.drawingBufferHeight;
+        const px = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        foldBytes(px);
+        foldBytes(g.bgCtx.getImageData(0, 0, g.bgCanvas.width, g.bgCanvas.height).data);
+        g._renderFrame = () => {};
+      }
+    } finally {
+      Math.random = realRandom;
+    }
+    out[lvl.name.slice(0, 3)] = hash.toString(16).padStart(8, '0');
+  });
   return out;
 }

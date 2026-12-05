@@ -1,9 +1,328 @@
 // What the action buttons do: the Pulse, the evolution Power, the ground slam, and the Apex Skill.
-// These are methods of Game3D (see ../game3d.js): `this` is the game.
+//
+// Each Power and Apex Skill is one entry in a table below: the ability flag that grants it (set
+// on a form in evolutions.js), its button labels, and what casting it does. To add or change
+// one, edit its entry; nothing else needs to know about it. See docs/how-to.md.
 import { CONST } from '../constants.js';
 import { fxPalette } from '../pixel/fx.js';
+import { PROPS } from './props.js';
 
+// ---------------------------------------------------------------------------------------------
+// Powers. `cast(g, c)` gets the game and the cast: { p: player, evo, ab: its abilities,
+// el: element, fx, fz: the facing direction }. Energy and cooldown are already paid.
+// ---------------------------------------------------------------------------------------------
+
+/** The opening every dash Power shares; a form that can also blink passes through things. */
+function startDash(g, { p, evo, ab, el, fx, fz }) {
+  p.dashTimer = 0.24;
+  p.dashDx = fx;
+  p.dashDz = fz;
+  if (ab.phaseBlink || ab.shadowRend) p.phaseTimer = 0.34;
+  g.audio.play('dash');
+  g.fx.burst(el, p.x, p.y + 0.5, p.z, { life: 0.34 });
+  g.spawnShockwave(p.x, p.y + 0.05, p.z, evo.accent, 2.4, false, el);
+  g.spawnBurst(p.x, p.y + 0.5, p.z, evo.accent, 14, el);
+}
+
+/**
+ * In priority order: a form holding several of these flags gets the first one listed.
+ * `label` and `short` are text, or a function of the form's abilities.
+ */
+export const POWERS = [
+  {
+    id: 'shadowRend', label: 'Shadow Rend', short: 'REND',
+    cast(g, c) {
+      const { p, fx, fz } = c;
+      startDash(g, c);
+      g.spawnPlayerProjectile(p.x, p.y + 0.6, p.z, fx * 15, 0, fz * 15, '#ff3868', g.rollDamage(1.4, true), { homing: true });
+      g.gainEnergy(10);
+    },
+  },
+  {
+    id: 'cometDash', label: 'Comet Dash', short: 'COMET',
+    cast(g, c) {
+      const { p } = c;
+      startDash(g, c);
+      for (let i = -1; i <= 1; i++) {
+        const a = p.yaw + i * 0.35;
+        g.spawnPlayerProjectile(p.x, p.y + 0.6, p.z, Math.sin(a) * 11, 4.5, Math.cos(a) * 11, '#ff7e38', g.rollDamage(1.0), { gravity: 16, chargesConduit: true });
+      }
+    },
+  },
+  {
+    id: 'voltDash', label: 'Volt Dash', short: 'DASH',
+    cast(g, c) {
+      const { p, fx, fz } = c;
+      startDash(g, c);
+      // Volt Dash charges nearby conduits!
+      g.spawnPlayerProjectile(p.x, p.y + 0.6, p.z, fx * 14, 0, fz * 14, '#ffe14d', g.rollDamage(1.2), { chargesConduit: true, life: 0.45 });
+    },
+  },
+  {
+    // The leap; the landing is `_finishSlam`
+    id: 'crystalSlam', label: (ab) => (ab.quakeSlam ? 'Quake Slam' : 'Crystal Slam'), short: 'SLAM',
+    cast(g, { p, evo, el }) {
+      if (p.onGround) {
+        p.vy = 11.5;
+        p.onGround = false;
+      }
+      p.slamActive = true;
+      g.audio.play('dash');
+      g.spawnShockwave(p.x, p.y + 0.05, p.z, evo.accent, 2.0, false, el);
+      g.spawnBurst(p.x, p.y + 0.3, p.z, evo.accent, 10, el);
+    },
+  },
+  {
+    id: 'phaseBlink', label: 'Phase Blink', short: 'BLINK',
+    cast(g, { p, el, fx, fz }) {
+      p.phaseTimer = 0.42;
+      p.dashTimer = 0.16;
+      p.dashDx = fx;
+      p.dashDz = fz;
+      g.audio.play('dash');
+      g.fx.burst(el, p.x, p.y + 0.5, p.z, { life: 0.34 });
+      g.spawnBurst(p.x, p.y + 0.5, p.z, '#c57dff', 14, el);
+    },
+  },
+  {
+    id: 'cryoLance', label: 'Cryo Lance', short: 'LANCE',
+    cast(g, { p, el, fx, fz }) {
+      g.audio.play('shoot');
+      g.fx.burst(el, p.x + fx * 0.9, p.y + 0.65, p.z + fz * 0.9, { size: 48, life: 0.28 });
+      g.spawnBurst(p.x + fx * 0.6, p.y + 0.6, p.z + fz * 0.6, '#8cf2ff', 10, el);
+      g.spawnPlayerProjectile(p.x + fx * 0.6, p.y + 0.65, p.z + fz * 0.6, fx * 16, 0, fz * 16, '#8cf2ff', g.rollDamage(1.35, true), { chill: true, splits: true });
+    },
+  },
+  {
+    id: 'nectarPop', label: 'Nectar Pop', short: 'POP',
+    cast(g, { p, el }) {
+      p.vy = g.getJumpVel() * 1.18;
+      p.onGround = false;
+      g.audio.play('bounce');
+      g.fx.pillar(el, p.x, p.y, p.z - 0.05, { life: 0.75 });
+      g.spawnBurst(p.x, p.y + 0.3, p.z, '#ff96c5', 18, el);
+      g.spawnShockwave(p.x, p.y + 0.05, p.z, '#ff96c5', 3.4, false, el);
+    },
+  },
+  {
+    id: 'aquaWave', label: 'Aqua Wave', short: 'WAVE',
+    cast(g, { p, el, fx, fz }) {
+      g.audio.play('pulse');
+      g.fx.burst(el, p.x + fx * 0.9, p.y + 0.5, p.z + fz * 0.9, { size: 48, life: 0.3 });
+      g.spawnShockwave(p.x, p.y + 0.05, p.z, '#33b8ff', 2.2, false, el);
+      g.spawnBurst(p.x + fx * 0.6, p.y + 0.5, p.z + fz * 0.6, '#33b8ff', 12, el);
+      g.spawnPlayerProjectile(p.x + fx * 0.6, p.y + 0.5, p.z + fz * 0.6, fx * 13, 0, fz * 13, '#33b8ff', g.rollDamage(1.25), { radius: 0.55 });
+      p.vx += fx * 5;
+      p.vz += fz * 5;
+    },
+  },
+  {
+    // A fan of wind tears out ahead of Pipo along the ground, cutting through everything in
+    // its path, while the updraft under him throws him skyward
+    id: 'galeGust', label: 'Updraft Gust', short: 'GUST',
+    cast(g, { p, el, fx, fz }) {
+      const gy = p.y + 0.6;
+      const struck = new Set();
+      for (const s of [-0.34, 0, 0.34]) {
+        const a = p.yaw + s;
+        g.spawnPlayerProjectile(p.x + Math.sin(a) * 0.5, gy, p.z + Math.cos(a) * 0.5, Math.sin(a) * 15, 0, Math.cos(a) * 15, '#8cf2ff',
+          g.rollDamage(1.3, true), { radius: 0.8, life: 0.6, pierce: true, hitSet: struck, slow: 2.0 });
+      }
+      for (let i = 1; i <= 3; i++) {
+        g.fx.pillar(el, p.x + fx * i * 2.6, p.y, p.z + fz * i * 2.6, { life: 0.5, delay: 0.03 + i * 0.07 });
+      }
+      p.vy = g.getJumpVel() * 1.15;
+      p.onGround = false;
+      g.audio.play('bounce');
+      g.fx.pillar(el, p.x, p.y, p.z - 0.05, { life: 0.7 });
+      g.spawnBurst(p.x, p.y + 0.4, p.z, '#8cf2ff', 16, el);
+      g.spawnShockwave(p.x, p.y + 0.05, p.z, '#8cf2ff', 4.2, false, el);
+      // Clear nearby enemy projectiles!
+      for (const ep of g.enemyProjectiles) {
+        if (Math.hypot(ep.x - p.x, ep.z - p.z) < 5.0) ep.life = 0;
+      }
+    },
+  },
+  {
+    id: 'holySmite', label: 'Radiant Smite', short: 'SMITE',
+    cast(g, { p, el, fx, fz }) {
+      g.audio.play('pylon');
+      const tx = p.x + fx * 4.2;
+      const tz = p.z + fz * 4.2;
+      g.fx.pillar(el, tx, p.y, tz, { life: 0.75 });
+      g.spawnShockwave(tx, p.y + 0.05, tz, '#ffe866', 3.6, false, el);
+      g.spawnBurst(tx, p.y + 1.2, tz, '#fff6c4', 18, el);
+      g.screenShake = Math.max(g.screenShake, 0.2);
+      g.hitStop = 0.04;
+      let hit = false;
+      for (const e of g.enemies) {
+        if (!e.dead && Math.hypot(e.x - tx, e.z - tz) < 3.6) {
+          g._hitEnemy(e, g.rollDamage(1.5));
+          hit = true;
+        }
+      }
+      if (g.boss && g.boss.active && Math.hypot(g.boss.x - tx, g.boss.z - tz) < 3.6 + g.boss.radius) {
+        g.boss.takeDamage(g.rollDamage(1.5, true), g);
+        hit = true;
+      }
+      if (hit) g.gainEnergy(10);
+    },
+  },
+];
+
+// ---------------------------------------------------------------------------------------------
+// Apex Skills. The cast also carries `crown(count, radius, delay)`: a ring of element pillars
+// around Pipo. The shared opening (freeze, flash, shake, burst) has already played.
+// ---------------------------------------------------------------------------------------------
+
+/** A ring of shots thrown outward from Pipo. */
+function shotRing(g, { p }, count, speed, color, mult, opts, height = 0.8, turn = p.yaw) {
+  for (let i = 0; i < count; i++) {
+    const a = turn + (i / count) * Math.PI * 2;
+    g.spawnPlayerProjectile(p.x, p.y + height, p.z, Math.sin(a) * speed, 0, Math.cos(a) * speed, color, g.rollDamage(mult, true), opts);
+  }
+}
+
+/** The eight-shot burst the frost, water and flame lines share. */
+function burstRing(g, c, color, chill) {
+  g.audio.play('shoot');
+  c.crown(8, 3.0);
+  shotRing(g, c, 8, 12, color, 1.2, { chill }, 0.75);
+}
+
+export const APEX_SKILLS = [
+  {
+    id: 'aegisShell', label: 'Aegis Shell', short: 'AEGIS',
+    cast(g, { p, crown }) {
+      p.aegisTimer = 4.2;
+      g.audio.play('evolve');
+      crown(6, 1.7);
+    },
+  },
+  {
+    id: 'sanctuaryWave', label: 'Sanctuary', short: 'SANCT',
+    cast(g, { p, crown }) {
+      p.hp = Math.min(g.getMaxHp(), p.hp + 1);
+      g.audio.play('evolve');
+      crown(5, 2.6);
+      crown(7, 5.2, 0.22);
+      for (const ep of g.enemyProjectiles) ep.life = 0;
+      g.strikes.length = 0;
+      for (const e of g.enemies) {
+        if (!e.dead && Math.hypot(e.x - p.x, e.z - p.z) < 6.0) g._hitEnemy(e, g.rollDamage(1.5));
+      }
+      if (g.boss && g.boss.active && Math.hypot(g.boss.x - p.x, g.boss.z - p.z) < 6.5) {
+        g.boss.takeDamage(g.rollDamage(1.6, true), g);
+      }
+    },
+  },
+  {
+    id: 'sunburstBloom', label: 'Sunburst', short: 'BLOOM',
+    cast(g, c) {
+      const { p, crown } = c;
+      p.hp = Math.min(g.getMaxHp(), p.hp + 1);
+      g.audio.play('berry');
+      crown(5, 2.4);
+      shotRing(g, c, 5, 11, '#ff96d5', 1.15, { homing: true }, 0.8, 0);
+    },
+  },
+  {
+    id: 'starNova', label: 'Star Nova', short: 'NOVA',
+    cast(g, c) {
+      g.audio.play('shoot');
+      c.crown(5, 2.8);
+      shotRing(g, c, 5, 12, '#c57dff', 1.25, { homing: true }, 0.8, 0);
+    },
+  },
+  {
+    id: 'abyssalRift', label: 'Abyssal Rift', short: 'RIFT',
+    cast(g, c) {
+      g.audio.play('bossRoar');
+      c.crown(6, 2.6);
+      shotRing(g, c, 6, 13, '#ff2e63', 1.35, { homing: true });
+    },
+  },
+  {
+    id: 'arcBolt',
+    label: (ab) => (ab.tripleBolt ? 'Triple Arc' : 'Arc Bolt'),
+    short: (ab) => (ab.tripleBolt ? '3xBOLT' : 'BOLT'),
+    cast(g, { p, ab, el, fx, fz, crown }) {
+      g.audio.play('shoot');
+      crown(5, 2.2);
+      // Lightning walks out ahead of the bolts
+      for (let i = 1; i <= 4; i++) {
+        g.fx.pillar(el, p.x + fx * i * 1.9, p.y, p.z + fz * i * 1.9, { life: 0.55, delay: 0.04 + i * 0.05 });
+      }
+      const spread = ab.tripleBolt ? [-0.28, 0, 0.28] : [0];
+      for (const s of spread) {
+        const a = p.yaw + s;
+        g.spawnPlayerProjectile(p.x, p.y + 0.7, p.z, Math.sin(a) * 18, 0, Math.cos(a) * 18, '#ffe14d', g.rollDamage(1.45, true), { chargesConduit: true });
+      }
+    },
+  },
+  {
+    // The storm stays with Pipo: cyclones circle him, sweeping in and out, and everything they
+    // touch is cut again and again until they blow out. Enemy shots that meet one are gone.
+    id: 'tempestBlades', label: 'Tempest', short: 'STORM',
+    cast(g, { p, evo, crown }) {
+      g.audio.play('shoot');
+      crown(6, 2.6);
+      const count = evo.tier >= 4 ? 5 : 4;
+      for (let i = 0; i < count; i++) {
+        g.spawnPlayerProjectile(p.x, p.y + 0.7, p.z, 0, 0, 0, '#8cf2d8', g.rollDamage(0.7, true), {
+          radius: 0.75, life: CONST.STORM_TIME, pierce: true,
+          orbit: { a: p.yaw + (i / count) * Math.PI * 2, spin: 5.2, t: 0 },
+        });
+      }
+    },
+  },
+  { id: 'blizzardRing', label: 'Blizzard', short: 'FROST', cast: (g, c) => burstRing(g, c, '#8cf2ff', true) },
+  { id: 'maelstrom', label: 'Maelstrom', short: 'VORTEX', cast: (g, c) => burstRing(g, c, '#33b8ff', false) },
+  { id: 'solarFlare', label: 'Solar Flare', short: 'FLARE', cast: (g, c) => burstRing(g, c, '#ff6e42', false) },
+];
+
+const pick = (table, ab) => table.find((s) => ab[s.id]) || null;
+const text = (v, ab) => (typeof v === 'function' ? v(ab) : v);
+
+// These are methods of Game3D (see ../game3d.js): `this` is the game.
 export const powersMethods = {
+  /** The Power and Apex Skill of the current form, or null if it has none. */
+  getPower() {
+    return pick(POWERS, this.getEvo().abilities);
+  },
+
+  getApex() {
+    return pick(APEX_SKILLS, this.getEvo().abilities);
+  },
+
+  hasEvoPower() {
+    return !!this.getPower();
+  },
+
+  hasApexSkill() {
+    return !!this.getApex();
+  },
+
+  getPowerLabel() {
+    const s = this.getPower();
+    return s ? text(s.label, this.getEvo().abilities) : 'Power';
+  },
+
+  getApexLabel() {
+    const s = this.getApex();
+    return s ? text(s.label, this.getEvo().abilities) : 'Apex';
+  },
+
+  getPowerShortLabel() {
+    const s = this.getPower();
+    return s ? text(s.short, this.getEvo().abilities) : 'POWER';
+  },
+
+  getApexShortLabel() {
+    const s = this.getApex();
+    return s ? text(s.short, this.getEvo().abilities) : 'APEX';
+  },
+
   _doPulse(isFree = false) {
     const p = this.player;
     const evo = this.getEvo();
@@ -50,9 +369,8 @@ export const powersMethods = {
     for (const pr of this.props) {
       const d = Math.hypot(pr.x - p.x, pr.z - p.z);
       if (d < radius + 0.9 && Math.abs(pr.y - p.y) < 2.2) {
-        if (pr.type === 'switch' || pr.type === 'conduit') this._activateProp(pr);
-        if (pr.type === 'resonator' && !pr.active) this._tryResonator(pr);
-        if (pr.type === 'pylon' && pr.cooldown <= 0) this._activatePylon(pr);
+        const piece = PROPS[pr.type];
+        if (piece && piece.pulse) piece.pulse(this, pr);
       }
     }
 
@@ -86,125 +404,18 @@ export const powersMethods = {
   },
 
   _doEvoPower(cdMult) {
+    const power = this.getPower();
+    if (!power) return;
     const p = this.player;
     const evo = this.getEvo();
-    const ab = evo.abilities;
     if (!this.spendEnergy(16)) {
       this.showToast('Not enough Energy!');
       return;
     }
-
-    const fx = Math.sin(p.yaw);
-    const fz = Math.cos(p.yaw);
     p.powerCd = 0.72 * cdMult;
-    const el = this.getElement();
     p.squashX = 1.25;
     p.squashY = 0.8;
-
-    if (ab.shadowRend || ab.voltDash || ab.cometDash) {
-      p.dashTimer = 0.24;
-      p.dashDx = fx;
-      p.dashDz = fz;
-      if (ab.phaseBlink || ab.shadowRend) p.phaseTimer = 0.34;
-      this.audio.play('dash');
-      this.fx.burst(el, p.x, p.y + 0.5, p.z, { life: 0.34 });
-      this.spawnShockwave(p.x, p.y + 0.05, p.z, evo.accent, 2.4, false, el);
-      this.spawnBurst(p.x, p.y + 0.5, p.z, evo.accent, 14, el);
-
-      if (ab.shadowRend) {
-        this.spawnPlayerProjectile(p.x, p.y + 0.6, p.z, fx * 15, 0, fz * 15, '#ff3868', this.rollDamage(1.4, true), { homing: true });
-        this.gainEnergy(10);
-      } else if (ab.cometDash) {
-        for (let i = -1; i <= 1; i++) {
-          const a = p.yaw + i * 0.35;
-          this.spawnPlayerProjectile(p.x, p.y + 0.6, p.z, Math.sin(a) * 11, 4.5, Math.cos(a) * 11, '#ff7e38', this.rollDamage(1.0), { gravity: 16, chargesConduit: true });
-        }
-      } else {
-        // Volt Dash charges nearby conduits!
-        this.spawnPlayerProjectile(p.x, p.y + 0.6, p.z, fx * 14, 0, fz * 14, '#ffe14d', this.rollDamage(1.2), { chargesConduit: true, life: 0.45 });
-      }
-    } else if (ab.crystalSlam) {
-      if (p.onGround) {
-        p.vy = 11.5;
-        p.onGround = false;
-      }
-      p.slamActive = true;
-      this.audio.play('dash');
-      this.spawnShockwave(p.x, p.y + 0.05, p.z, evo.accent, 2.0, false, el);
-      this.spawnBurst(p.x, p.y + 0.3, p.z, evo.accent, 10, el);
-    } else if (ab.phaseBlink) {
-      p.phaseTimer = 0.42;
-      p.dashTimer = 0.16;
-      p.dashDx = fx;
-      p.dashDz = fz;
-      this.audio.play('dash');
-      this.fx.burst(el, p.x, p.y + 0.5, p.z, { life: 0.34 });
-      this.spawnBurst(p.x, p.y + 0.5, p.z, '#c57dff', 14, el);
-    } else if (ab.cryoLance) {
-      this.audio.play('shoot');
-      this.fx.burst(el, p.x + fx * 0.9, p.y + 0.65, p.z + fz * 0.9, { size: 48, life: 0.28 });
-      this.spawnBurst(p.x + fx * 0.6, p.y + 0.6, p.z + fz * 0.6, '#8cf2ff', 10, el);
-      this.spawnPlayerProjectile(p.x + fx * 0.6, p.y + 0.65, p.z + fz * 0.6, fx * 16, 0, fz * 16, '#8cf2ff', this.rollDamage(1.35, true), { chill: true, splits: true });
-    } else if (ab.nectarPop) {
-      p.vy = this.getJumpVel() * 1.18;
-      p.onGround = false;
-      this.audio.play('bounce');
-      this.fx.pillar(el, p.x, p.y, p.z - 0.05, { life: 0.75 });
-      this.spawnBurst(p.x, p.y + 0.3, p.z, '#ff96c5', 18, el);
-      this.spawnShockwave(p.x, p.y + 0.05, p.z, '#ff96c5', 3.4, false, el);
-    } else if (ab.aquaWave) {
-      this.audio.play('pulse');
-      this.fx.burst(el, p.x + fx * 0.9, p.y + 0.5, p.z + fz * 0.9, { size: 48, life: 0.3 });
-      this.spawnShockwave(p.x, p.y + 0.05, p.z, '#33b8ff', 2.2, false, el);
-      this.spawnBurst(p.x + fx * 0.6, p.y + 0.5, p.z + fz * 0.6, '#33b8ff', 12, el);
-      this.spawnPlayerProjectile(p.x + fx * 0.6, p.y + 0.5, p.z + fz * 0.6, fx * 13, 0, fz * 13, '#33b8ff', this.rollDamage(1.25), { radius: 0.55 });
-      p.vx += fx * 5;
-      p.vz += fz * 5;
-    } else if (ab.galeGust) {
-      // A fan of wind tears out ahead of Pipo along the ground, cutting through everything in
-      // its path, while the updraft under him throws him skyward
-      const gy = p.y + 0.6;
-      const struck = new Set();
-      for (const s of [-0.34, 0, 0.34]) {
-        const a = p.yaw + s;
-        this.spawnPlayerProjectile(p.x + Math.sin(a) * 0.5, gy, p.z + Math.cos(a) * 0.5, Math.sin(a) * 15, 0, Math.cos(a) * 15, '#8cf2ff',
-          this.rollDamage(1.3, true), { radius: 0.8, life: 0.6, pierce: true, hitSet: struck, slow: 2.0 });
-      }
-      for (let i = 1; i <= 3; i++) {
-        this.fx.pillar(el, p.x + fx * i * 2.6, p.y, p.z + fz * i * 2.6, { life: 0.5, delay: 0.03 + i * 0.07 });
-      }
-      p.vy = this.getJumpVel() * 1.15;
-      p.onGround = false;
-      this.audio.play('bounce');
-      this.fx.pillar(el, p.x, p.y, p.z - 0.05, { life: 0.7 });
-      this.spawnBurst(p.x, p.y + 0.4, p.z, '#8cf2ff', 16, el);
-      this.spawnShockwave(p.x, p.y + 0.05, p.z, '#8cf2ff', 4.2, false, el);
-      // Clear nearby enemy projectiles!
-      for (const ep of this.enemyProjectiles) {
-        if (Math.hypot(ep.x - p.x, ep.z - p.z) < 5.0) ep.life = 0;
-      }
-    } else if (ab.holySmite) {
-      this.audio.play('pylon');
-      const tx = p.x + fx * 4.2;
-      const tz = p.z + fz * 4.2;
-      this.fx.pillar(el, tx, p.y, tz, { life: 0.75 });
-      this.spawnShockwave(tx, p.y + 0.05, tz, '#ffe866', 3.6, false, el);
-      this.spawnBurst(tx, p.y + 1.2, tz, '#fff6c4', 18, el);
-      this.screenShake = Math.max(this.screenShake, 0.2);
-      this.hitStop = 0.04;
-      let hit = false;
-      for (const e of this.enemies) {
-        if (!e.dead && Math.hypot(e.x - tx, e.z - tz) < 3.6) {
-          this._hitEnemy(e, this.rollDamage(1.5));
-          hit = true;
-        }
-      }
-      if (this.boss && this.boss.active && Math.hypot(this.boss.x - tx, this.boss.z - tz) < 3.6 + this.boss.radius) {
-        this.boss.takeDamage(this.rollDamage(1.5, true), this);
-        hit = true;
-      }
-      if (hit) this.gainEnergy(10);
-    }
+    power.cast(this, { p, evo, ab: evo.abilities, el: this.getElement(), fx: Math.sin(p.yaw), fz: Math.cos(p.yaw) });
   },
 
   _finishSlam() {
@@ -243,16 +454,15 @@ export const powersMethods = {
   },
 
   _doApexSkill(cdMult) {
+    const apex = this.getApex();
+    if (!apex) return;
     const p = this.player;
     const evo = this.getEvo();
-    const ab = evo.abilities;
     if (!this.spendEnergy(28)) {
       this.showToast('Not enough Energy for Apex Skill!');
       return;
     }
     p.apexCd = 1.6 * cdMult;
-    const fx = Math.sin(p.yaw);
-    const fz = Math.cos(p.yaw);
 
     // Every Apex Skill opens the same way: the world holds its breath, then the element erupts
     const el = this.getElement();
@@ -271,81 +481,6 @@ export const powersMethods = {
         this.fx.pillar(el, p.x + Math.sin(a) * radius, p.y, p.z + Math.cos(a) * radius, { life: 0.8, delay: delay0 + i * 0.03 });
       }
     };
-
-    if (ab.aegisShell) {
-      p.aegisTimer = 4.2;
-      this.audio.play('evolve');
-      crown(6, 1.7);
-    } else if (ab.sanctuaryWave) {
-      p.hp = Math.min(this.getMaxHp(), p.hp + 1);
-      this.audio.play('evolve');
-      crown(5, 2.6);
-      crown(7, 5.2, 0.22);
-      for (const ep of this.enemyProjectiles) ep.life = 0;
-      this.strikes.length = 0;
-      for (const e of this.enemies) {
-        if (!e.dead && Math.hypot(e.x - p.x, e.z - p.z) < 6.0) this._hitEnemy(e, this.rollDamage(1.5));
-      }
-      if (this.boss && this.boss.active && Math.hypot(this.boss.x - p.x, this.boss.z - p.z) < 6.5) {
-        this.boss.takeDamage(this.rollDamage(1.6, true), this);
-      }
-    } else if (ab.sunburstBloom) {
-      p.hp = Math.min(this.getMaxHp(), p.hp + 1);
-      this.audio.play('berry');
-      crown(5, 2.4);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        this.spawnPlayerProjectile(p.x, p.y + 0.8, p.z, Math.sin(a) * 11, 0, Math.cos(a) * 11, '#ff96d5', this.rollDamage(1.15, true), { homing: true });
-      }
-    } else if (ab.starNova) {
-      this.audio.play('shoot');
-      crown(5, 2.8);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        this.spawnPlayerProjectile(p.x, p.y + 0.8, p.z, Math.sin(a) * 12, 0, Math.cos(a) * 12, '#c57dff', this.rollDamage(1.25, true), { homing: true });
-      }
-    } else if (ab.abyssalRift) {
-      this.audio.play('bossRoar');
-      crown(6, 2.6);
-      for (let i = 0; i < 6; i++) {
-        const a = p.yaw + (i / 6) * Math.PI * 2;
-        this.spawnPlayerProjectile(p.x, p.y + 0.8, p.z, Math.sin(a) * 13, 0, Math.cos(a) * 13, '#ff2e63', this.rollDamage(1.35, true), { homing: true });
-      }
-    } else if (ab.arcBolt || ab.tripleBolt) {
-      this.audio.play('shoot');
-      crown(5, 2.2);
-      // Lightning walks out ahead of the bolts
-      for (let i = 1; i <= 4; i++) {
-        this.fx.pillar(el, p.x + fx * i * 1.9, p.y, p.z + fz * i * 1.9, { life: 0.55, delay: 0.04 + i * 0.05 });
-      }
-      const spread = ab.tripleBolt ? [-0.28, 0, 0.28] : [0];
-      for (const s of spread) {
-        const a = p.yaw + s;
-        this.spawnPlayerProjectile(p.x, p.y + 0.7, p.z, Math.sin(a) * 18, 0, Math.cos(a) * 18, '#ffe14d', this.rollDamage(1.45, true), { chargesConduit: true });
-      }
-    } else if (ab.tempestBlades) {
-      // The storm stays with Pipo: cyclones circle him, sweeping in and out, and everything they
-      // touch is cut again and again until they blow out. Enemy shots that meet one are gone.
-      this.audio.play('shoot');
-      crown(6, 2.6);
-      const count = evo.tier >= 4 ? 5 : 4;
-      for (let i = 0; i < count; i++) {
-        this.spawnPlayerProjectile(p.x, p.y + 0.7, p.z, 0, 0, 0, '#8cf2d8', this.rollDamage(0.7, true), {
-          radius: 0.75, life: CONST.STORM_TIME, pierce: true,
-          orbit: { a: p.yaw + (i / count) * Math.PI * 2, spin: 5.2, t: 0 },
-        });
-      }
-    } else if (ab.blizzardRing || ab.maelstrom || ab.solarFlare) {
-      this.audio.play('shoot');
-      crown(8, 3.0);
-      const count = 8;
-      const col = ab.blizzardRing ? '#8cf2ff' : ab.maelstrom ? '#33b8ff' : '#ff6e42';
-      for (let i = 0; i < count; i++) {
-        const a = p.yaw + (i / count) * Math.PI * 2;
-        this.spawnPlayerProjectile(p.x, p.y + 0.75, p.z, Math.sin(a) * 12, 0, Math.cos(a) * 12, col, this.rollDamage(1.2, true), { chill: !!ab.blizzardRing });
-      }
-    } else {
-      this.spawnPlayerProjectile(p.x, p.y + 0.7, p.z, fx * 15, 0, fz * 15, evo.accent, this.rollDamage(1.4, true), { homing: true });
-    }
+    apex.cast(this, { p, evo, ab: evo.abilities, el, fx: Math.sin(p.yaw), fz: Math.cos(p.yaw), crown });
   },
 };
