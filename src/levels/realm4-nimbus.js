@@ -1,0 +1,103 @@
+// AREA 4: NIMBUS ARCHIPELAGO (Stages 4-1 to 4-3) — 10 Shards Total (Tier 4 needs 10)
+import { isl, plat, mov, gateBarrier, dewLine } from './builders.js';
+
+export const REALM_4 = [
+  {
+    id: 9, area: 4, name: '4-1: Cloudwalk Causeway', biome: 'nimbus',
+    spawn: [0, 0.2, 0], voidY: -10,
+    hint: 'Soar through Golden Boost Rings across the sunset sky-islands and unlock the Sky-Arch Gate!',
+    blocks: [
+      isl(0, 0, 0, 8.2, 8.0),
+      isl(14.5, 2.0, -2.0, 8.5, 7.4),
+      isl(29.0, 3.8, 2.0, 9.5, 8.4),
+      plat(37.4, 4.8, 0, 4.2, 4.2, 'crumble'),
+      isl(46.8, 4.8, 0, 11.0, 9.2),
+      ...gateBarrier(51.8, 4.8, 0, 4.8, 'gate_a', 4.6, 5.2),
+      plat(57.5, 5.2, 0, 4.0, 4.0, 'crumble'),
+      isl(65.5, 5.4, 0, 9.0, 8.4),
+    ],
+    entities: [
+      { type: 'boost_ring', x: 6.5, y: 2.0, z: -0.8, vx: 13, vy: 9.5, vz: -1.8 },
+      ...dewLine(8, 2.5, -1.0, 14.5, 2.0, -2.0, 4),
+      { type: 'enemy', kind: 'popper', x: 15.5, y: 2.0, z: -2.0, range: 2.0 },
+      { type: 'shard', x: 14.5, y: 3.2, z: -4.6 },
+      { type: 'boost_ring', x: 21.2, y: 3.8, z: 0, vx: 13, vy: 9.5, vz: 2.8 },
+      { type: 'checkpoint', x: 27.8, y: 3.8, z: 2.0 },
+      { type: 'enemy', kind: 'drone', x: 29.8, y: 3.8, z: 1.5, range: 2.8 },
+      { type: 'shard', x: 29.0, y: 5.0, z: 4.8 },
+      { type: 'berry', x: 43.5, y: 5.6, z: 3.0 },
+      { type: 'enemy', kind: 'jelly', x: 46.8, y: 6.4, z: -1.5, range: 2.8 },
+      { type: 'crate', x: 45.0, y: 4.8, z: 2.4 },
+      { type: 'plate', x: 49.0, y: 4.8, z: 2.4, channel: 'a' },
+      { type: 'shard', x: 46.8, y: 6.0, z: 3.6 },
+      { type: 'shard', x: 64.0, y: 6.6, z: -2.6 },
+      { type: 'portal', x: 68.4, y: 5.4, z: 0 },
+    ],
+    landmarks: [
+      { kind: 'windmill', x: -2.8, y: 0, z: -2.8, rotY: 0.3 },
+      { kind: 'arch', x: 14.5, y: 2.0, z: -2.0, span: 4.2, height: 3.5 },
+      { kind: 'windmill', x: 51.8, y: 4.8, z: -3.4, rotY: -0.3 },
+    ],
+  },
+
+  {
+    id: 10, area: 4, name: '4-2: Astral Observatory', biome: 'nimbus',
+    spawn: [0, 0.2, 0], voidY: -10,
+    hint: 'Ascend the floating Observatory tiers, unlock the Dual Gates, and reach the Grand Tier 4 Altar!',
+    blocks: [
+      isl(0, 0, 0, 9.0, 8.0),
+      mov(8.8, 0.4, 0, 4.2, 4.2, 6.0, 2.4, 0, 2.6),
+      isl(20.8, 2.8, 0, 11.2, 10.0),
+      // Upper balcony with Relic!
+      plat(20.8, 6.2, -6.6, 6.0, 4.6),
+      ...gateBarrier(26.0, 2.8, 0, 5.0, 'gate_key', 5.0, 5.2),
+      isl(35.0, 3.4, 0, 11.0, 9.4),
+      ...gateBarrier(40.0, 3.4, 0, 4.8, 'gate_a', 4.7, 5.2),
+      plat(45.8, 3.8, 0, 4.0, 4.0, 'crumble'),
+      isl(53.5, 4.2, 0, 9.6, 8.6),
+    ],
+    entities: [
+      ...dewLine(2, 0, 0, 18.5, 2.8, 0, 5),
+      { type: 'bounce', x: 20.8, y: 2.8, z: -3.4 },
+      { type: 'relic', x: 20.8, y: 7.3, z: -6.6 },
+      { type: 'shard', x: 18.8, y: 7.3, z: -6.6 },
+      { type: 'enemy', kind: 'beetle', x: 20.8, y: 2.8, z: 2.2, range: 2.8 },
+      { type: 'checkpoint', x: 23.4, y: 2.8, z: 0 },
+      { type: 'crate', x: 33.4, y: 3.4, z: 2.2 },
+      { type: 'plate', x: 37.4, y: 3.4, z: 2.2, channel: 'a' },
+      { type: 'enemy', kind: 'drone', x: 35.5, y: 3.4, z: -2.8, range: 2.0 },
+      { type: 'shard', x: 35.0, y: 4.5, z: 3.4 },
+      { type: 'berry', x: 32.5, y: 4.2, z: 3.0 },
+      { type: 'shard', x: 52.0, y: 5.4, z: -2.8 },
+      { type: 'altar', x: 53.0, y: 4.2, z: 2.6, tier: 4 },
+      { type: 'portal', x: 56.6, y: 4.2, z: 0 },
+    ],
+  },
+
+  {
+    id: 11, area: 4, name: '4-3: Skycrown Arena', biome: 'nimbus',
+    spawn: [0, 0.2, 0], voidY: -10,
+    hint: 'Soar up to Skycrown Peak—Vex awaits for Rival Clash II!',
+    blocks: [
+      isl(0, 0, 0, 8.0, 7.2),
+      isl(14.5, 2.2, 0, 8.6, 8.2),
+      plat(23.2, 2.8, 0, 4.0, 4.0, 'crumble'),
+      // Rival Clash II Arena!
+      isl(38.5, 3.0, 0, 18.5, 16.0),
+    ],
+    entities: [
+      { type: 'boost_ring', x: 6.5, y: 2.0, z: 0, vx: 13, vy: 9.5, vz: 0 },
+      ...dewLine(8, 2.4, 0, 15, 2.2, 0, 4),
+      { type: 'enemy', kind: 'drone', x: 14.5, y: 2.2, z: -1.8, range: 2.6 },
+      { type: 'shard', x: 14.5, y: 3.4, z: 2.8 },
+      { type: 'berry', x: 16.2, y: 3.0, z: -2.4 },
+      { type: 'checkpoint', x: 17.5, y: 2.2, z: 0 },
+      { type: 'boost_ring', x: 26.8, y: 4.2, z: 0, vx: 12, vy: 8.5, vz: 0 },
+      { type: 'altar', x: 31.8, y: 3.0, z: 5.8, tier: 4 },
+      { type: 'shard', x: 38.5, y: 4.2, z: -6.2 },
+      { type: 'shard', x: 43.0, y: 4.2, z: 5.8 },
+      { type: 'portal', x: 46.2, y: 3.0, z: 0, lockedByBoss: true },
+    ],
+    boss: { kind: 'vex_mid2', x: 40.5, y: 4.0, z: 0, center: [38.5, 3.0, 0], radius: 7.8 },
+  },
+];

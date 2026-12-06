@@ -25,7 +25,7 @@ function faceMaterial(tex, translucent = false) {
  * Sizes are whole pixels, so every face maps 1:1 onto the screen.
  * Returns a snapped group whose origin is the box centre (or bottom centre with originBottom).
  */
-export function assembleBox({ wPx, hPx, dz, front, top, left, head = 0, ext = 0, leftExt = 0, translucent = false, originBottom = false }) {
+function assembleBox({ wPx, hPx, dz, front, top, left, head = 0, ext = 0, leftExt = 0, translucent = false, originBottom = false }) {
   const W = wPx / PPU;
   const H = hPx / PPU;
   const inner = new THREE.Group();

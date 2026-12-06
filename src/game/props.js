@@ -1,7 +1,7 @@
 // Crates and every interactive stage piece: pickups, switches, plates, launchers, checkpoints, the portal.
 import { CONST } from '../constants.js';
 import { ELEMENTS } from '../evolutions.js';
-import { LEVELS } from '../levels3d.js';
+import { LEVELS } from '../levels/index.js';
 
 // ---------------------------------------------------------------------------------------------
 // Stage pieces, by the entity `type` used in the level data. Each entry may have:
@@ -375,7 +375,7 @@ export const PROPS = {
   },
 };
 
-// These are methods of Game3D (see ../game3d.js): `this` is the game.
+// These are methods of Game3D (see game3d.js): `this` is the game.
 export const propsMethods = {
   resetCrates() {
     for (const c of this.crates) {

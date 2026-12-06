@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { EVOLUTIONS, ELEMENTS, getVexForm } from './evolutions.js';
-import { buildBlobSprite, buildGuardianSprite, createPixelShadow, applySnap } from './pixel/sprites.js';
+import { EVOLUTIONS, ELEMENTS, getVexForm } from '../evolutions.js';
+import { buildBlobSprite, buildGuardianSprite, createPixelShadow, applySnap } from '../pixel/sprites.js';
 
 // --- Vex's signature attacks, one per element ---------------------------------------------------
 // Built from three pieces: telegraphed ground strikes, shots, and shockwave rings to jump.

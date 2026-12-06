@@ -1,8 +1,8 @@
 import './style.css';
 import { InputManager } from './input.js';
-import { AudioEngine } from './audio.js';
+import { AudioEngine } from './audio/engine.js';
 import { UIManager } from './ui.js';
-import { Game3D } from './game3d.js';
+import { Game3D } from './game/game3d.js';
 
 window.addEventListener('DOMContentLoaded', () => {
   const mount = document.getElementById('canvas-mount');

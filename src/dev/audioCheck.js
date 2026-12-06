@@ -1,7 +1,9 @@
 // Dev tool: renders a soundtrack offline (faster than real time, no speakers needed) and
 // reports its levels, so the mix can be checked without listening.
 //   const a = await import('/src/dev/audioCheck.js'); await a.checkAll()
-import { AudioEngine, SOUNDTRACKS, prepareSong } from '../audio.js';
+import { AudioEngine } from '../audio/engine.js';
+import { SOUNDTRACKS } from '../audio/songs.js';
+import { prepareSong } from '../audio/arrange.js';
 
 const db = (v) => +(20 * Math.log10(Math.max(v, 1e-9))).toFixed(1);
 

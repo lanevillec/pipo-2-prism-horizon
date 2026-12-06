@@ -8,7 +8,7 @@
 // changes the numbers, so this is for refactors only.
 //   const t = await import('/src/dev/trace.js'); t.traceAll(window.__PIPO2_GAME__)
 // It reloads stages and stubs the save, so reload the page afterwards.
-import { LEVELS } from '../levels3d.js';
+import { LEVELS } from '../levels/index.js';
 import { EVOLUTIONS } from '../evolutions.js';
 
 /** A small seeded generator (mulberry32). */

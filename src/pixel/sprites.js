@@ -118,7 +118,7 @@ export function releaseSharedSprites() {
 // Sprite animation runs at a pixel-art frame rate, not the display's. Every redraw is a texture
 // upload, which is cheap on a desktop and expensive on a phone, so sprites step ANIM_HZ times a
 // second and take turns doing it instead of all uploading on every frame.
-export const ANIM_HZ = 20;
+const ANIM_HZ = 20;
 
 export function tickSharedSprites(time) {
   let i = 0;

@@ -16,9 +16,6 @@ export const ELEMENTS = {
   shadow: { name: 'Shadow', opposite: 'holy', c: '#7a34c9', hi: '#ff2957', lo: '#1c0a2e', alt: '#c880ff' },
 };
 
-export function oppositeOf(element) {
-  return ELEMENTS[element] ? ELEMENTS[element].opposite : 'shadow';
-}
 function ab(overrides) {
   return Object.assign(
     {
@@ -629,7 +626,7 @@ export const EVOLUTIONS = {
 // stage; after that each tier opens when its realm is reached (`unlockStage` is the first stage of
 // that realm), so nobody outruns the story by hoarding and nobody is locked out by a slow start.
 // Realm 6 is played at full Apex power.
-export const TIER_PACING = {
+const TIER_PACING = {
   1: { reqLevel: 2, costShards: 2, unlockStage: 0, maxHp: 1, maxDmg: 1, maxSpeed: 10, maxJump: 6 },
   2: { reqLevel: 4, costShards: 8, unlockStage: 3, maxHp: 2, maxDmg: 2, maxSpeed: 14, maxJump: 8 },
   3: { reqLevel: 6, costShards: 10, unlockStage: 6, maxHp: 2, maxDmg: 2, maxSpeed: 16, maxJump: 9 },
@@ -792,7 +789,7 @@ const VEX_OPPOSITE_PATHS = {
   },
 };
 
-export function getVexTierForContext(pipoTier, stageIndex) {
+function getVexTierForContext(pipoTier, stageIndex) {
   const stageTier = stageIndex <= 2 ? 0 : stageIndex <= 5 ? 1 : stageIndex <= 8 ? 2 : stageIndex <= 11 ? 3 : stageIndex <= 14 ? 4 : 5;
   if (stageIndex <= 2 && pipoTier === 0) return 0;
   return Math.max(1, Math.min(5, Math.max(pipoTier, stageTier)));

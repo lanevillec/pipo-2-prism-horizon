@@ -28,7 +28,7 @@ function startDash(g, { p, evo, ab, el, fx, fz }) {
  * In priority order: a form holding several of these flags gets the first one listed.
  * `label` and `short` are text, or a function of the form's abilities.
  */
-export const POWERS = [
+const POWERS = [
   {
     id: 'shadowRend', label: 'Shadow Rend', short: 'REND',
     cast(g, c) {
@@ -190,7 +190,7 @@ function burstRing(g, c, color, chill) {
   shotRing(g, c, 8, 12, color, 1.2, { chill }, 0.75);
 }
 
-export const APEX_SKILLS = [
+const APEX_SKILLS = [
   {
     id: 'aegisShell', label: 'Aegis Shell', short: 'AEGIS',
     cast(g, { p, crown }) {
@@ -284,7 +284,7 @@ export const APEX_SKILLS = [
 const pick = (table, ab) => table.find((s) => ab[s.id]) || null;
 const text = (v, ab) => (typeof v === 'function' ? v(ab) : v);
 
-// These are methods of Game3D (see ../game3d.js): `this` is the game.
+// These are methods of Game3D (see game3d.js): `this` is the game.
 export const powersMethods = {
   /** The Power and Apex Skill of the current form, or null if it has none. */
   getPower() {

@@ -1,5 +1,5 @@
 // Everything that helps the player read depth in the oblique view: drop shadows, deck shadows, the landing ring and arc, the lock-on frame, and walls that fade when Pipo is behind them.
-// These are methods of Game3D (see ../game3d.js): `this` is the game.
+// These are methods of Game3D (see game3d.js): `this` is the game.
 import { CONST } from '../constants.js';
 import { LOCK_INSET, createDeckShadow } from '../pixel/sprites.js';
 import { isDeck } from './shared.js';

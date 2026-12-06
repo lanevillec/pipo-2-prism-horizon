@@ -4,7 +4,7 @@
 //   const c = await import('/src/dev/courseCheck.js'); console.table(c.checkAll(window.__PIPO2_GAME__))
 // `lazy` waits a quarter of a second on each wall before kicking, like a slow thumb.
 // It reloads stages and drops the save hook, so reload the page afterwards.
-import { LEVELS } from '../levels3d.js';
+import { LEVELS } from '../levels/index.js';
 
 export function runCourse(game, s, lazy = false) {
   const g = game;

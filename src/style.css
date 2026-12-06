@@ -925,15 +925,6 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   gap: 9px;
 }
 
-.evo-swatch {
-  width: 30px;
-  height: 30px;
-  border-radius: 50% 50% 44% 44%;
-  flex: 0 0 30px;
-  border: 2px solid rgba(255, 255, 255, 0.65);
-  box-shadow: inset -4px -5px 8px rgba(0, 0, 0, 0.35), 0 0 10px rgba(255, 255, 255, 0.22);
-}
-
 .evo-name {
   font-size: 13.5px;
   font-weight: 900;

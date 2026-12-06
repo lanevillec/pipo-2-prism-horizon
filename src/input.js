@@ -205,13 +205,6 @@ export class InputManager {
     return { x, z, mag: Math.min(1, len) };
   }
 
-  getCameraNudge() {
-    let n = 0;
-    if (this.keys.KeyQ) n -= 1;
-    if (this.keys.KeyO) n += 1;
-    return n;
-  }
-
   consumeAction(action) {
     const v = !!this.actionJustPressed[action];
     this.actionJustPressed[action] = false;

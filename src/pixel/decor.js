@@ -415,7 +415,7 @@ const DECOR_SETS = {
   sanctum: { tall: ['pillar', 'prismSpire', 'brazier'], small: ['rune', 'rune', 'cinder'] },
 };
 
-export function buildDecor(kind, artKey, variant = 0) {
+function buildDecor(kind, artKey, variant = 0) {
   const spec = DECOR[kind];
   if (!spec) return null;
   const v = variant % spec.variants;

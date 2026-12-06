@@ -1,6 +1,6 @@
 import { hintText } from './hints.js';
 import { EVOLUTIONS, ELEMENTS, UPGRADES, TIER_PERKS, getVexForm, getVexRoadmap, xpForLevel } from './evolutions.js';
-import { AREAS, LEVELS } from './levels3d.js';
+import { AREAS, LEVELS } from './levels/index.js';
 import { drawBlobAvatar, drawSpeakerPortrait, drawVictoryDuo } from './avatars.js';
 
 export class UIManager {

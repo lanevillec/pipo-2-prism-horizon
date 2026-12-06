@@ -2,8 +2,6 @@ import * as THREE from 'three';
 
 // Shared GPU Material & Geometry Pool to prevent per-frame/per-prop allocations on mobile WebGL
 const basicCache = new Map();
-const stdCache = new Map();
-
 export function getBasicMat(color, opacity = 1, side = THREE.FrontSide) {
   const key = `${color}_${opacity.toFixed(2)}_${side}`;
   let mat = basicCache.get(key);
@@ -17,25 +15,6 @@ export function getBasicMat(color, opacity = 1, side = THREE.FrontSide) {
     });
     mat.userData.shared = true;
     basicCache.set(key, mat);
-  }
-  return mat;
-}
-
-export function getStdMat(color, roughness = 0.5, metalness = 0.05, emissive = '#000000', emissiveIntensity = 0, opacity = 1) {
-  const key = `${color}_${roughness}_${metalness}_${emissive}_${emissiveIntensity}_${opacity}`;
-  let mat = stdCache.get(key);
-  if (!mat) {
-    mat = new THREE.MeshStandardMaterial({
-      color,
-      roughness,
-      metalness,
-      emissive,
-      emissiveIntensity,
-      transparent: opacity < 1,
-      opacity,
-    });
-    mat.userData.shared = true;
-    stdCache.set(key, mat);
   }
   return mat;
 }

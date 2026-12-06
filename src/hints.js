@@ -2,7 +2,7 @@
 // touch screen have no keys, so for them the tags are taken out and the few phrases that are
 // about pressing something are reworded.
 
-export const isTouchMode = () => document.body.classList.contains('touch-mode');
+const isTouchMode = () => document.body.classList.contains('touch-mode');
 
 export function hintText(text) {
   if (typeof text !== 'string' || !isTouchMode()) return text;

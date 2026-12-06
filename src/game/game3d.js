@@ -1,23 +1,23 @@
 import * as THREE from 'three';
-import { CONST } from './constants.js';
-import { hintText } from './hints.js';
-import { FxLayer } from './pixel/fx.js';
-import { PPU, computeInternalSize, applyOblique, aimCamera, snapTarget, screenY } from './pixel/view.js';
-import { ART_BIOMES, BG_HEIGHT } from './pixel/palette.js';
-import { drawBackground } from './pixel/pixelArt.js';
+import { CONST } from '../constants.js';
+import { hintText } from '../hints.js';
+import { FxLayer } from '../pixel/fx.js';
+import { PPU, computeInternalSize, applyOblique, aimCamera, snapTarget, screenY } from '../pixel/view.js';
+import { ART_BIOMES, BG_HEIGHT } from '../pixel/palette.js';
+import { drawBackground } from '../pixel/pixelArt.js';
 import {
   createPixelShadow, createLandingMarker, createPlumbDot, createArcDot, createLockCorner, applySnap,
   tickSharedSprites,
-} from './pixel/sprites.js';
-import { drawHorizonBackdrop, drawOpenBackdrop } from './pixel/backdrop.js';
-import { progressMethods } from './game/progress.js';
-import { stageMethods } from './game/stage.js';
-import { playerMethods } from './game/player.js';
-import { depthAidsMethods } from './game/depthAids.js';
-import { powersMethods } from './game/powers.js';
-import { propsMethods } from './game/props.js';
-import { enemiesMethods } from './game/enemies.js';
-import { effectsMethods } from './game/effects.js';
+} from '../pixel/sprites.js';
+import { drawHorizonBackdrop, drawOpenBackdrop } from '../pixel/backdrop.js';
+import { progressMethods } from './progress.js';
+import { stageMethods } from './stage.js';
+import { playerMethods } from './player.js';
+import { depthAidsMethods } from './depthAids.js';
+import { powersMethods } from './powers.js';
+import { propsMethods } from './props.js';
+import { enemiesMethods } from './enemies.js';
+import { effectsMethods } from './effects.js';
 
 // Rows of game pixels to aim for at each "Pixels" setting
 const TARGET_ROWS = { auto: 270, high: 340, eco: 216 };

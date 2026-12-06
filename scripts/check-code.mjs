@@ -271,12 +271,24 @@ for (const r of results) {
 const propUse = new Map();
 for (const r of results) for (const p of r.props) propUse.set(p, (propUse.get(p) || 0) + 1);
 for (const r of results) {
+  if (rel(r.file).startsWith('src/dev/')) continue;
   for (const m of r.methods) {
     if (propUse.has(m.name) || m.name === 'constructor') continue;
     // (a name that appears as a string, e.g. in a dispatch table, still counts as used)
     const quoted = new RegExp(`['"\`]${m.name}['"\`]`).test(allText);
     if (!quoted) notes.push(`${rel(r.file)}:${m.line}  method '${m.name}' is never called`);
   }
+}
+
+// Style rules for classes and ids that neither the page nor any script mentions
+const css = readFileSync(path.join(SRC, 'style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const cssNames = new Set();
+for (const block of css.split('}')) {
+  for (const m of block.split('{')[0].matchAll(/[.#]([a-zA-Z_][\w-]*)/g)) cssNames.add(m[0]);
+}
+for (const name of cssNames) {
+  const used = new RegExp(`(?<![\\w-])${name.slice(1)}(?![\\w-])`).test(allText);
+  if (!used) notes.push(`src/style.css  '${name}' is styled but never used in index.html or src/`);
 }
 
 const show = (title, list) => { if (list.length) { console.log(`\n${title} (${list.length})`); for (const l of list) console.log('  ' + l); } };

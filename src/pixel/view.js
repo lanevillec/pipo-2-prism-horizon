@@ -5,14 +5,14 @@ import * as THREE from 'three';
 //   - depth (world z) slides things up the screen and a little to the left, which shows the
 //     top and left faces of blocks without rotating or scaling any artwork
 export const PPU = 16;
-export const KX = 0.25; // screen-left shift per unit of depth, in world units of x
-export const KY = 0.5; // screen-up shift per unit of depth, in world units of y
+const KX = 0.25; // screen-left shift per unit of depth, in world units of x
+const KY = 0.5; // screen-up shift per unit of depth, in world units of y
 export const TOP_PPU = PPU * KY; // pixels per unit of depth on top faces
 export const SIDE_PPU = PPU * KX; // pixels per unit of depth on left faces
-export const CAM_DIST = 60;
+const CAM_DIST = 60;
 
 /** Screen position, in pixels from the world origin, of a world point. */
-export const screenX = (x, z) => PPU * (x + KX * z);
+const screenX = (x, z) => PPU * (x + KX * z);
 export const screenY = (y, z) => PPU * (y - KY * z);
 
 /**

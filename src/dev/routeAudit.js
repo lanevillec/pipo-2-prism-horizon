@@ -12,7 +12,7 @@
 // Limits: it assumes a crate can be pushed to a plate once both have been reached at the same
 // height, it skips enemies and boss fights, and "not reached" for a pickup only means the flood
 // did not happen to fly through it.
-import { LEVELS } from '../levels3d.js';
+import { LEVELS } from '../levels/index.js';
 import { CONST } from '../constants.js';
 
 const { GEYSER_ERUPT } = CONST;

@@ -15,7 +15,7 @@
 // Options: &budget=900 (seconds per stage for routes), &frames=360 (per part for trace).
 // Results appear in the panel, in `window.__dev`, and in localStorage under `pipo2-dev-<name>`
 // (so another tab on the same port can read them). See docs/testing.md.
-import { LEVELS } from '../levels3d.js';
+import { LEVELS } from '../levels/index.js';
 import { CONST } from '../constants.js';
 
 const state = { name: '', rows: [], failures: [], done: false, error: null, finishedAt: '' };
@@ -102,7 +102,7 @@ const CHECKS = {
   },
   async audio() {
     const { renderTrack } = await import('./audioCheck.js');
-    const { SOUNDTRACKS } = await import('../audio.js');
+    const { SOUNDTRACKS } = await import('../audio/songs.js');
     for (const name of Object.keys(SOUNDTRACKS)) {
       const r = await renderTrack(name, 18);
       const ok = r.clipped === 0 && r.peakDb < -12 && r.rmsDb > -36 && r.rmsDb < -29;

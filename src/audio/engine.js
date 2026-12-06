@@ -4,432 +4,19 @@
 // the band dipping under each kick, and the whole mix run through a tape machine (a few cents
 // of pitch drift, gentle saturation, the top end rolled off, a little record dust).
 //
-// A song is written on a grid of eighth notes, eight steps to the bar:
-//   lead      the melody, one note or rest per step
-//   chords    one chord name per half bar ('.' holds the last one), or
-//   arp       an older written arpeggio, used only to read the chords from
-// The rest of the band plays patterns over those chords, one bar long unless written longer:
-//   bassPat   sixteenths: r root, R root an octave up, 5 fifth, - rest
-//   seqPat    sixteenths: the synth line, as steps up the chord's notes (0 is the root)
-//   keysPat   eighths: X a held electric-piano chord, x a short stab
-//   drums     eighths: k kick, s clap or snare, h open hat, t rim (several may share a step)
-// The engine colours the chords with sevenths and ninths that suit the melody. Other settings:
-//   bpm       beats a minute (two steps to a beat)
-//   voice     the melody's instrument: soft, mallet, bell, flute, keys, warm or chip
-//   keys, pad, seq, hats, kick   levels of the electric piano, the held wash, the synth line,
-//             the closed hats that tick on every sixteenth, and the kick
-//   seqWave, seqBase, seqCut     the synth line's wave, lowest note (MIDI) and filter
-//   snare     'clap', 'snare' or 'rim';  fill  'roll' or 'drop' at the end of each eight bars
-//   bells     answer the melody's rests every time round, not just on alternate passes
-//   echo, echoSteps, room   level and length of the echo, and how much goes to the reverb
-//   pump      how far the band ducks under the kick
-//   tape      where the top end rolls off, in Hz;  dust  level of the record crackle
-
-const NOTE_SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-
-function noteHz(tok) {
-  if (!tok || tok === '-' || tok === '.') return 0;
-  const m = /^([A-G])([#b]?)(\d)$/.exec(tok);
-  if (!m) return 0;
-  let semi = NOTE_SEMI[m[1]];
-  if (m[2] === '#') semi += 1;
-  else if (m[2] === 'b') semi -= 1;
-  const midi = (parseInt(m[3], 10) + 1) * 12 + semi;
-  return 440 * Math.pow(2, (midi - 69) / 12);
-}
+import { SOUNDTRACKS } from './songs.js';
+import { prepareSong } from './arrange.js';
+import { hzOf, mod12 } from './notes.js';
+import { SFX } from './sfx.js';
 
 /** Overall level of the music against the sound effects. */
 const MUSIC_LEVEL = 0.34;
-
-const words = (str) => str.trim().split(/\s+/).filter((w) => w !== '|');
-const parseSeq = (str) => words(str).map(noteHz);
-
-export const SOUNDTRACKS = {
-  // TITLE: Prism Horizon Dawn. The main theme, slow and wide, before the day starts.
-  title: {
-    bpm: 104, voice: 'soft', leadVol: 0.13, leadCut: 2600, bells: true,
-    keys: 0.11, keysPat: 'X - - - - - - -', pad: 0.035,
-    seq: 0.03, seqPat: '0 - 2 - 4 - 2 - 3 - 2 - 4 - 2 -', seqWave: 'triangle', seqBase: 60, seqCut: 1800,
-    bassVol: 0.16, bassPat: 'r - - - - - - - - - - - - - - -',
-    drums: 'k - - - kt - - -', hats: 0.3, kick: 0.7,
-    echo: 0.36, echoSteps: 2, room: 0.55, pump: 0.3, tape: 6000, dust: 0.6,
-    lead: parseSeq(`
-      E5 - G5 - C6 - B5 G5   A5 - G5 E5 D5 - E5 -
-      F5 - A5 - G5 - E5 C5   D5 - - - - - - -
-      E5 - G5 - C6 - D6 C6   B5 - G5 A5 G5 - E5 -
-      F5 - A5 G5 E5 - D5 -   C5 - - - - - - -
-    `),
-    arp: parseSeq(`
-      C5 E5 G5 C6 G5 E5 C5 E5  A4 C5 E5 A5 E5 C5 A4 C5
-      F4 A4 C5 F5 C5 E5 G5 C6  G4 B4 D5 G5 D5 B4 G4 B4
-      C5 E5 G5 C6 G5 E5 C5 E5  G4 B4 D5 G5 C5 E5 G5 C6
-      F4 A4 C5 F5 G4 B4 D5 G5  C5 E5 G5 C6 - - - -
-    `),
-  },
-
-  // AREA 1: Sunpetal Isles. Home: the main theme at a sunny bounce, bass on the off-beats.
-  sunpetal: {
-    bpm: 122, voice: 'mallet', leadVol: 0.15, leadCut: 3400,
-    keys: 0.11, keysPat: '- x - - - x - -', pad: 0.03,
-    seq: 0.034, seqPat: '0 - 2 3 - 2 4 - 0 - 2 3 - 2 5 -', seqWave: 'sawtooth', seqBase: 60, seqCut: 1500,
-    bassVol: 0.18, bassPat: '- - r - - - r - - - r - - - R -',
-    drums: 'k h ks h k h ks h', hats: 0.8, fill: 'roll',
-    echo: 0.26, echoSteps: 2, room: 0.34, pump: 0.45, tape: 7000, dust: 0.5,
-    lead: parseSeq(`
-      E5 - G5 - C6 - B5 G5   A5 - G5 E5 D5 - E5 -
-      F5 - A5 - G5 - E5 C5   D5 - E5 D5 C5 - - -
-      E5 - G5 - C6 - D6 C6   B5 - G5 A5 G5 - E5 -
-      F5 - A5 G5 E5 - D5 C5  D5 - G5 B5 C6 - - -
-      A5 - C6 - B5 - G5 -    A5 - G5 F5 E5 - C5 -
-      D5 - F5 - E5 - C5 -    D5 - E5 F5 G5 - - -
-      A5 - C6 - D6 - B5 G5   C6 - B5 A5 G5 - E5 -
-      F5 - E5 D5 E5 - G5 -   C6 - - - - - - -
-    `),
-    arp: parseSeq(`
-      C5 E5 G5 E5 C5 E5 G5 E5  A4 C5 E5 C5 A4 C5 E5 C5
-      F4 A4 C5 A4 C5 E5 G5 E5  G4 B4 D5 B4 C5 E5 G5 E5
-      C5 E5 G5 E5 C5 E5 G5 E5  G4 B4 D5 B4 C5 E5 G5 E5
-      F4 A4 C5 A4 C5 E5 G5 E5  G4 B4 D5 B4 C5 E5 G5 -
-      F4 A4 C5 A4 G4 B4 D5 B4  F4 A4 C5 A4 C5 E5 G5 E5
-      D4 F4 A4 F4 C5 E5 G5 E5  G4 B4 D5 F5 G5 D5 B4 G4
-      F4 A4 C5 A4 G4 B4 D5 B4  A4 C5 E5 C5 E4 G4 C5 G4
-      F4 A4 C5 A4 G4 B4 D5 B4  C5 E5 G5 C6 - - - -
-    `),
-  },
-
-  // AREA 2: Sunken Ruins. Dub techno in A Dorian: one long flute note at a time, answered
-  // from far off, chord stabs trailing echoes down the halls.
-  sunken: {
-    bpm: 112, voice: 'flute', leadVol: 0.12, leadCut: 2400,
-    keys: 0.12, keysPat: '- x - - - - - x', keysEcho: 0.8, pad: 0.035,
-    seq: 0.026, seqPat: '0 - - 2 - - 3 - 0 - - 2 - 4 - -', seqWave: 'triangle', seqBase: 57, seqCut: 1300,
-    bassVol: 0.17, bassPat: 'r - - - - - - - r - - - - - r -',
-    drums: 'k - kt h k - kt h', hats: 0.6, snare: 'rim', fill: 'drop',
-    echo: 0.4, echoSteps: 2, room: 0.55, pump: 0.4, tape: 6000, dust: 0.7,
-    chords: `
-      Am . Am . | D . Am . | Am . G . | D . Em .
-      C . D . | Am . Am . | C . D . | Em . Em .
-    `,
-    lead: parseSeq(`
-      A4 - - - - - - -       - - - - C5 D5 E5 -
-      F#5 - - - - - E5 D5    E5 - - - - - - -
-      A4 - - - - - - -       - - - - B4 D5 G5 -
-      F#5 - - - E5 - D5 -    B4 - - - - - - -
-      E5 - G5 - E5 - C5 -    D5 - F#5 - A5 - - -
-      G5 - E5 - C5 - A4 -    - - - - - - E5 G5
-      A5 - - - G5 - E5 -     F#5 - - - D5 - - -
-      E5 - - - - - B4 -      E5 - - - - - - -
-    `),
-  },
-
-  // AREA 3: Frostprism Glacier. Slow and glassy in E minor: a music box in half notes with
-  // wide leaps, a half-time beat, sixteenths ticking like ice.
-  glacier: {
-    bpm: 108, voice: 'bell', leadVol: 0.14, leadCut: 4200, bells: true,
-    keys: 0.09, keysPat: 'X - - - - - - -', pad: 0.045,
-    seq: 0.03, seqPat: '0 2 4 2 3 2 4 2 0 2 4 2 5 2 4 2', seqWave: 'triangle', seqBase: 64, seqCut: 2400,
-    bassVol: 0.18, bassPat: 'r - - - - - - - - - - - - - - -',
-    drums: 'k - - - t - - -', hats: 0.45, kick: 0.8,
-    echo: 0.44, echoSteps: 2, room: 0.65, pump: 0.25, tape: 7500, dust: 0.5,
-    chords: `
-      Em . Em . | C . D . | Em . Em . | C . B .
-      G . D . | Em . C . | G . D . | C . B .
-    `,
-    lead: parseSeq(`
-      B5 - - - E5 - - -      G5 - - - - - - -
-      E6 - - - C6 - - -      D6 - A5 - F#5 - D5 -
-      B5 - - - E5 - - -      G5 - - - B5 - - -
-      C6 - - - G5 - E5 -     F#5 - - - D#5 - - -
-      D6 - - - B5 - G5 -     A5 - - - F#5 - - -
-      G5 - - - E5 - B4 -     C5 - E5 - G5 - C6 -
-      D6 - - - B5 - - -      A5 - F#5 - D5 - A5 -
-      G5 - - - E5 - - -      F#5 - - - B5 - - -
-    `),
-  },
-
-  // AREA 4: Nimbus Archipelago. Uplifting in G major: long notes that climb and hang in the
-  // air, then runs up through the chords, over a rushing synth line.
-  nimbus: {
-    bpm: 128, voice: 'soft', leadVol: 0.125, leadCut: 3000,
-    keys: 0.085, keysPat: '- x - x - x - x', pad: 0.04,
-    seq: 0.036, seqPat: '0 3 2 3 1 3 2 3 0 3 2 3 1 3 2 4', seqWave: 'sawtooth', seqBase: 62, seqCut: 1700,
-    bassVol: 0.17, bassPat: '- - r - - - R - - - r - - - R -',
-    drums: 'k h ks h k h ks h', hats: 0.9, fill: 'roll',
-    echo: 0.3, echoSteps: 2, room: 0.4, pump: 0.5, tape: 7200, dust: 0.4,
-    chords: `
-      G . D . | Em . C . | G . D . | C . D .
-      Em . C . | G . D . | Em . C . | D . D .
-    `,
-    lead: parseSeq(`
-      B5 - - - - - - -       A5 - - - - - F#5 A5
-      B5 - - - - - - -       G5 - - - - - E5 G5
-      D6 - - - - - - -       A5 - - - - - D6 -
-      E6 - - - D6 - C6 -     D6 - - - - - - -
-      E5 G5 B5 G5 E6 - D6 -  C6 - G5 - E5 - G5 -
-      D5 G5 B5 G5 D6 - B5 -  A5 - F#5 - D5 - - -
-      E5 G5 B5 E6 D6 - B5 -  C6 - E6 - D6 - C6 -
-      B5 - A5 - F#5 - A5 -   D6 - - - - - - -
-    `),
-  },
-
-  // AREA 5: Moonbloom Canopy. Deep house in D Lydian: the electric piano takes the tune and
-  // plays it between the beats, landing only at the ends of its phrases.
-  moonbloom: {
-    bpm: 118, voice: 'keys', leadVol: 0.15, leadCut: 3000, bells: true,
-    keys: 0.1, keysPat: 'X - - - - - - -', pad: 0.045,
-    seq: 0.026, seqPat: '0 - 2 - 3 - 2 - 4 - 2 - 3 - 2 -', seqWave: 'triangle', seqBase: 62, seqCut: 1600,
-    bassVol: 0.18, bassPat: 'r - - - - - r - R - - - - - 5 -',
-    drums: 'k h kt h k h ks h', hats: 0.7, fill: 'drop',
-    echo: 0.36, echoSteps: 2, room: 0.5, pump: 0.4, tape: 6200, dust: 0.7,
-    chords: `
-      D . E . | D . E . | Bm . E . | A . A .
-      D . E . | F#m . F#m . | Bm . E . | D . D .
-    `,
-    lead: parseSeq(`
-      - F#5 - A5 - C#6 - -   - B5 - G#5 - E5 - -
-      - F#5 - A5 - C#6 - E6  - D6 - B5 - G#5 - -
-      - F#5 - B5 - D6 - -    - E6 - D6 - B5 - G#5
-      A5 - - - - - - -       - - - - E5 - A5 -
-      - A5 - F#5 - D5 - -    - G#5 - B5 - E6 - -
-      - C#6 - A5 - F#5 - A5  C#6 - - - - - - -
-      - D6 - B5 - F#5 - -    - E6 - D6 - B5 - G#5
-      - F#5 - A5 - D6 - -    C#6 - - - A5 - - -
-    `),
-  },
-
-  // AREA 6: Prism Citadel. Dark and driving in E minor: a machine line in straight eighths
-  // over a rolling bass, then long warning notes held above it.
-  citadel: {
-    bpm: 132, voice: 'warm', leadVol: 0.13, leadCut: 1900,
-    keys: 0.11, keysPat: 'X - - - - - - -', pad: 0.028,
-    seq: 0.024, seqPat: '0 - 0 2 - 0 3 - 0 - 0 2 - 3 2 -', seqWave: 'square', seqBase: 52, seqCut: 1100,
-    bassVol: 0.13, bassPat: '- r r r - r r r - r r r - r r R', bassSaw: 0.25,
-    drums: 'k h ks h k h ks h', hats: 0.9, snare: 'snare', kick: 1.1, fill: 'roll',
-    echo: 0.22, echoSteps: 2, room: 0.34, pump: 0.5, tape: 5400, dust: 0.6,
-    chords: `
-      Em . Em . | Em . Em . | C . C . | B . B .
-      Em . Em . | G . G . | C . C . | B . B .
-    `,
-    lead: parseSeq(`
-      E5 B4 E5 G5 F#5 B4 E5 -   E5 B4 E5 G5 A5 G5 F#5 -
-      E5 B4 E5 G5 F#5 B4 E5 -   B5 A5 G5 F#5 E5 - - -
-      E5 C5 E5 G5 F#5 C5 E5 -   E5 C5 E5 G5 A5 G5 E5 -
-      D#5 B4 D#5 F#5 A5 F#5 D#5 -  B5 - A5 - F#5 - D#5 -
-      B5 - - - - - - -          G5 - - - E5 - - -
-      D6 - - - - - - -          B5 - - - G5 - A5 -
-      C6 - - - - - - -          G5 - - - E5 - G5 -
-      F#5 - - - - - - -         D#5 - F#5 - B5 - D#6 -
-    `),
-  },
-
-  // BOSS: Rival Clash and the Prism Horizon Showdown. D minor at full tilt, an acid bass line.
-  boss: {
-    bpm: 140, voice: 'chip', leadVol: 0.1, leadCut: 2300,
-    keys: 0.09, keysPat: '- x - x - x - x', pad: 0.03,
-    seq: 0.022, seqPat: '0 2 3 2 0 2 4 2 0 2 3 2 0 3 4 3', seqWave: 'square', seqBase: 62, seqCut: 1300,
-    bassVol: 0.14, bassPat: 'r r R r r r R r r r R r r 5 R r', bassSaw: 0.35,
-    drums: 'k h ks h k h ks h', hats: 0.9, snare: 'snare', kick: 1.1, fill: 'roll',
-    echo: 0.16, echoSteps: 2, room: 0.26, pump: 0.5, tape: 5800, dust: 0.4,
-    lead: parseSeq(`
-      D5 D5 F5 E5 D5 - A5 -    G5 F5 E5 F5 D5 - A4 -
-      Bb4 Bb4 D5 C5 Bb4 - F5 - E5 D5 C#5 E5 A5 - - -
-      D5 D5 F5 G5 A5 - G5 F5   G5 A5 Bb5 A5 G5 - E5 -
-      F5 E5 D5 C#5 D5 E5 F5 G5 A5 - - - - - - -
-      D6 - C6 Bb5 A5 - G5 F5   G5 - F5 E5 F5 - D5 -
-      Bb5 - A5 G5 F5 - E5 D5   E5 - F5 G5 A5 - - -
-      D6 - C6 Bb5 A5 - Bb5 C6  D6 - A5 F5 G5 - E5 -
-      F5 - G5 A5 C#5 - E5 A5   D6 - - - - - - -
-    `),
-    arp: parseSeq(`
-      D4 F4 A4 D5 D4 F4 A4 D5  C4 E4 G4 C5 D4 F4 A4 D5
-      Bb3 D4 F4 Bb4 Bb3 D4 F4 Bb4 A3 C#4 E4 A4 A3 C#4 E4 A4
-      D4 F4 A4 D5 D4 F4 A4 D5  G3 Bb3 D4 G4 C4 E4 G4 C5
-      D4 F4 A4 D5 A3 C#4 E4 A4 A3 C#4 E4 A4 C#5 A4 E4 C#4
-      D4 F4 A4 D5 A3 D4 F4 A4  G3 Bb3 D4 G4 D4 F4 A4 D5
-      Bb3 D4 F4 Bb4 F3 A3 D4 F4 A3 C#4 E4 A4 C#5 A4 E4 C#4
-      D4 F4 A4 D5 F4 A4 D5 F5  Bb3 D4 F4 Bb4 C4 E4 G4 C5
-      D4 F4 A4 D5 A3 C#4 E4 A4 D4 F4 A4 D5 - - - -
-    `),
-  },
-
-  // VICTORY: Prism Horizon Restored. The fanfare, with the whole band behind it.
-  victory: {
-    bpm: 124, voice: 'mallet', leadVol: 0.15, leadCut: 3600, bells: true,
-    keys: 0.11, keysPat: '- x - x - x - x', pad: 0.035,
-    seq: 0.034, seqPat: '0 2 3 2 4 2 3 2 0 2 3 2 5 2 3 2', seqWave: 'sawtooth', seqBase: 60, seqCut: 1700,
-    bassVol: 0.18, bassPat: '- - r - - - r - - - r - - - R -',
-    drums: 'k h ks h k h ks h', hats: 0.8, fill: 'roll',
-    echo: 0.28, echoSteps: 2, room: 0.4, pump: 0.45, tape: 7200, dust: 0.4,
-    lead: parseSeq(`
-      C5 - E5 G5 C6 - - -    B5 - A5 G5 A5 - G5 -
-      F5 - A5 C6 B5 - G5 -   C6 - - - - - - -
-      G5 - C6 D6 E6 - D6 C6  D6 - B5 G5 C6 - - -
-      A5 - C6 B5 G5 - B5 D6  C6 - - - - - - -
-    `),
-    arp: parseSeq(`
-      C4 E4 G4 C5 E5 G5 C6 G5  G4 B4 D5 G5 F4 A4 C5 F5
-      F4 A4 C5 F5 G4 B4 D5 G5  C4 E4 G4 C5 E5 G5 C6 -
-      C4 E4 G4 C5 E5 G5 C6 G5  G4 B4 D5 G5 C4 E4 G4 C5
-      F4 A4 C5 F5 G4 B4 D5 G5  C4 E4 G4 C5 C6 - - -
-    `),
-  },
-};
 
 // How far ahead of the audio clock notes are kept scheduled, and how often the queue is topped
 // up. Notes are placed on the audio clock itself, so the beat stays steady however busy the
 // frame loop is.
 const LOOKAHEAD = 0.3;
 const PUMP_MS = 40;
-
-const midiOf = (f) => Math.round(69 + 12 * Math.log2(f / 440));
-const hzOf = (m) => 440 * Math.pow(2, (m - 69) / 12);
-const mod12 = (n) => ((n % 12) + 12) % 12;
-
-/** 'Am', 'F#m', 'Bb': the pitch classes of a major or minor triad, root first. */
-function triadOf(name) {
-  const m = /^([A-G])([#b]?)(m?)$/.exec(name);
-  if (!m) return null;
-  const root = mod12(NOTE_SEMI[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0));
-  return [root, mod12(root + (m[3] ? 3 : 4)), mod12(root + 7)];
-}
-
-/**
- * Voices one chord for the electric piano. `pcs` are the chord's pitch classes. Where they
- * make a plain triad it is coloured: a seventh and a ninth from the song's own scale, each
- * left out if it would grate against a melody note that sounds over the chord. The notes sit
- * between F3 and E4 with the ninth an octave above. Also returns the chord's root and the
- * steps above it that the bass and the synth line climb.
- */
-function voiceChord(pcs, scale, melody) {
-  const has = (pc) => pcs.includes(mod12(pc));
-  const root = pcs.find((r) => has(r + 7) && (has(r + 4) || has(r + 3))) ?? pcs.find((r) => has(r + 7));
-  const slot = (pc) => 53 + mod12(pc - 5);
-  const base = root ?? pcs[0];
-  const steps = new Set(pcs.map((pc) => mod12(pc - base)));
-  let notes = pcs.slice(0, 4).map(slot);
-  if (root !== undefined) {
-    const rubs = (c) => [...melody].some((m) => {
-      const d = mod12(m - c);
-      return d === 1 || d === 11;
-    });
-    // An arpeggio of bare fifths leaves the third open: the scale fills it in where it can
-    let third = has(root + 4) ? root + 4 : has(root + 3) ? root + 3 : null;
-    if (third === null && scale.has(mod12(root + 4)) !== scale.has(mod12(root + 3))) {
-      const c = root + (scale.has(mod12(root + 4)) ? 4 : 3);
-      if (!rubs(c)) third = c;
-    }
-    if (third !== null) steps.add(third - root);
-    const minor = third !== root + 4;
-    const fits = (c) => has(c) || (scale.has(mod12(c)) && !rubs(c));
-    const seventh = (minor ? [root + 10] : [root + 11, root + 10]).find((c) => scale.has(mod12(c)));
-    const withSeventh = seventh !== undefined && fits(seventh);
-    const withNinth = fits(root + 2);
-    notes = third === null ? [slot(root + 7)] : [slot(third), slot(root + 7)];
-    if (withSeventh) notes.push(slot(seventh));
-    if (withNinth) notes.push(slot(root + 2) + 12);
-    // The bass has the root. The keys double it only where the chord would otherwise be thin,
-    // and never right above a major seventh.
-    if (notes.length < 4 && !(withSeventh && seventh === root + 11)) notes.push(slot(root));
-  }
-  notes.sort((a, b) => a - b);
-  // (a semitone rub low in the chord is muddy: lift its lower note an octave)
-  for (let pass = 0; pass < 2; pass++) {
-    const k = notes.findIndex((n, j) => j + 1 < notes.length && notes[j + 1] - n === 1);
-    if (k < 0) break;
-    notes.push(notes.splice(k, 1)[0] + 12);
-    notes.sort((a, b) => a - b);
-  }
-  return { notes: notes.map(hzOf), root: base, steps: [...steps].sort((a, b) => a - b) };
-}
-
-/**
- * Works out what the band needs from a song as written: how long each melody note is held,
- * the voiced chord under every half bar, the patterns as lists with their note lengths, and
- * a short bell phrase to answer the melody wherever it rests for most of a bar.
- */
-function prepareSong(song) {
-  if (song.len) return song;
-  const len = song.lead.length;
-  song.len = len;
-  song.stepSec = 60 / song.bpm / 2;
-  song.leadHold = song.lead.map((f, i) => {
-    if (!(f > 0)) return 0;
-    let n = 1;
-    while (n < 8 && i + n < len && song.lead[i + n] === 0) n++;
-    return n;
-  });
-
-  // The chord under each half bar: as named, or read off the written arpeggio
-  const wins = [];
-  if (song.chords) {
-    const names = words(song.chords);
-    let last = [];
-    for (let w = 0; w * 4 < len; w++) {
-      const name = names[w % names.length];
-      if (name !== '.') last = triadOf(name) || last;
-      wins.push(last);
-    }
-  } else {
-    for (let w = 0; w * 4 < len; w++) {
-      const pcs = [];
-      for (let i = w * 4; i < w * 4 + 4; i++) {
-        const f = song.arp[i % song.arp.length];
-        if (f > 0 && !pcs.includes(midiOf(f) % 12)) pcs.push(midiOf(f) % 12);
-      }
-      wins.push(pcs);
-    }
-  }
-  const scale = new Set(wins.flat());
-  for (const f of song.lead) if (f > 0) scale.add(midiOf(f) % 12);
-
-  song.harmony = [];
-  let cur = null;
-  for (let w = 0; w < wins.length; w++) {
-    const pcs = wins[w];
-    const stays = (p) => p.length < 2 || p.every((pc) => pcs.includes(pc));
-    let change = false;
-    if (pcs.length >= 2 && !(cur && pcs.every((pc) => cur.pcs.includes(pc)))) {
-      let end = w + 1;
-      while (end < wins.length && stays(wins[end])) end++;
-      const melody = new Set();
-      for (let i = w * 4; i < end * 4 && i < len; i++) {
-        if (song.lead[i] > 0) melody.add(midiOf(song.lead[i]) % 12);
-      }
-      cur = { pcs, ...voiceChord(pcs, scale, melody) };
-      change = true;
-    }
-    song.harmony.push(cur ? { notes: cur.notes, root: cur.root, steps: cur.steps, change } : null);
-  }
-
-  // Patterns, and how long each of their notes lasts before the next one
-  const gates = (list, max) => list.map((tok, q) => {
-    if (tok === '-') return 0;
-    let n = 1;
-    while (n < max && list[(q + n) % list.length] === '-') n++;
-    return n;
-  });
-  song.bassSteps = words(song.bassPat || '-');
-  song.bassGate = gates(song.bassSteps, 16);
-  song.seqSteps = words(song.seqPat || '-').map((tok) => (tok === '-' ? -1 : parseInt(tok, 10)));
-  song.keysSteps = words(song.keysPat || 'X - - - - - - -');
-  song.keysGate = gates(song.keysSteps, 8);
-  song.kit = words(song.drums || 'k - k - k - k -').map((tok) => (tok === '-' ? null : {
-    k: tok.includes('k'), s: tok.includes('s'), h: tok.includes('h'), t: tok.includes('t'),
-  }));
-
-  song.answers = {};
-  for (let i = 0; i < len; i++) {
-    if (!(song.lead[i] > 0)) continue;
-    let rests = 0;
-    while (i + 1 + rests < len && song.lead[i + 1 + rests] === 0) rests++;
-    if (rests < 6) continue;
-    const ch = song.harmony[(i + 3) >> 2] || song.harmony[i >> 2];
-    if (!ch) continue;
-    const n = ch.notes;
-    [n[0], n[1 % n.length], n[2 % n.length]].forEach((f, k) => { song.answers[i + 3 + k] = f * 4; });
-  }
-  return song;
-}
 
 /** A burst of decaying noise for the reverb: a soft, dark room that grows duller as it dies away. */
 function makeImpulse(ctx, seconds) {
@@ -481,8 +68,6 @@ function tapeCurve() {
   for (let i = 0; i < n; i++) curve[i] = Math.tanh(1.8 * ((i / (n - 1)) * 2 - 1)) / 0.9;
   return curve;
 }
-
-export { prepareSong };
 
 export class AudioEngine {
   constructor() {
@@ -1075,7 +660,8 @@ export class AudioEngine {
     this._noiseAt(tr.perc, t, 0.02, 0.14 * vel, 2600, 'bandpass', 1.5);
   }
 
-  _tone(freq, dur, type = 'sine', vol = 0.14, slideTo = null, dest = 'sfx', delay = 0) {
+  /** One note of a sound effect: an oscillator with a fast attack that dies away, optionally sliding in pitch. */
+  tone(freq, dur, type = 'sine', vol = 0.14, slideTo = null, dest = 'sfx', delay = 0) {
     if (this.muted || !this.ctx || this.ctx.state !== 'running' || freq <= 0) return;
     try {
       const t0 = this.ctx.currentTime + delay;
@@ -1094,7 +680,8 @@ export class AudioEngine {
     } catch {}
   }
 
-  _noise(dur, vol = 0.14, delay = 0, freq = 1400, dest = 'sfx', filterType = 'bandpass') {
+  /** A burst of filtered noise for a sound effect. */
+  noise(dur, vol = 0.14, delay = 0, freq = 1400, dest = 'sfx', filterType = 'bandpass') {
     if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.noiseBuf) return;
     try {
       const t0 = this.ctx.currentTime + delay;
@@ -1114,98 +701,11 @@ export class AudioEngine {
     } catch {}
   }
 
-  play(sfx) {
+  /** Plays a sound effect by name (see sfx.js). */
+  play(name) {
     this.init();
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-    switch (sfx) {
-      case 'jump':
-        this._tone(260, 0.13, 'triangle', 0.22, 580);
-        this._tone(390, 0.09, 'sine', 0.12, 720, 'sfx', 0.02);
-        break;
-      case 'doubleJump':
-        this._tone(380, 0.12, 'triangle', 0.22, 820);
-        this._tone(580, 0.12, 'sine', 0.16, 1040, 'sfx', 0.04);
-        break;
-      case 'bounce':
-        this._tone(200, 0.2, 'sine', 0.28, 720);
-        this._tone(340, 0.14, 'triangle', 0.18, 860, 'sfx', 0.03);
-        break;
-      case 'pulse':
-        this._tone(360, 0.12, 'triangle', 0.24, 150);
-        this._tone(540, 0.09, 'sine', 0.16, 260, 'sfx', 0.02);
-        break;
-      case 'dash':
-        this._tone(780, 0.15, 'sawtooth', 0.14, 220);
-        this._noise(0.1, 0.14, 0, 1400);
-        break;
-      case 'slam':
-        this._tone(155, 0.24, 'sawtooth', 0.26, 42);
-        this._noise(0.18, 0.22, 0, 650);
-        break;
-      case 'shoot':
-        this._tone(760, 0.12, 'triangle', 0.16, 400);
-        break;
-      case 'dew':
-        this._tone(680, 0.07, 'triangle', 0.18, 920);
-        this._tone(1020, 0.09, 'sine', 0.16, 1240, 'sfx', 0.04);
-        break;
-      case 'shard':
-        [523, 659, 784, 1046].forEach((f, i) => this._tone(f, i === 3 ? 0.24 : 0.1, 'triangle', 0.2, null, 'sfx', i * 0.07));
-        break;
-      case 'berry':
-        this._tone(460, 0.09, 'sine', 0.2, 700);
-        this._tone(680, 0.15, 'triangle', 0.2, 960, 'sfx', 0.07);
-        break;
-      case 'relic':
-        [523, 659, 784, 1046, 1318].forEach((f, i) => this._tone(f, 0.18, 'triangle', 0.2, null, 'sfx', i * 0.08));
-        break;
-      case 'switch':
-        this._tone(440, 0.08, 'square', 0.12);
-        this._tone(660, 0.12, 'triangle', 0.2, null, 'sfx', 0.06);
-        break;
-      case 'gateOpen':
-        this._tone(240, 0.18, 'triangle', 0.22, 480);
-        this._tone(360, 0.2, 'sine', 0.18, 720, 'sfx', 0.08);
-        break;
-      case 'hitEnemy':
-        this._tone(320, 0.09, 'square', 0.16, 140);
-        this._noise(0.06, 0.12, 0, 1200);
-        break;
-      case 'hurt':
-        this._tone(210, 0.22, 'sawtooth', 0.22, 82);
-        this._noise(0.12, 0.16, 0, 700);
-        break;
-      case 'levelUp':
-        [523, 659, 784, 1046, 1318].forEach((f, i) => this._tone(f, 0.15, 'triangle', 0.2, null, 'sfx', i * 0.07));
-        break;
-      case 'evolve':
-        [330, 440, 554, 659, 880, 1108, 1318].forEach((f, i) => {
-          this._tone(f, 0.18, 'triangle', 0.22, null, 'sfx', i * 0.075);
-          this._tone(f * 0.5, 0.18, 'sine', 0.14, null, 'sfx', i * 0.075);
-        });
-        break;
-      case 'pylon':
-        this._tone(880, 0.25, 'sine', 0.2, 1760);
-        break;
-      case 'bossTelegraph':
-        this._tone(260, 0.35, 'sawtooth', 0.1, 520);
-        break;
-      case 'bossRoar':
-        this._tone(165, 0.44, 'sawtooth', 0.24, 55);
-        this._noise(0.32, 0.2, 0, 500);
-        break;
-      case 'bossDefeat':
-        [440, 554, 659, 880, 1108, 1318].forEach((f, i) => this._tone(f, 0.26, 'triangle', 0.2, null, 'sfx', i * 0.085));
-        break;
-      case 'portal':
-        [440, 554, 659, 880].forEach((f, i) => this._tone(f, 0.16, 'sine', 0.2, f * 1.15, 'sfx', i * 0.07));
-        break;
-      case 'blip':
-        this._tone(560 + Math.random() * 140, 0.036, 'triangle', 0.1);
-        break;
-      case 'blipVex':
-        this._tone(250 + Math.random() * 70, 0.042, 'sawtooth', 0.08);
-        break;
-    }
+    const effect = SFX[name];
+    if (effect) effect(this);
   }
 }

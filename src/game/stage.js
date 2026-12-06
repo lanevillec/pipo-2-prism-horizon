@@ -1,9 +1,9 @@
 // Building a stage from its level data (blocks, entities, scenery, the title diorama) and moving its blocks each frame.
-// These are methods of Game3D (see ../game3d.js): `this` is the game.
+// These are methods of Game3D (see game3d.js): `this` is the game.
 import { CONST } from '../constants.js';
-import { LEVELS } from '../levels3d.js';
+import { LEVELS } from '../levels/index.js';
 import { disposeGroup } from '../gpuPool.js';
-import { Boss3D } from '../boss3d.js';
+import { Boss3D } from './boss3d.js';
 import { getStageIntroDialogue } from '../story.js';
 import { PPU } from '../pixel/view.js';
 import { artKeyFor } from '../pixel/palette.js';

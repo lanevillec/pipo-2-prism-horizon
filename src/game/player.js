@@ -1,5 +1,5 @@
 // Pipo: movement, jumping, collision with blocks, taking damage and respawning.
-// These are methods of Game3D (see ../game3d.js): `this` is the game.
+// These are methods of Game3D (see game3d.js): `this` is the game.
 import { CONST } from '../constants.js';
 import { buildBlobSprite } from '../pixel/sprites.js';
 import { isDeck } from './shared.js';

@@ -1,0 +1,123 @@
+// AREA 3: FROSTPRISM GLACIER (Stages 3-1 to 3-3) — 10 Shards Total (Tier 3 needs 10)
+import { isl, plat, mov, gateBarrier, dewLine } from './builders.js';
+
+export const REALM_3 = [
+  {
+    id: 6, area: 3, name: '3-1: Shimmering Drift', biome: 'glacier',
+    spawn: [0, 0.2, 0], voidY: -10,
+    hint: 'Keep your footing on slippery Glacier Ice! Lock the Frost Plate with a Rune Crate and hit the Glacier Switch!',
+    blocks: [
+      isl(0, 0, 0, 8.2, 8.0),
+      isl(11.2, 0.6, 0, 10.4, 8.2, 2.4, 'ice'),
+      plat(20.4, 1.6, -2.5, 4.6, 4.6, 'ice'),
+      isl(29.8, 1.8, 0, 11.2, 9.2, 2.4, 'ice'),
+      plat(29.8, 5.4, -5.6, 5.2, 4.2),
+      isl(43.2, 2.2, 0, 11.2, 9.0, 2.4, 'ice'),
+      ...gateBarrier(48.4, 2.2, 0, 4.8, 'gate_a'),
+      // Second Glacier Plaza with elevated Switch & Gate B!
+      isl(58.5, 2.2, 0, 11.0, 9.2, 2.4, 'ice'),
+      plat(58.5, 5.6, 5.4, 5.2, 4.2),
+      ...gateBarrier(63.6, 2.2, 0, 4.8, 'gate_b'),
+      isl(70.8, 2.2, 0, 8.8, 8.2),
+    ],
+    entities: [
+      ...dewLine(2, 0, 0, 14, 0.6, 0, 5),
+      { type: 'enemy', kind: 'jelly', x: 11.2, y: 2.0, z: -2.0, range: 2.6 },
+      { type: 'enemy', kind: 'hopper', x: 13.4, y: 0.6, z: 2.2, range: 2.5 },
+      { type: 'shard', x: 11.2, y: 1.8, z: 2.8 },
+      { type: 'bounce', x: 29.8, y: 1.8, z: -2.8 },
+      { type: 'shard', x: 29.8, y: 6.5, z: -5.6 },
+      { type: 'checkpoint', x: 27.6, y: 1.8, z: 1.8 },
+      { type: 'enemy', kind: 'crystal_crab', x: 31.6, y: 1.8, z: 1.4, range: 2.5 },
+      // Pure Ice Crate + Plate puzzle (no bypass switch!)
+      { type: 'crate', x: 41.8, y: 2.2, z: 2.0 },
+      { type: 'plate', x: 45.8, y: 2.2, z: 2.0, channel: 'a' },
+      { type: 'enemy', kind: 'beetle', x: 43.2, y: 2.2, z: 0.2, range: 2.6 },
+      { type: 'berry', x: 39.8, y: 3.0, z: 2.8 },
+      // Glacier Balcony Switch Courtyard
+      { type: 'checkpoint', x: 54.4, y: 2.2, z: 0 },
+      { type: 'enemy', kind: 'popper', x: 59.0, y: 2.2, z: -2.6, range: 1.8 },
+      { type: 'bounce', x: 56.2, y: 2.2, z: 3.2 },
+      { type: 'switch', x: 58.5, y: 5.6, z: 5.4, channel: 'b' },
+      { type: 'shard', x: 60.2, y: 6.7, z: 5.4 },
+      { type: 'shard', x: 69.5, y: 3.3, z: -2.6 },
+      { type: 'portal', x: 73.6, y: 2.2, z: 0 },
+    ],
+    landmarks: [
+      { kind: 'arch', x: 6.2, y: 0.6, z: 0, span: 4.4, height: 3.5 },
+      { kind: 'waterfall', x: 11.2, y: 0.6, z: 4.1, width: 2.0, height: 7.0 },
+      { kind: 'arch', x: 48.4, y: 2.2, z: 0, span: 4.8, height: 3.8 },
+      { kind: 'arch', x: 63.6, y: 2.2, z: 0, span: 4.8, height: 3.8 },
+    ],
+  },
+
+  {
+    id: 7, area: 3, name: '3-2: Prism Bridge', biome: 'glacier',
+    spawn: [0, 0.2, 0], voidY: -10,
+    hint: 'Cross crumbling glacier spans and moving crystal lifts to claim 2 Glacier Relics!',
+    blocks: [
+      isl(0, 0, 0, 8.0, 7.2),
+      plat(7.8, 0.6, 0, 3.6, 3.8, 'crumble'),
+      plat(12.8, 1.2, 0, 3.6, 3.8, 'crumble'),
+      isl(20.4, 1.6, 0, 10.5, 9.2, 2.4, 'ice'),
+      mov(28.5, 1.6, -2.0, 4.2, 4.2, 0, 3.0, -5.0, 2.3),
+      plat(28.5, 4.6, -9.6, 5.5, 4.5),
+      mov(29.8, 1.6, 2.0, 4.5, 4.2, 7.5, 0.6, 0, 2.4),
+      isl(43.2, 2.2, 1.0, 11.0, 9.4),
+      plat(43.2, 5.2, 6.8, 5.2, 4.2),
+      ...gateBarrier(48.4, 2.2, 1.0, 4.8, 'gate_key'),
+      plat(53.4, 2.2, 1.0, 3.6, 3.8, 'crumble'),
+      isl(61.5, 2.2, 1.0, 9.5, 8.6),
+    ],
+    entities: [
+      ...dewLine(2, 0, 0, 18, 1.6, 0, 6),
+      { type: 'enemy', kind: 'jelly', x: 19.2, y: 3.0, z: -2.2, range: 2.8 },
+      { type: 'enemy', kind: 'crystal_crab', x: 21.4, y: 1.6, z: 2.2, range: 2.6 },
+      { type: 'checkpoint', x: 23.0, y: 1.6, z: 0 },
+      { type: 'relic', x: 28.5, y: 5.7, z: -9.6 },
+      { type: 'shard', x: 26.8, y: 5.7, z: -9.6 },
+      { type: 'enemy', kind: 'popper', x: 42.5, y: 2.2, z: -2.2, range: 1.8 },
+      { type: 'bounce', x: 43.2, y: 2.2, z: 3.8 },
+      { type: 'relic', x: 43.2, y: 6.3, z: 6.8 },
+      { type: 'shard', x: 45.0, y: 3.3, z: -2.8 },
+      { type: 'berry', x: 40.2, y: 3.0, z: 3.6 },
+      { type: 'shard', x: 59.5, y: 3.3, z: -2.4 },
+      { type: 'altar', x: 60.5, y: 2.2, z: 3.8, tier: 3 },
+      { type: 'portal', x: 64.6, y: 2.2, z: 1.0 },
+    ],
+    landmarks: [
+      { kind: 'arch', x: 48.4, y: 2.2, z: 1.0, span: 4.8, height: 3.8 },
+    ],
+  },
+
+  {
+    id: 8, area: 3, name: '3-3: Geode Amphitheater', biome: 'glacier',
+    spawn: [0, 0.2, 0], voidY: -10,
+    hint: 'Skate into the Geode Amphitheater and out-dance King Clack, Prism Shell Sovereign!',
+    blocks: [
+      isl(0, 0, 0, 8.0, 7.2),
+      isl(11.4, 0.8, 0, 9.0, 7.6, 2.4, 'ice'),
+      plat(19.6, 1.4, -1.6, 3.8, 3.8, 'crumble'),
+      isl(27.5, 1.6, 0, 8.2, 7.8, 2.4, 'ice'),
+      // King Clack Arena!
+      isl(43.5, 1.6, 0, 18.5, 16.0, 2.6, 'ice'),
+    ],
+    entities: [
+      ...dewLine(2, 0, 0, 16, 1.4, 0, 5),
+      { type: 'enemy', kind: 'crystal_crab', x: 11.4, y: 0.8, z: 0, range: 2.6 },
+      { type: 'enemy', kind: 'popper', x: 27.5, y: 1.6, z: -2.4, range: 1.8 },
+      { type: 'shard', x: 11.4, y: 2.0, z: -2.8 },
+      { type: 'shard', x: 27.5, y: 2.8, z: 2.8 },
+      { type: 'berry', x: 28.5, y: 2.4, z: -2.6 },
+      { type: 'checkpoint', x: 30.2, y: 1.6, z: 0 },
+      { type: 'altar', x: 36.8, y: 1.6, z: 5.8, tier: 3 },
+      { type: 'shard', x: 43.5, y: 2.8, z: -6.2 },
+      { type: 'portal', x: 51.2, y: 1.6, z: 0, lockedByBoss: true },
+    ],
+    landmarks: [
+      { kind: 'arch', x: 35.0, y: 1.6, z: 0, span: 5.4, height: 4.2 },
+      { kind: 'waterfall', x: 43.5, y: 1.6, z: 8.0, width: 2.6, height: 7.8 },
+    ],
+    boss: { kind: 'king_clack', x: 45.5, y: 2.0, z: 0, center: [43.5, 1.6, 0], radius: 7.8 },
+  },
+];

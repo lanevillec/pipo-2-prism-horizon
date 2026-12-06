@@ -679,10 +679,6 @@ const KIT = {
 
 const tierOf = (tier) => Math.max(1, Math.min(5, tier || 1));
 
-export function hasElementKit(el) {
-  return !!KIT[el];
-}
-
 /** Behind the body. */
 export function drawElementBack(ctx, el, g, tier, time) {
   const k = KIT[el];

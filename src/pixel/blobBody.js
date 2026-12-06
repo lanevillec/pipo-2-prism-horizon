@@ -20,7 +20,7 @@ function rgb(hex) {
 
 const mixCache = new Map();
 /** Blend of two #rrggbb colours; t = 0 is all `a`, 1 is all `b`. */
-export function mix(a, b, t) {
+function mix(a, b, t) {
   const key = a + b + t;
   let out = mixCache.get(key);
   if (!out) {
