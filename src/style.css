@@ -1,22 +1,23 @@
+/* The interface. The world is pixel art; the interface sits on top of it like a sheet of chunky
+   stickers: rounded shapes, solid candy colours, and a dark lip under anything that can be
+   pressed. No blur (it is costly on a phone) and no soft glows.
+   Each selector has one rule; colours and fonts are variables here at the top. */
 :root {
-  --bg: #0b1124;
-  --panel: rgba(15, 23, 50, 0.88);
-  --panel-strong: rgba(12, 18, 40, 0.95);
-  --border: rgba(120, 218, 255, 0.42);
-  --border-gold: rgba(255, 214, 92, 0.72);
   --text: #f5f9ff;
-  --muted: #a6bce0;
   --cyan: #4de8ff;
   --gold: #ffd452;
-  --emerald: #52e89d;
-  --violet: #c57dff;
-  --crimson: #ff5c8a;
-  --font-display: 'Fredoka', 'Nunito', 'Trebuchet MS', system-ui, sans-serif;
-  --font-body: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
+  --font-display: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-body: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --bg: #141a44;
+  --ink: #0d1036;
+  --border: rgba(190, 204, 255, 0.46);
+  --muted: #b6c2f0;
+  --lift: 0 4px 0 rgba(9, 11, 40, 0.55);
+  --px-shadow: 0 5px 0 rgba(9, 11, 40, 0.6), 0 16px 30px rgba(9, 11, 40, 0.35);
 }
 
 * {
@@ -54,13 +55,13 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   gap: 8px;
   padding: 5px 10px 5px 14px;
   border-radius: 999px;
-  background: rgba(14, 24, 52, 0.92);
-  border: 1.5px solid rgba(255, 212, 82, 0.65);
   font-size: 11.5px;
   font-weight: 800;
   color: #fff2be;
   white-space: nowrap;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  background: #20256a;
+  border: 2px solid #ffd452;
+  box-shadow: var(--lift);
 }
 
 #popup-layer {
@@ -74,12 +75,13 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
 .world-popup {
   position: absolute;
   transform: translate(-50%, -50%);
-  font-size: 15px;
   font-weight: 900;
   letter-spacing: 0.03em;
-  text-shadow: 0 2px 6px rgba(4, 8, 22, 0.92), 0 0 10px rgba(0, 0, 0, 0.6);
   white-space: nowrap;
   will-change: transform, opacity;
+  font-family: var(--font-display);
+  font-size: 16px;
+  text-shadow: 2px 0 0 #0d1036, -2px 0 0 #0d1036, 0 2px 0 #0d1036, 0 -2px 0 #0d1036, 0 3px 0 #0d1036;
 }
 
 #app {
@@ -94,33 +96,53 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: hidden;
+  background: var(--bg);
 }
 
 #canvas-mount canvas {
   display: block;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+/* Curtain over a stage change */
+#stage-wipe {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+  background: var(--bg);
+  opacity: 0;
+}
+
+#stage-wipe.run { animation: stageWipe 0.55s ease-out; }
+
+@keyframes stageWipe {
+  0%, 25% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 .hidden {
   display: none !important;
 }
 
-/* Glass Panels & Buttons */
+/* Panels and buttons. A button is a flat face on a darker lip (--lip); pressing it pushes it
+   down onto the lip. */
 .glass-panel {
-  background: var(--panel);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: linear-gradient(180deg, #282e7c 0%, #1b1f5a 100%);
   border: 2px solid var(--border);
-  border-radius: 22px;
-  box-shadow: 0 18px 48px rgba(4, 8, 22, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  box-shadow: var(--px-shadow), inset 0 2px 0 rgba(255, 255, 255, 0.12);
 }
 
 .ui-btn {
   appearance: none;
-  border: 1.5px solid rgba(170, 224, 255, 0.32);
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(42, 62, 114, 0.9), rgba(22, 34, 70, 0.94));
   color: var(--text);
   font-family: inherit;
   font-weight: 800;
@@ -128,46 +150,59 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   letter-spacing: 0.02em;
   padding: 8px 14px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  transition: transform 0.1s ease, filter 0.15s ease, border-color 0.15s ease;
-}
-
-.ui-btn:hover {
-  filter: brightness(1.12);
-  border-color: rgba(170, 238, 255, 0.65);
-}
-
-.ui-btn:active {
-  transform: translateY(1px) scale(0.97);
+  --lip: #1b2062;
+  background: #3b4698;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 3px 0 var(--lip), 0 6px 10px rgba(9, 11, 40, 0.28);
+  text-shadow: none;
+  transition: transform 0.07s ease, box-shadow 0.07s ease, background-color 0.12s ease;
 }
 
 .ui-btn.xs { font-size: 11px; padding: 4px 10px; border-radius: 10px; }
 .ui-btn.sm { font-size: 12px; padding: 6px 11px; border-radius: 12px; }
 .ui-btn.lg { font-size: 15px; padding: 12px 22px; border-radius: 16px; }
+.ui-btn:hover {
+  filter: none;
+  background: #4a56b2;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.ui-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--lip), 0 2px 4px rgba(9, 11, 40, 0.28);
+}
+.ui-btn.primary,
+.tab-btn.active {
+  --lip: #0f76b2;
+  background: #36c8f8;
+  border-color: #c8f7ff;
+  color: #06203a;
+}
+.ui-btn.primary:hover, .tab-btn.active:hover { background: #62d8ff; }
+.ui-btn.accent {
+  --lip: #6a2fc0;
+  background: #ae68ff;
+  border-color: #ecd6ff;
+  color: #ffffff;
+}
+.ui-btn.accent:hover { background: #c088ff; }
+.ui-btn.gold,
+.evo-filter-btn.active {
+  --lip: #c07e0a;
+  background: #ffd04a;
+  border-color: #fff4bc;
+  color: #2a1802;
+}
+.ui-btn.gold:hover, .evo-filter-btn.active:hover { background: #ffdf7a; }
+.ui-btn.danger {
+  --lip: #b0224a;
+  background: #ff6088;
+  border-color: #ffc4d2;
+  color: #ffffff;
+}
+.ui-btn.danger:hover { background: #ff80a0; }
 
 .ui-btn.primary {
-  background: linear-gradient(180deg, #43d6ff, #1584d6);
-  border-color: #a6f4ff;
-  color: #07162b;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-
-.ui-btn.accent {
-  background: linear-gradient(180deg, #d88cff, #7f38d6);
-  border-color: #f0ccff;
-  color: #ffffff;
-}
-
-.ui-btn.gold {
-  background: linear-gradient(180deg, #ffe275, #d48d1c);
-  border-color: #fff4b8;
-  color: #211404;
-}
-
-.ui-btn.danger {
-  background: linear-gradient(180deg, #ff6b8b, #b8254a);
-  border-color: #ffb8c8;
-  color: #ffffff;
 }
 
 .ui-btn.pulse-glow {
@@ -175,11 +210,17 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
 }
 
 .ui-btn.evo-ready {
-  background: linear-gradient(180deg, #fff08a, #f5a623 65%, #c96e0e);
-  border-color: #fff9cc;
-  color: #261200;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
   animation: evoReadyPulse 0.95s ease-in-out infinite;
+  --lip: #c07e0a;
+  background: #ffd23e;
+  border-color: #fff9cc;
+  color: #261200;
+}
+
+.ui-btn:disabled {
+  opacity: 0.5;
+  box-shadow: 0 2px 0 var(--lip);
 }
 
 @keyframes btnGlow {
@@ -206,15 +247,19 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.03em;
-  border: 1.5px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 2px 0 rgba(9, 11, 40, 0.45);
 }
 
-.pill.cyan { background: linear-gradient(180deg, #52eeff, #189ad3); color: #051629; }
-.pill.gold { background: linear-gradient(180deg, #ffe370, #d48b1c); color: #241502; }
-.pill.emerald { background: linear-gradient(180deg, #6effb8, #1fa368); color: #062115; }
-.pill.violet { background: linear-gradient(180deg, #d796ff, #7733cc); color: #ffffff; }
-.pill.crimson { background: linear-gradient(180deg, #ff85a8, #c7285d); color: #ffffff; }
+.pill.cyan { background: #52dcf8; color: #06203a; }
+
+.pill.gold { background: #ffd04a; color: #2a1802; }
+
+.pill.emerald { background: #5cea9e; color: #062115; }
+
+.pill.violet { background: #ae68ff; color: #ffffff; }
+
+.pill.crimson { background: #ff6088; color: #ffffff; }
 
 /* HUD */
 #hud {
@@ -238,13 +283,11 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
 }
 
 .hud-left {
-  background: linear-gradient(180deg, rgba(16, 26, 56, 0.86), rgba(9, 15, 36, 0.88));
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 2px solid rgba(110, 224, 255, 0.42);
-  border-radius: 16px;
   padding: 7px 11px;
-  box-shadow: 0 6px 20px rgba(4, 8, 22, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background: rgba(28, 32, 92, 0.84);
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--lift);
 }
 
 .hud-left-flex {
@@ -257,7 +300,6 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   width: 48px;
   height: 48px;
   border-radius: 13px;
-  border: 2px solid rgba(130, 236, 255, 0.65);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   flex: 0 0 48px;
 }
@@ -282,8 +324,8 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
 .stage-label {
   font-size: 12px;
   font-weight: 800;
-  color: #d6ecff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  color: #eef2ff;
+  text-shadow: none;
 }
 
 .hud-bars {
@@ -314,34 +356,33 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
 }
 
 .heart {
-  width: 16px;
-  height: 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.34;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
-  transition: transform 0.16s ease, opacity 0.16s ease;
-}
-
-.heart svg {
-  width: 100%;
-  height: 100%;
-  display: block;
+  width: 18px;
+  height: 16px;
+  opacity: 1;
+  filter: none;
+  transition: none;
+  background: center / contain no-repeat;
+  image-rendering: pixelated;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'%3E%3Cpath fill='%233a2c4a' d='M1 0h2v1h-2zM6 0h2v1h-2zM0 1h4v1h-4zM5 1h4v1h-4zM0 2h9v2h-9zM1 4h7v1h-7zM2 5h5v1h-5zM3 6h3v1h-3zM4 7h1v1h-1z'/%3E%3C/svg%3E");
 }
 
 .heart.full {
   opacity: 1;
-  filter: drop-shadow(0 0 6px rgba(255, 59, 115, 0.72));
+  filter: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff3b73' d='M1 0h2v1h-2zM6 0h2v1h-2zM0 1h4v1h-4zM5 1h4v1h-4zM0 2h9v2h-9zM1 4h7v1h-7zM2 5h5v1h-5zM3 6h3v1h-3zM4 7h1v1h-1z'/%3E%3Cpath fill='%23ffc2d4' d='M1 1h2v1h-2zM1 2h1v1h-1z'/%3E%3Cpath fill='%23b3204d' d='M7 3h1v1h-1zM6 4h1v1h-1zM5 5h1v1h-1zM4 6h1v1h-1z'/%3E%3C/svg%3E");
 }
 
 .meter {
   width: 132px;
-  height: 9px;
   border-radius: 999px;
-  background: rgba(6, 12, 28, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.18);
   overflow: hidden;
+  height: 10px;
+  background: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 
 .meter-fill {
@@ -351,27 +392,21 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   transition: width 0.16s ease;
 }
 
-.energy-bar .meter-fill {
-  background: linear-gradient(90deg, #2cb8ff, #6effff);
-  box-shadow: 0 0 8px rgba(77, 232, 255, 0.65);
-}
+.energy-bar .meter-fill { background: linear-gradient(180deg, #9aefff 0 45%, #34c0f6 45%); box-shadow: none; }
 
-.xp-bar .meter-fill {
-  background: linear-gradient(90deg, #f5b324, #fff07a);
-}
+.xp-bar .meter-fill { background: linear-gradient(180deg, #fff0a0 0 45%, #ffc030 45%); }
 
 .resource-strip {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(10, 17, 36, 0.68);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1.5px solid rgba(130, 224, 255, 0.25);
   border-radius: 999px;
   padding: 5px 12px;
   font-size: 12px;
   font-weight: 900;
+  background: rgba(28, 32, 92, 0.84);
+  border: 2px solid var(--border);
+  box-shadow: 0 3px 0 rgba(9, 11, 40, 0.5);
 }
 
 .res-item {
@@ -385,11 +420,17 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   height: 10px;
   border-radius: 50%;
   display: inline-block;
+  box-shadow: none !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
 }
-.res-dot.dew { background: radial-gradient(circle at 35% 30%, #ffffff, #4de8ff); box-shadow: 0 0 7px #4de8ff; }
-.res-dot.shard { background: radial-gradient(circle at 35% 30%, #ffffff, #d178ff); box-shadow: 0 0 7px #c57dff; }
-.res-dot.sp { background: radial-gradient(circle at 35% 30%, #ffffff, #ffd452); box-shadow: 0 0 7px #ffd452; }
-.res-dot.relic { background: radial-gradient(circle at 35% 30%, #ffffff, #ff85d4); box-shadow: 0 0 7px #ff85d4; }
+.res-dot.dew { box-shadow: 0 0 7px #4de8ff;
+  background: #4de8ff; }
+.res-dot.shard { box-shadow: 0 0 7px #c57dff;
+  background: #c878ff; }
+.res-dot.sp { box-shadow: 0 0 7px #ffd452;
+  background: #ffd452; }
+.res-dot.relic { box-shadow: 0 0 7px #ff85d4;
+  background: #ff85d4; }
 
 .ability-strip {
   display: flex;
@@ -403,9 +444,9 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   font-weight: 800;
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(14, 24, 52, 0.78);
-  border: 1px solid rgba(140, 225, 255, 0.35);
-  color: #d8f6ff;
+  background: rgba(28, 32, 92, 0.84);
+  border: 1.5px solid var(--border);
+  color: #e4ecff;
 }
 
 .ab-chip.ready {
@@ -433,14 +474,13 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   left: 50%;
   transform: translateX(-50%);
   width: min(380px, 56vw);
-  background: rgba(14, 10, 32, 0.82);
-  backdrop-filter: blur(10px);
-  border: 2px solid rgba(255, 110, 155, 0.55);
   border-radius: 16px;
   padding: 7px 12px;
   z-index: 25;
   pointer-events: none;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  background: rgba(46, 20, 74, 0.9);
+  border: 2px solid #ff88ac;
+  box-shadow: var(--lift);
 }
 
 .boss-header {
@@ -457,18 +497,18 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
 #boss-phase-tag { color: var(--gold); }
 
 .boss-bar-outer {
-  height: 11px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.22);
   overflow: hidden;
+  height: 12px;
+  background: var(--ink);
+  border: 2px solid var(--ink);
 }
 
 .boss-bar-fill {
   height: 100%;
   width: 100%;
-  background: linear-gradient(90deg, #ff3366, #ff8f42, #ffd452);
   transition: width 0.14s ease;
+  background: linear-gradient(180deg, #ffb0a0 0 40%, #ff4a74 40%);
 }
 
 /* Toast Banner */
@@ -480,15 +520,15 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   max-width: min(520px, 86vw);
   padding: 9px 18px;
   border-radius: 999px;
-  background: rgba(12, 20, 46, 0.88);
-  border: 1.5px solid rgba(110, 236, 255, 0.55);
-  color: #e9f9ff;
   font-size: 13px;
   font-weight: 800;
   text-align: center;
   z-index: 30;
   pointer-events: none;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  background: rgba(28, 32, 92, 0.94);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  color: #ffffff;
+  box-shadow: var(--lift);
 }
 
 /* Dialogue */
@@ -516,13 +556,13 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   flex: 0 0 84px;
   height: 84px;
   border-radius: 16px;
-  background: #0c1326;
-  border: 2.5px solid rgba(130, 232, 255, 0.65);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 0 12px rgba(77, 232, 255, 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  background: #141a4c;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 3px 0 rgba(9, 11, 40, 0.5);
 }
 
 #portrait-canvas {
@@ -597,7 +637,7 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
 #title-screen {
   align-items: flex-end;
   padding-bottom: max(24px, 5vh);
-  background: linear-gradient(180deg, rgba(6, 10, 24, 0.08) 0%, rgba(6, 10, 24, 0.35) 55%, rgba(6, 10, 24, 0.65) 100%);
+  background: linear-gradient(180deg, rgba(6, 10, 24, 0) 0%, rgba(6, 10, 24, 0) 50%, rgba(6, 10, 24, 0.35) 100%);
 }
 
 .title-card {
@@ -614,11 +654,12 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.16em;
-  color: var(--gold);
-  background: rgba(255, 212, 82, 0.14);
-  border: 1px solid rgba(255, 212, 82, 0.4);
   border-radius: 999px;
   padding: 4px 12px;
+  color: #2a1802;
+  background: #ffd04a;
+  border: 2px solid #fff4bc;
+  box-shadow: 0 2px 0 rgba(9, 11, 40, 0.45);
 }
 
 .game-title {
@@ -626,33 +667,36 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   font-size: clamp(42px, 8vw, 68px);
   line-height: 0.96;
   font-weight: 900;
-  letter-spacing: 0.04em;
-  background: linear-gradient(180deg, #ffffff 10%, #78f2ff 65%, #379eff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 6px 18px rgba(45, 212, 255, 0.42));
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: #ffffff;
+  -webkit-text-fill-color: #ffffff;
+  filter: none;
+  letter-spacing: 0.05em;
+  padding-bottom: 0.14em;
+  text-shadow: 0 0.06em 0 #35c4f6, 0 0.11em 0 #1389cc, 0 0.19em 0 var(--ink);
 }
 
 .game-title span {
-  background: linear-gradient(180deg, #fff6b8, #ffd452 55%, #ff7ec2 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  background: none;
+  color: #ffd84e;
+  -webkit-text-fill-color: #ffd84e;
+  text-shadow: 0 0.06em 0 #ff9e2e, 0 0.11em 0 #e0621c, 0 0.19em 0 var(--ink);
 }
 
 .game-subtitle {
   font-size: 14px;
   font-weight: 900;
   letter-spacing: 0.28em;
-  color: #d6c8ff;
+  color: #9fe6ff;
 }
 
 .title-tagline {
   margin: 2px 0 6px;
   font-size: 13.5px;
   line-height: 1.5;
-  color: #d4e4ff;
+  color: #dfe6ff;
 }
 
 .title-actions {
@@ -678,10 +722,10 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   margin: 2px auto 0;
   padding: 7px 9px;
   text-align: left;
-  background: rgba(255, 212, 82, 0.1);
-  border: 2px solid rgba(255, 212, 82, 0.7);
+  background: rgba(255, 208, 74, 0.14);
+  border: 2px solid #ffd04a;
+  border-radius: 14px;
 }
-.install-card.hidden { display: none; }
 .install-card-icon {
   width: 46px;
   height: 46px;
@@ -712,17 +756,18 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   gap: 12px;
   padding: 14px;
   text-align: left;
-  background: #101a36;
   border: 2px solid #ffd452;
-  box-shadow: 6px 6px 0 rgba(4, 8, 22, 0.75);
+  background: #20256a;
+  border-radius: 16px;
+  box-shadow: var(--px-shadow);
 }
-.install-steps.hidden { display: none; }
 .install-steps-icon {
   width: 56px;
   height: 56px;
   flex: 0 0 auto;
   image-rendering: pixelated;
   border: 2px solid #0d1221;
+  border-radius: 12px;
 }
 .install-steps-body { flex: 1 1 auto; font-size: 12.5px; line-height: 1.45; color: #dff6ff; }
 .install-steps-body b { color: #ffe8a3; }
@@ -784,12 +829,6 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   flex-wrap: wrap;
 }
 
-.tab-btn.active {
-  background: linear-gradient(180deg, #4de8ff, #1b88d6);
-  border-color: #bbf7ff;
-  color: #061529;
-}
-
 .tab-panel {
   flex: 1;
   min-height: 0;
@@ -816,27 +855,20 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   padding-bottom: 4px;
 }
 
-.evo-filter-btn.active {
-  background: linear-gradient(180deg, #ffe275, #d48d1c);
-  border-color: #fff4b8;
-  color: #1f1203;
-}
-
+/* Evolution and rival portraits: shown at whole multiples of their 48px art */
 .evo-avatar-canvas {
-  width: 58px;
-  height: 58px;
+  width: 96px;
+  height: 96px;
+  flex: 0 0 auto;
   border-radius: 14px;
-  border: 2px solid rgba(130, 224, 255, 0.55);
-  background: #091024;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  flex: 0 0 58px;
 }
 
 .evo-avatar-canvas.lg {
-  width: 84px;
-  height: 84px;
   flex: 0 0 84px;
   border-radius: 18px;
+  width: 144px;
+  height: 144px;
 }
 
 .evo-card-title-col {
@@ -880,8 +912,16 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   width: 260px;
   height: 110px;
   border-radius: 16px;
-  border: 2px solid rgba(255, 212, 82, 0.65);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.hud-avatar,
+.evo-avatar-canvas,
+#portrait-canvas,
+.victory-canvas {
+  image-rendering: pixelated;
+  background: #0f1c33;
+  border: 2px solid var(--border);
 }
 
 .touch-btn.cooling {
@@ -896,13 +936,17 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
 }
 
 .evo-card {
-  background: rgba(16, 25, 52, 0.85);
-  border: 1.5px solid rgba(140, 210, 255, 0.22);
   border-radius: 16px;
   padding: 11px 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.evo-card,
+.upgrade-row {
+  background: rgba(255, 255, 255, 0.07);
+  border: 2px solid rgba(190, 204, 255, 0.22);
 }
 
 .evo-card.current {
@@ -947,9 +991,9 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   font-size: 11px;
   line-height: 1.35;
   color: #a8f5ff;
-  background: rgba(77, 232, 255, 0.08);
   border-radius: 10px;
   padding: 5px 8px;
+  background: rgba(77, 232, 255, 0.12);
 }
 
 .stats-summary {
@@ -960,12 +1004,12 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
 }
 
 .stat-pill {
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 10px;
   padding: 5px 10px;
   font-size: 12px;
   font-weight: 800;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
 }
 
 .upgrade-list {
@@ -975,8 +1019,6 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
 }
 
 .upgrade-row {
-  background: rgba(16, 25, 52, 0.85);
-  border: 1.5px solid rgba(140, 210, 255, 0.22);
   border-radius: 14px;
   padding: 11px;
   display: flex;
@@ -991,10 +1033,10 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
 }
 
 .rival-hero {
-  background: linear-gradient(135deg, rgba(42, 18, 68, 0.85), rgba(16, 24, 54, 0.85));
-  border: 1.5px solid rgba(255, 110, 165, 0.4);
   border-radius: 16px;
   padding: 14px;
+  background: rgba(255, 96, 136, 0.14);
+  border: 2px solid rgba(255, 136, 172, 0.5);
 }
 
 .rival-roadmap {
@@ -1043,7 +1085,8 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   gap: 2px;
 }
 
-.stage-btn.current-stage {
+/* (one class on purpose: a button's hover and pressed looks, at two, still show on it) */
+.current-stage {
   border-color: var(--cyan);
   box-shadow: 0 0 12px rgba(77, 232, 255, 0.35);
 }
@@ -1098,7 +1141,7 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   justify-content: center;
 }
 
-/* 3D Mobile Multi-Touch Controls (Virtual Thumbstick + Action Cluster) */
+/* Touch controls: the same flat face on a lip, see-through enough not to hide the level */
 #touch-controls {
   position: absolute;
   inset: 0;
@@ -1124,30 +1167,27 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   width: 118px;
   height: 118px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(77, 232, 255, 0.14), rgba(10, 18, 40, 0.56));
-  border: 2.5px solid rgba(130, 232, 255, 0.45);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 0 18px rgba(77, 232, 255, 0.14);
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: border-color 0.12s ease;
+  background: rgba(28, 32, 92, 0.42);
+  border: 3px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 4px 0 rgba(9, 11, 40, 0.3);
 }
 
-.joystick-base.active {
-  border-color: rgba(130, 245, 255, 0.9);
-  box-shadow: 0 0 24px rgba(77, 232, 255, 0.35);
-}
+.joystick-base.active { border-color: #ffffff; box-shadow: 0 4px 0 rgba(9, 11, 40, 0.3); }
 
 .joystick-knob {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffffff, #5cecff 55%, #1680cc);
-  border: 2px solid #ffffff;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
   transform: translate(0px, 0px);
   pointer-events: none;
+  background: #5ad8fa;
+  border: 3px solid #ffffff;
+  box-shadow: 0 4px 0 rgba(15, 118, 178, 0.9);
 }
 
 .touch-right {
@@ -1171,50 +1211,55 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   width: 68px;
   height: 68px;
   border-radius: 50%;
-  border: 2.5px solid rgba(255, 255, 255, 0.55);
   font-family: inherit;
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.04em;
   color: #ffffff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42), inset 0 2px 6px rgba(255, 255, 255, 0.35);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.08s ease, filter 0.1s ease;
   opacity: 0.88;
+  --lip: #1b2062;
+  border: 3px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 5px 0 var(--lip);
+  text-shadow: 0 1px 0 rgba(9, 11, 40, 0.5);
+  transition: transform 0.06s ease, box-shadow 0.06s ease;
 }
 
 .touch-btn.pressed {
-  transform: scale(0.9);
-  filter: brightness(1.22);
   opacity: 1;
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--lip);
+  filter: brightness(1.15);
 }
 
 .jump-btn {
   width: 80px;
   height: 80px;
   font-size: 13px;
-  background: radial-gradient(circle at 35% 28%, #8dffcc, #1bc97a 62%, #0e7a4a);
+  --lip: #12885a;
+  background: #3fdc94;
 }
 
-.pulse-btn {
-  background: radial-gradient(circle at 35% 28%, #9cf4ff, #20a6eb 62%, #0f5c9c);
-}
+.pulse-btn { --lip: #0f76b2; background: #36c8f8; }
 
 .power-btn {
   width: 62px;
   height: 62px;
   font-size: 11px;
-  background: radial-gradient(circle at 35% 28%, #ffea8a, #f29d1d 62%, #a85408);
+  --lip: #c07e0a;
+  background: #ffc23a;
+  color: #2a1802;
+  text-shadow: none;
 }
 
 .apex-btn {
   width: 62px;
   height: 62px;
   font-size: 11px;
-  background: radial-gradient(circle at 35% 28%, #f2b8ff, #9b42e8 62%, #59169c);
+  --lip: #6a2fc0;
+  background: #ae68ff;
 }
 
 /* Mobile & Compact Responsive Adjustments */
@@ -1224,9 +1269,9 @@ body.touch-mode .ability-strip { display: none !important; }
 body.touch-mode .mobile-only { display: flex !important; }
 
 @media (max-width: 720px), (max-height: 460px) {
-  .hud-left { padding: 6px 8px; border-radius: 13px; }
+  .hud-left { padding: 6px 8px; }
   .hud-avatar { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 10px; }
-  .meter { width: 82px; height: 7px; }
+  .meter { width: 82px; }
   .resource-strip { padding: 4px 8px; font-size: 11px; gap: 6px; }
   .ui-btn.sm { font-size: 10.5px; padding: 5px 7px; }
   .title-card { padding: 15px 16px; gap: 7px; }
@@ -1248,342 +1293,5 @@ body.touch-mode .mobile-only { display: flex !important; }
   .hud-avatar { width: 34px; height: 34px; flex: 0 0 34px; }
   .meter { width: 68px; }
   .hearts { max-width: 106px; }
-  .heart { width: 11px; height: 11px; }
   .hud-buttons { gap: 4px; }
 }
-
-/* =============================================================================================
-   STICKER THEME
-   The world is pixel art; the interface sits on top of it like a sheet of chunky stickers:
-   rounded shapes, solid candy colours, and a dark lip under anything that can be pressed.
-   No blur (it is costly on a phone) and no soft glows.
-   ============================================================================================= */
-:root {
-  --font-display: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Nunito", "Segoe UI", system-ui, sans-serif;
-  --font-body: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --bg: #141a44;
-  --ink: #0d1036;
-  --panel: #20256a;
-  --panel-strong: #1a1e58;
-  --border: rgba(190, 204, 255, 0.46);
-  --border-gold: #ffd452;
-  --muted: #b6c2f0;
-  --lift: 0 4px 0 rgba(9, 11, 40, 0.55);
-  --px-shadow: 0 5px 0 rgba(9, 11, 40, 0.6), 0 16px 30px rgba(9, 11, 40, 0.35);
-}
-
-* {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-canvas {
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-}
-
-/* The game is two stacked canvases (painted backdrop, then the scene), sized in JS so that
-   every game pixel covers a whole number of screen pixels. */
-#canvas-mount {
-  overflow: hidden;
-  background: var(--bg);
-}
-
-#canvas-mount canvas {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: auto;
-  height: auto;
-  image-rendering: pixelated;
-}
-
-.glass-panel {
-  background: linear-gradient(180deg, #282e7c 0%, #1b1f5a 100%);
-  border: 2px solid var(--border);
-  border-radius: 20px;
-  box-shadow: var(--px-shadow), inset 0 2px 0 rgba(255, 255, 255, 0.12);
-}
-
-/* Buttons: a flat face on a darker lip; pressing one pushes it down onto the lip */
-.ui-btn {
-  --lip: #1b2062;
-  background: #3b4698;
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  box-shadow: 0 3px 0 var(--lip), 0 6px 10px rgba(9, 11, 40, 0.28);
-  text-shadow: none;
-  transition: transform 0.07s ease, box-shadow 0.07s ease, background-color 0.12s ease;
-}
-
-.ui-btn:hover {
-  filter: none;
-  background: #4a56b2;
-  border-color: rgba(255, 255, 255, 0.5);
-}
-
-.ui-btn:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--lip), 0 2px 4px rgba(9, 11, 40, 0.28);
-}
-
-.ui-btn.primary,
-.tab-btn.active {
-  --lip: #0f76b2;
-  background: #36c8f8;
-  border-color: #c8f7ff;
-  color: #06203a;
-}
-.ui-btn.primary:hover, .tab-btn.active:hover { background: #62d8ff; }
-
-.ui-btn.accent {
-  --lip: #6a2fc0;
-  background: #ae68ff;
-  border-color: #ecd6ff;
-  color: #ffffff;
-}
-.ui-btn.accent:hover { background: #c088ff; }
-
-.ui-btn.gold,
-.evo-filter-btn.active {
-  --lip: #c07e0a;
-  background: #ffd04a;
-  border-color: #fff4bc;
-  color: #2a1802;
-}
-.ui-btn.gold:hover, .evo-filter-btn.active:hover { background: #ffdf7a; }
-
-.ui-btn.danger {
-  --lip: #b0224a;
-  background: #ff6088;
-  border-color: #ffc4d2;
-  color: #ffffff;
-}
-.ui-btn.danger:hover { background: #ff80a0; }
-
-.ui-btn.evo-ready {
-  --lip: #c07e0a;
-  background: #ffd23e;
-  border-color: #fff9cc;
-  color: #261200;
-}
-
-.ui-btn:disabled {
-  opacity: 0.5;
-  box-shadow: 0 2px 0 var(--lip);
-}
-
-.pill {
-  border: 2px solid rgba(255, 255, 255, 0.45);
-  box-shadow: 0 2px 0 rgba(9, 11, 40, 0.45);
-}
-.pill.cyan { background: #52dcf8; color: #06203a; }
-.pill.gold { background: #ffd04a; color: #2a1802; }
-.pill.emerald { background: #5cea9e; color: #062115; }
-.pill.violet { background: #ae68ff; color: #ffffff; }
-.pill.crimson { background: #ff6088; color: #ffffff; }
-
-/* HUD: light enough to see the level through */
-.hud-left {
-  background: rgba(28, 32, 92, 0.84);
-  border: 2px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--lift);
-}
-
-.resource-strip {
-  background: rgba(28, 32, 92, 0.84);
-  border: 2px solid var(--border);
-  box-shadow: 0 3px 0 rgba(9, 11, 40, 0.5);
-}
-
-.res-dot { box-shadow: none !important; border: 1.5px solid rgba(255, 255, 255, 0.85); }
-.res-dot.dew { background: #4de8ff; }
-.res-dot.shard { background: #c878ff; }
-.res-dot.sp { background: #ffd452; }
-.res-dot.relic { background: #ff85d4; }
-
-.stage-label { color: #eef2ff; text-shadow: none; }
-
-.meter {
-  height: 10px;
-  background: var(--ink);
-  border: 2px solid var(--ink);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
-}
-/* Two flat tones: a lit upper half over the body colour */
-.energy-bar .meter-fill { background: linear-gradient(180deg, #9aefff 0 45%, #34c0f6 45%); box-shadow: none; }
-.xp-bar .meter-fill { background: linear-gradient(180deg, #fff0a0 0 45%, #ffc030 45%); }
-
-.ab-chip {
-  background: rgba(28, 32, 92, 0.84);
-  border: 1.5px solid var(--border);
-  color: #e4ecff;
-}
-
-#boss-hud {
-  background: rgba(46, 20, 74, 0.9);
-  border: 2px solid #ff88ac;
-  box-shadow: var(--lift);
-}
-.boss-bar-outer { height: 12px; background: var(--ink); border: 2px solid var(--ink); }
-.boss-bar-fill { background: linear-gradient(180deg, #ffb0a0 0 40%, #ff4a74 40%); }
-
-#toast-banner {
-  background: rgba(28, 32, 92, 0.94);
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  color: #ffffff;
-  box-shadow: var(--lift);
-}
-
-#rotate-banner {
-  background: #20256a;
-  border: 2px solid #ffd452;
-  box-shadow: var(--lift);
-}
-
-.portrait-frame {
-  background: #141a4c;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  box-shadow: 0 3px 0 rgba(9, 11, 40, 0.5);
-}
-
-.world-popup {
-  font-family: var(--font-display);
-  font-size: 16px;
-  text-shadow: 2px 0 0 #0d1036, -2px 0 0 #0d1036, 0 2px 0 #0d1036, 0 -2px 0 #0d1036, 0 3px 0 #0d1036;
-}
-
-/* Title: solid letters standing on a coloured edge, like cut-out blocks */
-.game-title {
-  background: none;
-  -webkit-background-clip: border-box;
-  background-clip: border-box;
-  color: #ffffff;
-  -webkit-text-fill-color: #ffffff;
-  filter: none;
-  letter-spacing: 0.05em;
-  padding-bottom: 0.14em;
-  text-shadow: 0 0.06em 0 #35c4f6, 0 0.11em 0 #1389cc, 0 0.19em 0 var(--ink);
-}
-
-.game-title span {
-  background: none;
-  color: #ffd84e;
-  -webkit-text-fill-color: #ffd84e;
-  text-shadow: 0 0.06em 0 #ff9e2e, 0 0.11em 0 #e0621c, 0 0.19em 0 var(--ink);
-}
-
-.game-subtitle { color: #9fe6ff; }
-.title-tagline { color: #dfe6ff; }
-.title-badge {
-  color: #2a1802;
-  background: #ffd04a;
-  border: 2px solid #fff4bc;
-  box-shadow: 0 2px 0 rgba(9, 11, 40, 0.45);
-}
-
-.install-card {
-  background: rgba(255, 208, 74, 0.14);
-  border: 2px solid #ffd04a;
-  border-radius: 14px;
-}
-.install-steps { background: #20256a; border-radius: 16px; box-shadow: var(--px-shadow); }
-.install-steps-icon { border-radius: 12px; }
-
-/* Cards inside the menus */
-.evo-card,
-.upgrade-row {
-  background: rgba(255, 255, 255, 0.07);
-  border: 2px solid rgba(190, 204, 255, 0.22);
-}
-.evo-power { background: rgba(77, 232, 255, 0.12); }
-.stat-pill { background: rgba(255, 255, 255, 0.1); border: 1.5px solid rgba(255, 255, 255, 0.2); }
-.rival-hero { background: rgba(255, 96, 136, 0.14); border: 2px solid rgba(255, 136, 172, 0.5); }
-
-/* Curtain over a stage change */
-#stage-wipe {
-  position: absolute;
-  inset: 0;
-  z-index: 35;
-  pointer-events: none;
-  background: var(--bg);
-  opacity: 0;
-}
-#stage-wipe.run { animation: stageWipe 0.55s ease-out; }
-@keyframes stageWipe {
-  0%, 25% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-/* Touch controls: the same flat face on a lip, see-through enough not to hide the level */
-.joystick-base {
-  background: rgba(28, 32, 92, 0.42);
-  border: 3px solid rgba(255, 255, 255, 0.5);
-  box-shadow: 0 4px 0 rgba(9, 11, 40, 0.3);
-}
-.joystick-base.active { border-color: #ffffff; box-shadow: 0 4px 0 rgba(9, 11, 40, 0.3); }
-.joystick-knob {
-  background: #5ad8fa;
-  border: 3px solid #ffffff;
-  box-shadow: 0 4px 0 rgba(15, 118, 178, 0.9);
-}
-
-.touch-btn {
-  --lip: #1b2062;
-  border: 3px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 5px 0 var(--lip);
-  text-shadow: 0 1px 0 rgba(9, 11, 40, 0.5);
-  transition: transform 0.06s ease, box-shadow 0.06s ease;
-}
-.touch-btn.pressed {
-  transform: translateY(4px);
-  box-shadow: 0 1px 0 var(--lip);
-  filter: brightness(1.15);
-}
-.jump-btn { --lip: #12885a; background: #3fdc94; }
-.pulse-btn { --lip: #0f76b2; background: #36c8f8; }
-.power-btn { --lip: #c07e0a; background: #ffc23a; color: #2a1802; text-shadow: none; }
-.apex-btn { --lip: #6a2fc0; background: #ae68ff; }
-
-/* Pixel hearts */
-.heart {
-  width: 18px;
-  height: 16px;
-  opacity: 1;
-  filter: none;
-  transition: none;
-  background: center / contain no-repeat;
-  image-rendering: pixelated;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'%3E%3Cpath fill='%233a2c4a' d='M1 0h2v1h-2zM6 0h2v1h-2zM0 1h4v1h-4zM5 1h4v1h-4zM0 2h9v2h-9zM1 4h7v1h-7zM2 5h5v1h-5zM3 6h3v1h-3zM4 7h1v1h-1z'/%3E%3C/svg%3E");
-}
-
-.heart.full {
-  opacity: 1;
-  filter: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff3b73' d='M1 0h2v1h-2zM6 0h2v1h-2zM0 1h4v1h-4zM5 1h4v1h-4zM0 2h9v2h-9zM1 4h7v1h-7zM2 5h5v1h-5zM3 6h3v1h-3zM4 7h1v1h-1z'/%3E%3Cpath fill='%23ffc2d4' d='M1 1h2v1h-2zM1 2h1v1h-1z'/%3E%3Cpath fill='%23b3204d' d='M7 3h1v1h-1zM6 4h1v1h-1zM5 5h1v1h-1zM4 6h1v1h-1z'/%3E%3C/svg%3E");
-}
-
-.hud-avatar,
-.evo-avatar-canvas,
-#portrait-canvas,
-.victory-canvas {
-  image-rendering: pixelated;
-  background: #0f1c33;
-  border: 2px solid var(--border);
-}
-
-.touch-btn,
-.joystick-base,
-.joystick-knob {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-/* The title diorama is the backdrop: keep it bright, with only a soft fade behind the card */
-#title-screen {
-  background: linear-gradient(180deg, rgba(6, 10, 24, 0) 0%, rgba(6, 10, 24, 0) 50%, rgba(6, 10, 24, 0.35) 100%);
-}
-
-/* Evolution and rival portraits: shown at whole multiples of their 48px art */
-.evo-avatar-canvas { width: 96px; height: 96px; image-rendering: pixelated; flex: 0 0 auto; }
-.evo-avatar-canvas.lg { width: 144px; height: 144px; }
