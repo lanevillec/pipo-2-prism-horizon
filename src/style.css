@@ -1028,8 +1028,9 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   position: absolute;
   transform: translate(-50%, -50%);
   white-space: nowrap;
+  text-align: center;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 1em;
   font-family: var(--font-display);
   font-size: clamp(10px, calc(var(--s) * 3.4px), 18px);
   font-weight: 800;
@@ -1038,6 +1039,12 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   background: rgba(20, 22, 60, 0.78);
   border: 2px solid rgba(255, 255, 255, 0.35);
   pointer-events: none;
+}
+/* A realm with a neighbour on its row (102 map pixels apart) wraps its name rather than overlap */
+.map-realm-name.beside {
+  white-space: normal;
+  width: max-content;
+  max-width: calc(var(--s) * 92px);
 }
 
 .map-stop {

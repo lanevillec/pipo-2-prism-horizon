@@ -129,8 +129,8 @@ function land(cv, points, pal, depth = 7) {
     let c = pal.top;
     if (!isTop(x, y - 2)) c = pal.topHi;
     else if (!isTop(x, y + 2)) c = pal.topLo;
-    else if (n < 0.05) c = pal.topHi;
-    else if (n < 0.1) c = pal.topLo;
+    else if (n < 0.015) c = pal.topHi;
+    else if (n < 0.03) c = pal.topLo;
     cv.px(x, y, c);
     cv.mark(x, y, 1);
   });
@@ -157,7 +157,7 @@ function pool(cv, points, pal, kind = 2) {
     let c = pal.water;
     if (!isIn(x, y - 1) || !isIn(x - 1, y) || !isIn(x + 1, y)) c = pal.rim;
     else if (!isIn(x, y - 3)) c = pal.shallow;
-    else if (hash(x, y, 12) < 0.02) c = pal.glint;
+    else if (hash(x, y, 12) < 0.008) c = pal.glint;
     else if (pal.ripple && (y + Math.round(Math.sin(x / 4) * 1.2)) % 5 === 0) c = pal.ripple;
     cv.px(x, y, c);
     cv.mark(x, y, kind);
@@ -173,16 +173,25 @@ function oval(cx, cy, rx, ry, seed, n = 14) {
   });
 }
 
+/** A billowing outline for land made of cloud: an oval whose edge swells into `n` round bumps. */
+function puffy(cx, cy, rx, ry, n) {
+  return Array.from({ length: n * 6 }, (_, i) => {
+    const a = (i / (n * 6)) * Math.PI * 2;
+    const k = 0.88 + Math.abs(Math.sin((a * n) / 2)) * 0.14;
+    return [cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k];
+  });
+}
+
 // --- Pieces of scenery ----------------------------------------------------------------------------
 // Each draws with its foot at (x, y).
 const P = C({
   trunk: '#6a4028', leaf: '#2f9f4e', leafHi: '#6ad85c', leafLo: '#1f6f40', shadow: '#2a5a3a',
   petal: '#ff8cc6', gold: '#ffe14d', white: '#ffffff', honey: '#ffc23a', honeyLo: '#d88a1a',
   stone: '#aba2dc', stoneHi: '#e4dbff', stoneLo: '#716b92', stoneDark: '#3a3460', door: '#1c1838',
-  pine: '#1f5a6a', pineLo: '#163e52', ice: '#9ee2ff', iceLo: '#5c92e4',
+  pine: '#1f5a6a', pineLo: '#163e52', ice: '#9ee2ff', iceLo: '#5c92e4', outlineIce: '#1f2f5e',
   bloom: '#da4aa2', bloomHi: '#ffa2e2', bloomLo: '#922c6a', bark: '#3a2050', mint: '#5effc8', mintHi: '#d8fff4',
   lantern: '#ffd452', star: '#fff29e', cloud: '#fbf6ff', cloudLo: '#cfcbef',
-  wall: '#42304c', wallLo: '#281a30', window: '#ff5775', roof: '#ac3c5e', lava: '#ff8a3c', lavaHi: '#ffd452',
+  wall: '#6a5478', wallLo: '#3a2846', window: '#ff5775', roof: '#ac3c5e', lava: '#ff8a3c', lavaHi: '#ffd452',
   wood: '#b27a48', woodHi: '#e0aa6c', woodLo: '#744828', turf: '#ffd870', turfHi: '#fff7c4', rock: '#8c7ea4', rockLo: '#5c5076',
 });
 
@@ -200,24 +209,48 @@ const PIECES = {
   },
   windmill(cv, x, y) {
     // Breeze Terrace (1-1)
-    cv.rect(x - 4, y - 16, 8, 16, rgb('#e4dcf0'));
-    cv.rect(x + 1, y - 16, 3, 16, rgb('#b8aed0'));
-    cv.rect(x - 5, y - 19, 10, 3, rgb('#d8385c'));
-    cv.rect(x - 1, y - 5, 3, 5, P.trunk);
-    for (let i = -8; i <= 8; i++) {
-      cv.px(x + i, y - 13 + i, rgb('#fff4d8'));
-      cv.px(x + i, y - 13 - i, rgb('#fff4d8'));
+    // A tapering white tower under a red cap, its four sails crossed
+    cv.disc(x + 1, y + 1, 7, P.shadow);
+    for (let j = 0; j < 24; j++) {
+      const half = 6 - Math.floor(j / 8);
+      cv.rect(x - half, y - j, half * 2, 1, rgb('#ece4f6'));
+      cv.rect(x + half - 3, y - j, 3, 1, rgb('#b8aed0'));
+      cv.px(x - half - 1, y - j, P.stoneDark);
+      cv.px(x + half, y - j, P.stoneDark);
     }
-    cv.disc(x, y - 13, 1, P.gold);
+    for (let i = 0; i < 4; i++) cv.rect(x - 6 + i, y - 27 + i, 12 - i * 2, 1, i ? rgb('#d8385c') : rgb('#8a1c3a'));
+    cv.rect(x - 2, y - 6, 4, 6, P.trunk);
+    cv.rect(x - 1, y - 15, 2, 2, rgb('#5a6aa8'));
+    // Each sail is cloth on the side its spar turns toward (the spar's direction turned a quarter)
+    for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const [tx, ty] = [-sy, sx];
+      for (let i = 1; i <= 12; i++) {
+        const [ax, ay] = [x + sx * i, y - 19 + sy * i];
+        if (i > 3) for (const [cx, cy] of [[tx, 0], [0, ty], [tx, ty]]) cv.px(ax + cx, ay + cy, rgb('#fff4d8'));
+        cv.px(ax, ay, P.woodLo);
+      }
+    }
+    cv.disc(x, y - 19, 1, P.gold);
   },
   honeyTree(cv, x, y) {
     // Honeycrown Glade (1-3): the great tree with Queen Buzzy's hive
-    cv.rect(x - 2, y - 5, 4, 6, P.trunk);
-    cv.disc(x, y - 12, 8, P.leafLo);
-    cv.disc(x - 1, y - 13, 7, P.leaf);
-    cv.disc(x - 3, y - 16, 3, P.leafHi);
-    for (let i = 0; i < 4; i++) cv.rect(x + 3 + (i % 2), y - 9 + i * 2, 6 - (i % 2) * 2, 2, i % 2 ? P.honeyLo : P.honey);
-    cv.px(x + 5, y - 3, P.door);
+    cv.disc(x + 1, y + 1, 9, P.shadow);
+    cv.rect(x - 3, y - 8, 6, 9, P.trunk);
+    cv.rect(x - 5, y - 1, 10, 2, P.trunk);
+    cv.disc(x, y - 18, 13, P.leafLo);
+    cv.disc(x - 7, y - 14, 7, P.leafLo);
+    cv.disc(x + 8, y - 14, 7, P.leafLo);
+    cv.disc(x - 1, y - 20, 11, P.leaf);
+    cv.disc(x - 7, y - 16, 5, P.leaf);
+    cv.disc(x - 4, y - 25, 5, P.leafHi);
+    // The hive hangs from a bough on the right: banded honey, a dark door
+    cv.rect(x + 8, y - 12, 1, 3, P.trunk);
+    for (let i = 0; i < 5; i++) {
+      const w = [4, 7, 8, 7, 4][i];
+      cv.rect(x + 9 - Math.floor(w / 2), y - 9 + i * 2, w, 2, i % 2 ? P.honeyLo : P.honey);
+    }
+    cv.px(x + 9, y - 3, P.door);
+    cv.px(x + 9, y - 4, P.door);
   },
   stepStone(cv, x, y) {
     cv.rect(x - 2, y - 1, 5, 3, P.petal);
@@ -233,12 +266,19 @@ const PIECES = {
   },
   temple(cv, x, y) {
     // The Vault of Echoes (2-2): a stepped hall with a dark door
-    cv.rect(x - 14, y - 4, 28, 4, P.stoneLo);
-    cv.rect(x - 12, y - 14, 24, 10, P.stone);
-    cv.rect(x - 12, y - 14, 24, 2, P.stoneHi);
-    for (let i = -10; i <= 10; i += 5) cv.rect(x + i, y - 12, 2, 8, P.stoneHi);
-    cv.rect(x - 3, y - 10, 6, 6, P.door);
-    for (let i = 0; i < 6; i++) cv.rect(x - 14 + i * 2, y - 15 - i, 28 - i * 4, 1, i % 2 ? P.stone : P.stoneHi);
+    // Steps, a colonnade, a dark doorway, a stepped pediment
+    for (let i = 0; i < 3; i++) cv.rect(x - 19 + i * 2, y - 2 - i * 2, 38 - i * 4, 2, i % 2 ? P.stoneLo : P.stone);
+    cv.rect(x - 19, y, 38, 1, P.stoneDark);
+    cv.rect(x - 15, y - 20, 30, 14, P.stoneLo);
+    for (let i = -14; i <= 12; i += 6) {
+      cv.rect(x + i, y - 20, 3, 14, P.stone);
+      cv.rect(x + i, y - 20, 1, 14, P.stoneHi);
+    }
+    cv.rect(x - 4, y - 16, 8, 10, P.door);
+    cv.rect(x - 3, y - 17, 6, 1, P.door);
+    cv.rect(x - 17, y - 22, 34, 2, P.stoneHi);
+    for (let i = 0; i < 7; i++) cv.rect(x - 17 + i * 2, y - 23 - i, 34 - i * 4, 1, i % 2 ? P.stone : P.stoneHi);
+    cv.px(x, y - 27, P.gold);
   },
   obelisk(cv, x, y) {
     // The Obelisk Courtyard (2-3)
@@ -248,6 +288,36 @@ const PIECES = {
     cv.rect(x + 1, y - 24, 1, 21, P.stoneLo);
     cv.rect(x - 1, y - 27, 2, 3, P.gold);
     cv.px(x, y - 28, P.lantern);
+  },
+  aqueduct(cv, x, y, len) {
+    // Aqueduct Walk (2-1): a deck on arches, from the shore out to the first court
+    cv.rect(x, y - 9, len, 3, P.stoneHi);
+    cv.rect(x, y - 6, len, 1, P.stoneLo);
+    // Piers every ten pixels, a round arch between them (the water shows through)
+    for (let i = 0; i < len; i++) {
+      const a = i % 10;
+      const archTop = a < 3 ? 1 : -4 + Math.round((a - 6.5) ** 2 / 4);
+      for (let j = -5; j < Math.min(1, archTop); j++) cv.px(x + i, y + j, a === 2 ? P.stoneLo : P.stone);
+    }
+  },
+  palm(cv, x, y) {
+    cv.rect(x - 2, y, 6, 1, rgb('#d4b06c'));
+    // A leaning trunk, then fronds arching out and drooping from its crown
+    const lean = (j) => Math.round(Math.sin(j / 6) * 3);
+    for (let j = 0; j < 14; j++) cv.rect(x + lean(j), y - j, 2, 1, j % 3 ? P.woodLo : P.trunk);
+    const tx = x + lean(14);
+    const ty = y - 14;
+    for (const dx of [-1, 1]) {
+      for (let i = 1; i <= 7; i++) {
+        const droop = Math.floor((i * i) / 10);
+        cv.px(tx + dx * i, ty - 1 + droop, i > 5 ? P.leafLo : P.leaf);
+        cv.px(tx + dx * i, ty + droop, P.leafLo);
+        if (i < 5) cv.px(tx + dx * Math.ceil(i / 2), ty - 1 - Math.ceil(i / 2) + Math.floor(i / 4), P.leafHi);
+      }
+    }
+    cv.rect(tx - 1, ty - 2, 3, 2, P.leaf);
+    cv.px(tx, ty + 1, P.honeyLo);
+    cv.px(tx + 1, ty + 1, P.honeyLo);
   },
   lily(cv, x, y) {
     cv.disc(x, y, 2, rgb('#3e9a6a'));
@@ -262,6 +332,27 @@ const PIECES = {
     }
     cv.px(x, y - 10, P.white);
   },
+  mountain(cv, x, y, h) {
+    // A snowy peak: lit on the left of its ridge, in shade on the right, bare rock low down
+    const ridge = (j) => Math.round(Math.sin(j * 0.7) * 1.5);
+    for (let j = 0; j <= h; j++) {
+      const half = Math.round((h - j) * 0.85);
+      const r = x + ridge(j) - Math.round(half * 0.15);
+      for (let i = -half; i <= half; i++) {
+        const lit = x + i < r;
+        // The snow line dips and rises across the face, lower in the gullies
+        const snow = j > h * 0.4 + Math.sin(i * 0.9 + x) * 3 + Math.abs(i) * 0.15;
+        cv.px(x + i, y - j, snow ? (lit ? rgb('#ffffff') : rgb('#a8bce8')) : lit ? rgb('#8c9ac8') : rgb('#5c6a9a'));
+      }
+      cv.px(x - half - 1, y - j, P.outlineIce);
+      cv.px(x + half + 1, y - j, P.outlineIce);
+    }
+    cv.px(x, y - h - 1, P.outlineIce);
+  },
+  drift(cv, x, y) {
+    for (let i = -6; i <= 6; i++) cv.px(x + i, y + Math.round((i * i) / 14), LANDS.glacier.topLo);
+    for (let i = -4; i <= 3; i++) cv.px(x + i, y - 1 + Math.round((i * i) / 14), LANDS.glacier.topHi);
+  },
   crystal(cv, x, y, tall) {
     const h = tall ? 9 : 6;
     for (let i = 0; i < h; i++) {
@@ -271,7 +362,21 @@ const PIECES = {
     cv.px(x, y - h, P.white);
   },
   geode(cv, x, y, tall) {
-    PIECES.crystal(cv, x, y, tall);
+    // The amphitheater's crystals: a cluster of points, the middle one tallest, lit down one face
+    const point = (px, h) => {
+      for (let i = 0; i < h; i++) {
+        const w = Math.max(0, Math.min(2, Math.floor((h - i) / 2)));
+        cv.px(px - w - 1, y - i, P.outlineIce);
+        cv.px(px + w + 1, y - i, P.outlineIce);
+        cv.rect(px - w, y - i, w + 1, 1, i % 4 === 1 ? P.white : P.ice);
+        cv.rect(px + 1, y - i, w, 1, rgb('#9a7cf0'));
+      }
+      cv.px(px, y - h, P.outlineIce);
+    };
+    const h = tall ? 13 : 9;
+    point(x - 4, h - 5);
+    point(x + 4, h - 3);
+    point(x, h);
   },
   iceBridge(cv, x, y) {
     // The Prism Bridge (3-2) across the crevasse
@@ -285,6 +390,15 @@ const PIECES = {
     cv.disc(x, y - 8, 5, P.bloomLo);
     cv.disc(x - 1, y - 9, 4, P.bloom);
     cv.disc(x - 2, y - 10, 2, P.bloomHi);
+  },
+  nightTree(cv, x, y, big) {
+    // Moonbloom's canopy: deep violet crowns, lit faintly from above, a few blooms open
+    const s = big ? 6 : 5;
+    cv.rect(x - 1, y - 2, 2, 3, P.bark);
+    cv.disc(x, y - s - 1, s, rgb('#3a1c5c'));
+    cv.disc(x - 1, y - s - 2, s - 1, rgb('#62307e'));
+    cv.disc(x - 2, y - s - 3, Math.max(1, s - 4), rgb('#9a4ca8'));
+    for (let i = 0; i < 3; i++) cv.px(x - s + 2 + Math.floor(hash(x, y, i) * (s * 2 - 2)), y - s * 2 + 2 + Math.floor(hash(y, x, i) * s), P.bloomHi);
   },
   mushroom(cv, x, y) {
     cv.rect(x, y - 2, 1, 3, P.mintHi);
@@ -324,20 +438,38 @@ const PIECES = {
     for (let i = -w; i <= w; i++) cv.px(x + i, y - 3, rgb('#3a3050'));
   },
   observatory(cv, x, y) {
-    // The Astral Observatory (4-2)
-    cv.rect(x - 7, y - 7, 14, 7, rgb('#ecdfc2'));
-    cv.rect(x + 3, y - 7, 4, 7, rgb('#b6a684'));
-    cv.disc(x, y - 9, 6, rgb('#8a8cc8'));
-    cv.disc(x - 1, y - 10, 3, rgb('#c5b8ff'));
-    cv.rect(x + 2, y - 17, 1, 6, rgb('#fff7c4'));
+    // The Astral Observatory (4-2): a round tower under a dome, its telescope out of the slit
+    cv.rect(x - 11, y - 12, 22, 12, rgb('#ecdfc2'));
+    cv.rect(x + 4, y - 12, 7, 12, rgb('#b6a684'));
+    cv.rect(x - 11, y - 13, 22, 1, rgb('#fff7e4'));
+    cv.rect(x - 2, y - 7, 4, 7, P.door);
+    for (const wx of [-8, 6]) cv.rect(x + wx, y - 9, 2, 3, rgb('#5a6aa8'));
+    for (let j = 0; j <= 9; j++) {
+      const half = Math.round(Math.sqrt(81 - j * j) * 1.15);
+      cv.rect(x - half, y - 13 - j, half * 2 + 1, 1, j > 6 ? rgb('#c5b8ff') : rgb('#8a8cc8'));
+      cv.rect(x - half, y - 13 - j, Math.max(1, Math.round(half * 0.5)), 1, rgb('#c5b8ff'));
+    }
+    cv.rect(x + 1, y - 22, 2, 9, rgb('#3a3460'));
+    for (let i = 0; i < 7; i++) cv.rect(x + 3 + i, y - 22 - i, 2, 2, rgb('#fff7c4'));
   },
   arena(cv, x, y) {
-    // Skycrown Arena (4-3): a ring of white stones on the largest isle
-    for (let a = 0; a < 14; a++) {
-      const ax = Math.round(x + Math.cos((a / 14) * Math.PI * 2) * 17);
-      const ay = Math.round(y + Math.sin((a / 14) * Math.PI * 2) * 4);
-      cv.rect(ax - 1, ay - 4, 2, 4, a % 2 ? P.white : rgb('#d6d2f2'));
+    // Skycrown Arena (4-3): a ring of pillars, each tipped with a spark
+    for (let a = 0; a < 12; a++) {
+      const ang = (a / 12) * Math.PI * 2;
+      const ax = Math.round(x + Math.cos(ang) * 26);
+      const ay = Math.round(y + Math.sin(ang) * 10);
+      // The front of the ring is left open, so the plaza and the road stay in sight
+      if (Math.sin(ang) > 0.5) continue;
+      cv.rect(ax - 1, ay - 8, 3, 8, P.white);
+      cv.rect(ax + 1, ay - 8, 1, 8, rgb('#b4ace0'));
+      cv.rect(ax - 1, ay, 3, 1, rgb('#5e4a8c'));
+      cv.px(ax, ay - 9, P.gold);
+      cv.px(ax, ay - 10, P.lavaHi);
     }
+  },
+  sparkle(cv, x, y) {
+    cv.px(x, y, P.star);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) cv.px(x + dx, y + dy, rgb('#ffe9a8'));
   },
   puff(cv, x, y, r) {
     cv.disc(x, y + 1, r, P.cloudLo);
@@ -352,6 +484,15 @@ const PIECES = {
     for (let i = 3; i < h - 2; i += 4) cv.px(x, y - h + i, P.window);
     for (let i = 0; i < 3; i++) cv.rect(x - 2 + i, y - h - 3 + i, 5 - i * 2, 1, P.roof);
     cv.px(x, y - h - 4, P.gold);
+  },
+  wall(cv, x, y, len) {
+    // A curtain wall: crenellated along the top, its stones in courses, slit windows lit red
+    cv.rect(x, y - 8, len, 8, P.wall);
+    cv.rect(x, y - 1, len, 1, P.wallLo);
+    for (let i = 0; i < len; i += 4) cv.rect(x + i, y - 10, 2, 2, P.wall);
+    for (let i = 0; i < len; i++) cv.px(x + i, y - 8, rgb('#5e4a68'));
+    for (let j = 2; j < 8; j += 3) for (let i = (j % 2) * 3; i < len; i += 6) cv.px(x + i, y - j, P.wallLo);
+    for (let i = 5; i < len - 3; i += 12) cv.rect(x + i, y - 6, 1, 3, P.window);
   },
   brazier(cv, x, y) {
     cv.rect(x - 1, y - 2, 3, 3, P.wallLo);
@@ -380,21 +521,47 @@ const PIECES = {
 // (0, 2) and (38, -14), its guardian last; each scene leaves room for them and their roads.
 const LANDS = {
   sunpetal: C({ top: '#58cf5c', topHi: '#b2f26c', topLo: '#3fae78', side: '#8a583c', sideLo: '#5c3828', outline: '#1d3a24' }),
+  sand: C({ top: '#f0d896', topHi: '#fff4c8', topLo: '#d4b06c', side: '#a8784a', sideLo: '#74502e', outline: '#3a2a1c' }),
   sunken: C({ top: '#aba2dc', topHi: '#e4dbff', topLo: '#716b92', side: '#584f86', sideLo: '#3a3460', outline: '#241f40' }),
   glacier: C({ top: '#eef6ff', topHi: '#ffffff', topLo: '#bcd4f4', side: '#5c92e4', sideLo: '#34487e', outline: '#1f2f5e' }),
+  nimbus: C({ top: '#fff2ee', topHi: '#ffffff', topLo: '#f0d2e2', side: '#d0b4e0', sideLo: '#a88cc8', outline: '#5e4a8c' }),
   moonbloom: C({ top: '#3d2668', topHi: '#5a3a8c', topLo: '#2a1a46', side: '#48326c', sideLo: '#2a1a46', outline: '#150a28' }),
   citadel: C({ top: '#42304c', topHi: '#6a5276', topLo: '#281a30', side: '#281a30', sideLo: '#1a1020', outline: '#0e0812' }),
+  citadelHi: C({ top: '#54405e', topHi: '#7e6a8a', topLo: '#3a2844', side: '#2e1e36', sideLo: '#1a1020', outline: '#0e0812' }),
+  citadelTop: C({ top: '#6a5476', topHi: '#a08cb0', topLo: '#4a3656', side: '#34243e', sideLo: '#1a1020', outline: '#0e0812' }),
 };
 const WATERS = {
   lake: C({ water: '#2a9cd8', shallow: '#48d2d2', rim: '#f0d896', glint: '#e6fdff' }),
-  lagoon: C({ water: '#4a74c8', shallow: '#6a9ae0', rim: '#3a3460', glint: '#ffdcae', ripple: '#6a8ed0' }),
+  lagoon: C({ water: '#2aa6c4', shallow: '#6adcd4', rim: '#fff0c0', glint: '#ffffff', ripple: '#44bcd0' }),
   frozen: C({ water: '#9ee2ff', shallow: '#c8f2ff', rim: '#5c92e4', glint: '#ffffff' }),
+  arenaFloor: C({ water: '#e2dcf6', shallow: '#cfc6ee', rim: '#8e7cc0', glint: '#fff7c4' }),
+  geode: C({ water: '#a8b8f0', shallow: '#7c88d8', rim: '#5c62b0', glint: '#ffffff', ripple: '#b8c8f8' }),
   crevasse: C({ water: '#2c4c94', shallow: '#1f2f5e', rim: '#5c92e4', glint: '#9ee2ff' }),
   moonPond: C({ water: '#38208c', shallow: '#5c3cba', rim: '#150a28', glint: '#ffe9a8', ripple: '#4a30a8' }),
   lava: C({ water: '#ff8a3c', shallow: '#ffd452', rim: '#7a1a24', glint: '#fff2c0', ripple: '#ff5a2e' }),
 };
-const trees = (list) => list.map(([x, y], i) => ['tree', x, y, i % 3 === 0]);
 const all = (kind, list) => list.map(([x, y, opt]) => [kind, x, y, opt]);
+
+/**
+ * A wood: `kind` pieces packed on a loose grid `gap` apart inside an outline (offsets from the
+ * realm's centre), only where the realm's own dry land lies, so their crowns run together.
+ */
+function grove(cv, at, points, kind, gap, seed) {
+  const shape = polygon(points, 0);
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const out = [];
+  for (let y = Math.min(...ys); y <= Math.max(...ys); y += gap[1]) {
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x += gap[0]) {
+      const dx = Math.round(x + (hash(x, y, seed) - 0.5) * gap[0] * 0.8 + ((y / gap[1]) % 2) * gap[0] * 0.5);
+      const dy = Math.round(y + (hash(x, y, seed + 1) - 0.5) * gap[1] * 0.6);
+      const [ax, ay] = at([dx, dy]);
+      if (!shape.has(dx, dy) || !cv.inside(ax, ay) || cv.ground[ay * MAP_W + ax] !== 1 || cv.owner[ay * MAP_W + ax] !== cv.realm + 1) continue;
+      out.push([kind, dx, dy, hash(x, y, seed + 2) < 0.4]);
+    }
+  }
+  return out;
+}
 
 // Each scene paints its land and water, and returns its scenery as [kind, dx, dy, option]
 const SCENES = {
@@ -402,44 +569,77 @@ const SCENES = {
     land(cv, [[-172, -66], [-120, -88], [-40, -96], [40, -98], [112, -88], [166, -66], [186, -26], [180, 30], [150, 70], [80, 90], [0, 96], [-92, 90], [-156, 66], [-186, 20], [-190, -28]].map(at), LANDS.sunpetal);
     pool(cv, oval(-114, 4, 42, 32, 1, 16).map(at), WATERS.lake);
     pool(cv, oval(-2, 44, 30, 17, 2).map(at), WATERS.lake);
+    // Woods frame an open meadow: thick along the north and east, thinner to the south and west
     return [
-      ['windmill', -66, -8], ['honeyTree', 72, -26],
+      ['windmill', -66, -8], ['honeyTree', 76, -24],
       ...all('stepStone', [[-14, 48], [-2, 42], [10, 48], [2, 56]]),
-      ...trees([[-150, -56], [-134, -68], [-118, -56], [-102, -70], [-88, -58], [-140, -40], [-108, -42], [-162, -30], [-172, 8],
-        [96, -58], [112, -72], [128, -58], [142, -70], [152, -48], [122, -40], [100, -44], [138, -28], [162, -20],
-        [92, 42], [108, 30], [124, 46], [142, 34], [156, 54], [112, 64], [72, 64], [58, 42],
-        [-58, 62], [-40, 74], [-76, 74], [-100, 64], [-120, 72], [-140, 54], [-30, -64], [-8, -78], [14, -66], [36, -80], [60, -66]]),
-      ...all('flowers', [[-60, 32], [40, 12], [-110, -14], [80, -30], [20, 78], [-50, -30], [120, 10], [-150, 46]]),
+      ...grove(cv, at, [[-176, -62], [-120, -86], [-40, -94], [40, -96], [110, -86], [164, -62], [150, -40], [104, -48], [50, -62], [-10, -60], [-70, -50], [-120, -40], [-156, -34]], 'tree', [9, 7], 1),
+      ...grove(cv, at, [[-188, -30], [-160, -40], [-150, -30], [-164, 30], [-150, 62], [-176, 46], [-190, 10]], 'tree', [9, 7], 2),
+      ...grove(cv, at, [[150, -46], [184, -26], [180, 30], [150, 68], [110, 86], [84, 66], [112, 40], [116, 4], [126, -30]], 'tree', [9, 7], 3),
+      ...grove(cv, at, [[-150, 64], [-100, 88], [-44, 94], [-50, 74], [-96, 64], [-134, 50]], 'tree', [9, 7], 4),
+      ...grove(cv, at, [[36, 90], [96, 86], [82, 66], [46, 72]], 'tree', [9, 7], 5),
+      // Flowers in drifts by the start and round the honey tree's clearing
+      ...grove(cv, at, [[-84, 22], [-56, 30], [-58, 58], [-82, 62], [-96, 44]], 'flowers', [7, 5], 6),
+      ...grove(cv, at, [[58, -4], [104, -10], [108, 18], [66, 20]], 'flowers', [8, 6], 7),
+      ...grove(cv, at, [[20, 10], [60, 14], [66, 40], [34, 50], [16, 30]], 'flowers', [9, 7], 8),
     ];
   },
   sunken(cv, at) {
-    // A temple raised in a ring of lagoon water
-    pool(cv, [[-106, -42], [-40, -64], [40, -68], [106, -50], [120, 0], [98, 46], [24, 62], [-58, 60], [-114, 30]].map(at), WATERS.lagoon);
-    const top = land(cv, [[-74, -30], [-30, -46], [30, -50], [78, -38], [88, 0], [72, 30], [20, 42], [-42, 40], [-84, 20]].map(at), LANDS.sunken, 6);
-    // Flagstone joints on the temple's top
-    const [x0, y0] = at([-86, -52]);
-    for (let y = y0; y < y0 + 96; y++) for (let x = x0; x < x0 + 176; x++) {
-      if (!top(x, y) || !top(x, y - 2) || !top(x, y + 2)) continue;
-      if ((y - y0) % 8 === 0 || (x + Math.floor((y - y0) / 8) * 7) % 14 === 0) cv.px(x, y, LANDS.sunken.topLo);
-    }
+    // An atoll: a ring of sand round a clear lagoon, where the old city's courts stand on islets
+    land(cv, [[-128, -40], [-70, -66], [0, -72], [72, -66], [128, -44], [140, 0], [124, 40], [64, 62], [0, 66], [-70, 60], [-126, 38], [-142, 0]].map(at), LANDS.sand, 6);
+    pool(cv, [[-112, -30], [-62, -52], [0, -58], [64, -52], [112, -32], [122, 0], [108, 30], [56, 48], [0, 52], [-62, 46], [-110, 28], [-124, 0]].map(at), WATERS.lagoon);
+    // The courts: the Vault of Echoes in the middle, the Obelisk Courtyard to the east, a landing to the west
+    const flags = (points) => {
+      const top = land(cv, points.map(at), LANDS.sunken, 4);
+      const [x0, y0] = at([-140, -80]);
+      for (let y = y0; y < y0 + 160; y++) for (let x = x0; x < x0 + 280; x++) {
+        if (!top(x, y) || !top(x, y - 2) || !top(x, y + 2)) continue;
+        if ((y - y0) % 6 === 0 || (x + Math.floor((y - y0) / 6) * 5) % 10 === 0) cv.px(x, y, LANDS.sunken.topLo);
+      }
+    };
+    flags([[-34, -48], [34, -48], [30, -14], [16, 12], [-16, 12], [-30, -14]]);
+    flags([[22, -38], [76, -42], [84, -14], [62, 2], [26, -2]]);
+    flags([[-58, 4], [-20, 6], [-18, 28], [-56, 30]]);
     return [
-      ['temple', -2, -26], ['obelisk', 58, -28],
-      ...all('column', [[-62, -6, true], [-58, 16, false], [72, 12, true], [64, -24, false], [-26, 32, false], [44, 30, true]]),
-      ...all('lily', [[-98, 10], [-102, -22], [102, -14], [98, 26], [0, 56], [-54, 52], [58, 52], [-86, 40], [88, -38]]),
+      ['temple', 0, -26], ['obelisk', 66, -24], ['aqueduct', -112, 16, 56],
+      ...all('column', [[-26, -18, true], [24, -18, true], [32, -30, false], [78, -20, true], [-54, 10, false]]),
+      // Fallen columns standing in the shallows
+      ...all('column', [[-84, -30, false], [86, 22, false], [-20, 40, false], [100, -10, true], [-96, 34, false]]),
+      ...all('lily', [[-74, -12], [-98, -8], [92, 6], [40, 34], [8, 42], [-40, 42], [56, 28], [-68, 36], [76, -34], [-48, -38]]),
+      ...all('palm', [[-120, -26], [-100, -52], [-64, -62], [60, -62], [104, -50], [130, -20], [132, 20], [104, 44], [60, 58], [-54, 56], [-104, 44], [-134, 10], [20, 62], [-20, -66]]),
     ];
   },
   glacier(cv, at) {
     land(cv, [[-152, -48], [-92, -68], [0, -74], [92, -68], [152, -50], [166, -10], [150, 30], [92, 54], [0, 62], [-96, 54], [-156, 30], [-170, -10]].map(at), LANDS.glacier, 8);
     pool(cv, oval(-96, -14, 38, 24, 3, 16).map(at), WATERS.frozen);
+    // Cracks wandering across the ice from a point near its middle
+    for (const [ang, len] of [[0.3, 26], [2.2, 22], [3.6, 30], [5.0, 16]]) {
+      let [x, y] = at([-100, -12]);
+      for (let s = 0; s < len; s++) {
+        x += Math.round(Math.cos(ang + (hash(s, len, 8) - 0.5) * 1.6));
+        y += Math.round(Math.sin(ang + (hash(s, len, 9) - 0.5) * 1.6) * 0.7);
+        if (cv.inside(x, y) && cv.ground[y * MAP_W + x] === 2) cv.px(x, y, WATERS.frozen.rim);
+      }
+    }
     // The crevasse the Prism Bridge crosses, between the first two stops
-    pool(cv, [[-23, -36], [-15, -36], [-13, 42], [-21, 42]].map(at), WATERS.crevasse);
-    // The Geode Amphitheater: a ring of crystals round the guardian
-    const geode = Array.from({ length: 10 }, (_, i) => ['geode', Math.round(38 + Math.cos((i / 10) * Math.PI * 2) * 24), Math.round(-10 + Math.sin((i / 10) * Math.PI * 2) * 13), i % 2 === 0]);
+    pool(cv, [[-22, -36], [-15, -36], [-17, -20], [-12, -4], [-16, 10], [-11, 26], [-15, 42], [-21, 42], [-18, 26], [-23, 10], [-19, -4], [-24, -20]].map(at), WATERS.crevasse);
+    // The Geode Amphitheater: a sunken bowl ringed with tall crystals, the guardian at its heart
+    pool(cv, oval(38, -12, 30, 15, 9, 18).map(at), WATERS.geode, 1);
+    // Clusters round the bowl, leaving its south-west open where the road comes in
+    const geode = Array.from({ length: 9 }, (_, i) => {
+      const a = (i / 9) * Math.PI * 2;
+      return ['geode', Math.round(38 + Math.cos(a) * 34), Math.round(-11 + Math.sin(a) * 18), i % 2 === 0];
+    }).filter(([, x, y]) => !(y > -4 && x < 30));
+    // Wind-cut drifts across the snow
+    const drifts = all('drift', [[-120, -20], [-40, -24], [70, 20], [110, -20], [-90, 50], [10, 40], [-20, -40], [130, 40], [-60, 30], [60, -40]]);
     return [
-      ['iceBridge', -18, 9], ...geode,
-      ...all('pine', [[-142, -34], [-126, -46], [-110, -32], [-150, 10], [-132, 22], [-116, 36], [-80, 40], [-60, 48],
-        [118, -42], [134, -26], [112, -56], [146, 8], [128, 24], [104, 38], [80, 46], [58, 52], [100, -20]]),
-      ...all('crystal', [[-152, -6, true], [0, -58, true], [74, -54, false], [-70, -54, true]]),
+      // A range of peaks along the back, leaving a pass in the middle for the roads north
+      ...all('mountain', [[-150, -46, 30], [-124, -56, 42], [-96, -50, 34], [-70, -60, 26], [84, -60, 30], [110, -52, 44], [138, -48, 34], [158, -36, 24]]),
+      ['iceBridge', -18, 9], ...geode, ...drifts,
+      ...grove(cv, at, [[-160, -30], [-130, -36], [-140, 10], [-110, 40], [-60, 50], [-90, 30], [-150, 30]], 'pine', [8, 6], 11),
+      ...grove(cv, at, [[150, -30], [164, -8], [150, 30], [100, 50], [60, 54], [84, 26], [120, 0]], 'pine', [8, 6], 12),
+      ...grove(cv, at, [[-56, -50], [-30, -60], [-8, -50], [-36, -40]], 'pine', [8, 6], 13),
+      ...all('crystal', [[-152, -6, true], [0, -58, true], [-54, 20, false], [70, 34, true], [-130, 44, false]]),
     ];
   },
   moonbloom(cv, at) {
@@ -453,35 +653,61 @@ const SCENES = {
       if (n < 0.012) cv.px(x, y, P.bloomHi);
       else if (n < 0.016) cv.px(x, y, P.mint);
     }
+    // The moon, caught in the pond
+    const [mx, my] = at([-62, -12]);
+    cv.disc(mx, my, 5, rgb('#c8b8ff'));
+    cv.disc(mx, my, 4, rgb('#fff2c8'));
+    cv.disc(mx + 2, my - 1, 3, rgb('#c8b8ff'));
+    // A canopy closes round a glade: the stops, the spire and the pavilion stand in the open
     return [
-      ['lanternTree', -60, 32], ['lanternTree', -22, 38], ['spire', -16, -24], ['pavilion', 24, -36],
-      ...all('blossom', [[-96, -32], [-80, -44], [-52, -46], [-24, -50], [8, -48], [34, -44], [-104, 18], [-84, 34], [-50, 46], [-6, 46], [26, 32], [44, 6], [-32, -18], [-98, -10], [-36, 50], [-66, 40], [-110, 4], [-40, -38], [20, -54], [48, -30], [12, 44], [-88, -46]]),
-      ...all('mushroom', [[-40, -4], [-12, 24], [18, 18], [-76, 22], [34, -14], [-100, -6]]),
+      ['spire', -10, -26], ['pavilion', 26, -36],
+      ...all('lanternTree', [[-60, 36], [-20, 40], [-4, 22], [16, -2], [-50, 2]]),
+      ...grove(cv, at, [[-112, -40], [-60, -58], [0, -60], [50, -48], [44, -44], [4, -44], [-30, -42], [-60, -36], [-104, -28]], 'nightTree', [9, 7], 21),
+      ...grove(cv, at, [[-118, -8], [-104, -30], [-96, 30], [-50, 52], [-70, 54], [-108, 34]], 'nightTree', [9, 7], 22),
+      ...grove(cv, at, [[-30, 52], [10, 50], [40, 30], [50, 0], [40, -6], [28, 26], [0, 38]], 'nightTree', [9, 7], 23),
+      ...all('mushroom', [[-40, -4], [-12, 24], [18, 18], [-76, 22], [34, -14], [-30, -22], [-42, 22]]),
     ];
   },
-  nimbus() {
-    // Isles afloat on a bed of cloud, each stop on its own isle; nothing here is solid ground but them
+  nimbus(cv, at) {
+    // A plateau of sunlit cloud, firm enough to walk; a few small isles drift above it
+    land(cv, puffy(14, 0, 74, 44, 11).map(at), LANDS.nimbus, 9);
+    pool(cv, oval(38, -12, 26, 9, 7, 16).map(at), WATERS.arenaFloor, 1);
     return [
-      ...all('puff', [[-66, 46, 9], [-38, 54, 12], [-6, 44, 15], [24, 48, 9], [56, 34, 12], [72, 12, 15], [60, -14, 9], [20, -4, 12], [-22, 12, 15], [-56, 22, 9]]),
-      ['isle', -38, 20, 20], ['isle', 0, 6, 22], ['isle', 38, -10, 30],
-      ['observatory', 8, -2], ['arena', 38, -18],
-      ['isle', -72, -22, 7], ['isle', 76, 24, 6], ['isle', -8, -40, 5],
-      ...all('puff', [[-86, -38, 6], [86, -42, 7], [30, 60, 6]]),
+      ['observatory', 2, -22], ['arena', 38, -12],
+      ...all('sparkle', [[-20, -30], [24, -40], [-30, -12], [12, -46], [-8, -40]]),
+      ...all('puff', [[-44, -26, 6], [70, 20, 7], [-12, 38, 8], [36, 30, 6], [-52, 36, 5]]),
+      // The isles keep to the east and north: Moonbloom lies close on the west
+      ['isle', 100, -30, 10], ['isle', 86, 58, 8], ['isle', 24, -62, 8],
+      ['tree', 98, -33, false], ['flowers', 86, 56], ['flowers', 24, -64],
     ];
   },
   citadel(cv, at) {
     // A moat of lava round the dark peak, the Prism Core at its summit
     pool(cv, [[-172, 10], [-132, -32], [-60, -58], [0, -72], [60, -58], [132, -32], [172, 10], [152, 58], [60, 74], [-60, 74], [-152, 58]].map(at), WATERS.lava, 3);
     land(cv, [[-148, 14], [-110, -12], [-60, -40], [0, -58], [60, -40], [110, -12], [148, 14], [128, 46], [60, 58], [-60, 58], [-128, 46]].map(at), LANDS.citadel, 8);
+    // The peak climbs in terraces: the second holds the Ascent, the summit the Prism Core
+    land(cv, [[-34, -26], [10, -46], [70, -44], [100, -22], [86, 4], [40, 10], [-10, 14], [-36, 2]].map(at), LANDS.citadelHi, 6);
+    land(cv, [[14, -40], [36, -52], [62, -46], [66, -26], [40, -20], [16, -26]].map(at), LANDS.citadelTop, 5);
+    // Glowing seams of lava in the rock
+    for (const [sx, sy, ang, len] of [[-110, 20, 0.4, 30], [-80, -10, -0.3, 24], [80, 30, 2.8, 26], [120, 10, 2.4, 20], [-40, 40, 0.1, 22]]) {
+      let [x, y] = at([sx, sy]);
+      for (let s = 0; s < len; s++) {
+        x += Math.round(Math.cos(ang + (hash(s, sx, 8) - 0.5) * 1.4));
+        y += Math.round(Math.sin(ang + (hash(s, sy, 9) - 0.5) * 1.4) * 0.6);
+        if (cv.inside(x, y) && cv.ground[y * MAP_W + x] === 1) cv.px(x, y, s % 4 ? P.lava : P.lavaHi);
+      }
+    }
     return [
-      ['prism', 38, -40], ['stairs', 14, -4],
-      ...all('spireDark', [[-112, 8, true], [-90, -6, false], [-70, 32, true], [96, 4, true], [118, 22, false], [-42, -30, false], [76, 38, true], [-120, 36, false]]),
-      ...all('brazier', [[-50, 42], [20, 46], [100, -14], [-100, -16]]),
+      ['prism', 38, -30], ['stairs', 14, -2],
+      // Walls along the outer terrace, broken where the causeways come in
+      ['wall', -136, 34, 62], ['wall', 24, 48, 70],
+      ...all('spireDark', [[-140, 36, true], [-74, 36, true], [22, 50, false], [94, 50, true], [-100, -6, false], [110, -4, true], [-30, -22, true], [96, -24, false]]),
+      ...all('brazier', [[-52, 20], [-12, 22], [70, 16], [-16, -14], [86, -6]]),
     ];
   },
 };
 // Scenery drawn whatever lies under it: the landmarks, which the scenes place clear of the roads
-const LANDMARK = new Set(['geode', 'windmill', 'honeyTree', 'stepStone', 'temple', 'obelisk', 'iceBridge', 'spire', 'pavilion', 'lanternTree', 'isle', 'observatory', 'arena', 'puff', 'prism', 'stairs']);
+const LANDMARK = new Set(['wall', 'geode', 'mountain', 'aqueduct', 'windmill', 'honeyTree', 'stepStone', 'temple', 'obelisk', 'iceBridge', 'spire', 'pavilion', 'lanternTree', 'isle', 'observatory', 'arena', 'puff', 'prism', 'stairs']);
 
 // --- The painting ----------------------------------------------------------------------------------
 const SEA_TOP = rgb('#241c5a');
@@ -556,7 +782,7 @@ export function paintWorldMap(canvas, { realms, seen, stops, roads }) {
   }
 
   // Roads: a worn track on land, a plank bridge over water and lava; stepping stones until walked
-  const road = (a, b, walked, bendBy) => {
+  const road = (a, b, walked, bendBy, endsAt) => {
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     const bend = (hash(Math.round(a.x), Math.round(b.y), 17) - 0.5) * bendBy * len;
     const nx = -(b.y - a.y) / len;
@@ -569,6 +795,7 @@ export function paintWorldMap(canvas, { realms, seen, stops, roads }) {
       const t = s / steps;
       const x = Math.round((1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * cx + t * t * b.x);
       const y = Math.round((1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * cy + t * t * b.y);
+      if (endsAt(x, y)) return;
       for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (cv.inside(x + dx, y + dy)) cv.keep[(y + dy) * MAP_W + x + dx] = 1;
       if (cv.inside(x, y) && cv.ground[y * MAP_W + x] === 1) {
         if (walked || s % 5 < 3) {
@@ -583,7 +810,14 @@ export function paintWorldMap(canvas, { realms, seen, stops, roads }) {
       }
     }
   };
-  for (const { from, to, walked } of roads) road(from, to, walked, from.realm === to.realm ? 0.12 : 0.3);
+  // A road toward a realm still under cloud ends where it reaches another realm's shore: the realm it
+  // leads to may lie behind that one, and the road must not seem to lead there instead
+  const realmAt = (x, y) => (cv.inside(x, y) ? cv.owner[y * MAP_W + x] - 1 : -1);
+  for (const { from, to, walked } of roads) {
+    const source = realms.findIndex((r) => r.key === from.realm);
+    const promise = !seen(to.realm);
+    road(from, to, walked, from.realm === to.realm ? 0.12 : 0.3, (x, y) => promise && realmAt(x, y) >= 0 && realmAt(x, y) !== source);
+  }
 
   // Each stop stands on a small plaza
   for (const s of stops) {

@@ -129,11 +129,13 @@ export class MapScreen {
   _buildMarks() {
     const { cleared } = this.game.progress;
     this.el.marks.innerHTML = '';
-    for (const key of Object.keys(MAP).filter(seenFrom(cleared))) {
+    const shown = Object.keys(MAP).filter(seenFrom(cleared));
+    for (const key of shown) {
       const realm = MAP[key];
       const c = centre(realm);
       const label = document.createElement('div');
-      label.className = 'map-realm-name';
+      const beside = shown.some((other) => other !== key && MAP[other].layer === realm.layer);
+      label.className = `map-realm-name ${beside ? 'beside' : ''}`;
       label.textContent = realm.name;
       label.dataset.x = c.x;
       label.dataset.y = c.y + 64;
