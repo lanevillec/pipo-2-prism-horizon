@@ -236,23 +236,26 @@ one sheet, for art work.
 
 ## The last full run
 
-5 December 2026, after the code was reorganised: `check` clean; all three fingerprints identical
-before and after; level data identical byte for byte; 12 of 12 air courses; gates clean; all
-nine tracks in range; every stage `yes` in the route audit; the lock pass clean on the 12
-stages with gates, both at its default 40 seconds and run to exhaustion.
+5 December 2026, after the simplification pass (enemy and boss tables, the player update split
+into steps, one rule per selector in the stylesheet, dead code out): `check` clean; all four
+fingerprints identical before and after every step; level, evolution and story data identical;
+all 24 sound effects sample for sample the same on the old and new engine; nine tracks in
+range; 12 of 12 air courses; gates clean; every stage `yes` in the route audit; the lock pass
+clean on the 12 stages with gates at its default 40 seconds (its run to exhaustion, below, is
+from earlier the same day, before the pass); `perf` at 0.9 to 1.4 ms of logic a frame.
 
-Seconds and shards collected per stage in that audit, for comparison next time (the seconds
-are what to expect; `spots` became reproducible only afterwards, so there is no baseline for
-it yet):
+Seconds and shards collected per stage in that audit, for comparison next time. The audit is
+reproducible now, so a different shard count means reachability changed (6-1 collected 2 of 3
+in the run before it was made reproducible):
 
 | | -1 | -2 | -3 |
 | --- | --- | --- | --- |
-| Realm 1 | 560 s, 2/2 | 208 s, 2/2 | 102 s, 2/2 |
-| Realm 2 | 569 s, 2/3 | 136 s, 3/3 | 50 s, 2/2 |
-| Realm 3 | 309 s, 4/4 | 208 s, 2/3 | 19 s, 3/3 |
-| Realm 4 | 414 s, 3/4 | 250 s, 2/3 | 14 s, 2/3 |
-| Realm 5 | 64 s, 4/4 | 263 s, 2/3 | 20 s, 2/3 |
-| Realm 6 | 438 s, 2/3 | 168 s, 3/4 | boss arena |
+| Realm 1 | 491 s, 2/2 | 174 s, 2/2 | 13 s, 2/2 |
+| Realm 2 | 556 s, 2/3 | 57 s, 3/3 | 50 s, 2/2 |
+| Realm 3 | 291 s, 4/4 | 206 s, 2/3 | 17 s, 3/3 |
+| Realm 4 | 398 s, 3/4 | 261 s, 2/3 | 15 s, 2/3 |
+| Realm 5 | 68 s, 4/4 | 294 s, 2/3 | 22 s, 2/3 |
+| Realm 6 | 389 s, 3/3 | 162 s, 3/4 | boss arena |
 
 The thorough lock pass, with the reproducible audit (so these `spots` are a baseline): where
 the flood ran out of places, the gate that stopped it, and the spots it stood on.
