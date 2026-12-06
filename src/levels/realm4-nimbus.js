@@ -1,9 +1,9 @@
-// AREA 4: NIMBUS ARCHIPELAGO (Stages 4-1 to 4-3) — 10 Shards Total (Tier 4 needs 10)
+// AREA 4: NIMBUS ARCHIPELAGO (Stages 4-1 to 4-3) — 10 Shards
 import { isl, plat, mov, gateBarrier, dewLine } from './builders.js';
 
 export const REALM_4 = [
   {
-    id: 9, name: '4-1: Cloudwalk Causeway', realm: 'nimbus',
+    id: 9, name: '4-1: Cloudwalk Causeway', realm: 'nimbus', hue: 'wind',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Soar through Golden Boost Rings across the sunset sky-islands and unlock the Sky-Arch Gate!',
     blocks: [
@@ -32,6 +32,8 @@ export const REALM_4 = [
       { type: 'shard', x: 46.8, y: 6.0, z: 3.6 },
       { type: 'shard', x: 64.0, y: 6.6, z: -2.6 },
       { type: 'portal', x: 68.4, y: 5.4, z: 0 },
+      // Rest, upgrades and (after a guardian) evolving before the portal
+      { type: 'altar', x: 64.9, y: 5.4, z: 2.6 },
     ],
     landmarks: [
       { kind: 'windmill', x: -2.8, y: 0, z: -2.8, rotY: 0.3 },
@@ -41,7 +43,7 @@ export const REALM_4 = [
   },
 
   {
-    id: 10, name: '4-2: Astral Observatory', realm: 'nimbus',
+    id: 10, name: '4-2: Astral Observatory', realm: 'nimbus', hue: 'astral',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Ascend the floating Observatory tiers, unlock the Dual Gates, and reach the Grand Tier 4 Altar!',
     blocks: [
@@ -69,13 +71,13 @@ export const REALM_4 = [
       { type: 'shard', x: 35.0, y: 4.5, z: 3.4 },
       { type: 'berry', x: 32.5, y: 4.2, z: 3.0 },
       { type: 'shard', x: 52.0, y: 5.4, z: -2.8 },
-      { type: 'altar', x: 53.0, y: 4.2, z: 2.6, tier: 4 },
+      { type: 'altar', x: 53.0, y: 4.2, z: 2.6 },
       { type: 'portal', x: 56.6, y: 4.2, z: 0 },
     ],
   },
 
   {
-    id: 11, name: '4-3: Skycrown Arena', realm: 'nimbus',
+    id: 11, name: '4-3: Skycrown Arena', realm: 'nimbus', hue: 'volt',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Soar up to Skycrown Peak—Vex awaits for Rival Clash II!',
     blocks: [
@@ -93,7 +95,7 @@ export const REALM_4 = [
       { type: 'berry', x: 16.2, y: 3.0, z: -2.4 },
       { type: 'checkpoint', x: 17.5, y: 2.2, z: 0 },
       { type: 'boost_ring', x: 26.8, y: 4.2, z: 0, vx: 12, vy: 8.5, vz: 0 },
-      { type: 'altar', x: 31.8, y: 3.0, z: 5.8, tier: 4 },
+      { type: 'altar', x: 31.8, y: 3.0, z: 5.8 },
       { type: 'shard', x: 38.5, y: 4.2, z: -6.2 },
       { type: 'shard', x: 43.0, y: 4.2, z: 5.8 },
       { type: 'portal', x: 46.2, y: 3.0, z: 0, lockedByBoss: true },

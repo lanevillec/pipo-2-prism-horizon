@@ -25,14 +25,16 @@ which, and how to read the results.
 | An air course or its pieces | `?dev=courses` |
 | Music, a sound effect or the audio engine | `?dev=audio`, then listen |
 | The interface, its markup or its stylesheet | `?dev=ui`, at the desktop size and the phone sizes |
-| A power or evolution | play it; `?dev=powers` shows which forms changed |
+| A power or form | play it; `?dev=powers` shows which forms changed |
+| The map's rules or how forms follow from hues | `npm test` |
 | Art, palettes, sprites | look at it (`?dev=at`); `?dev=pixels` shows which stages changed |
 | Anything that might cost frame time | `?dev=perf` |
 
 ## Checks that run in Node
 
 ```bash
-npm run check        # both of the below
+npm run check        # all three of the below
+npm test             # the rules of the map and of Pipo's form (test/*.test.mjs, Node's test runner)
 npm run check:code   # undefined names, imports of things that do not exist, unused code and styles
 npm run check:data   # stages, gate porches, shard positions, evolutions, songs, sound names
 npm run build        # the production build Netlify runs
@@ -88,11 +90,11 @@ fourth reads the interface. Same code, same record.
 
 - `?dev=trace`: each stage, played for about 18 seconds of button mashing from three places,
   with enemies, powers and bosses. Positions, health, shots and experience are folded in.
-- `?dev=powers`: each of the 64 forms casts its Power, Apex Skill and Pulse, on the ground and
+- `?dev=powers`: each of the 51 forms casts its Power, Apex Skill and Pulse, on the ground and
   in the air, next to enemies. Button labels are folded in too.
 - `?dev=pixels`: each stage drawn at three places, every pixel folded in.
-- `?dev=ui`: every screen of the interface (title, play, dialogue, the four tabs of the Evolve
-  menu and its all-tiers view, pause, victory, each with touch controls on and off), with every
+- `?dev=ui`: every screen of the interface (title, play, dialogue, the map, the four tabs of the Pipo
+  screen, pause, victory, each with touch controls on and off), with every
   element's position, text and computed style. A difference is listed by screen, element and
   property. The record is kept per window size.
 

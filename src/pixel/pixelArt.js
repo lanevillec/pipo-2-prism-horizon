@@ -61,7 +61,7 @@ function drawPipo(ctx, x, y, w, h, state, time) {
   clipToBody(ctx, mask, left, top, bw, bh);
   drawElementMark(ctx, el, g, tier, time);
   ctx.restore();
-  drawElementFront(ctx, el, g, tier, time, { secondary: evo.secondary, accent: evo.accent });
+  drawElementFront(ctx, el, g, tier, time, { secondary: state.partner, accent: evo.accent });
 
   if (tier >= 5) {
     // Apex forms are circled by twin stars

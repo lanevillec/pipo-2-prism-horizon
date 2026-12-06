@@ -1,9 +1,9 @@
-// AREA 1: SUNPETAL FOREST (Stages 1-1 to 1-3) — 6 Shards + 3 from the guardian (Tier 1 needs 2, so it can be earned in 1-1)
+// AREA 1: SUNPETAL FOREST (Stages 1-1 to 1-3) — 6 Shards + 3 from the guardian
 import { isl, plat, wall, mov, gateBarrier, dewLine, dewArc } from './builders.js';
 
 export const REALM_1 = [
   {
-    id: 0, name: '1-1: Breeze Terrace', realm: 'sunpetal',
+    id: 0, name: '1-1: Breeze Terrace', realm: 'sunpetal', hue: 'bloom',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Move, Jump [Space], and Pulse [J]! Push the Rune Crate onto the Plate ([R] resets crates) & unlock both Forest Gates!',
     blocks: [
@@ -57,7 +57,7 @@ export const REALM_1 = [
       { type: 'switch', x: 59.0, y: 6.0, z: -2.6, channel: 'b' },
       { type: 'shard', x: 60.1, y: 7.1, z: -2.6 },
       { type: 'berry', x: 54.5, y: 2.6, z: 3.2 },
-      { type: 'altar', x: 68.5, y: 1.8, z: 2.6, tier: 1 },
+      { type: 'altar', x: 68.5, y: 1.8, z: 2.6 },
       { type: 'portal', x: 72.2, y: 1.8, z: 0 },
     ],
     landmarks: [
@@ -73,7 +73,7 @@ export const REALM_1 = [
   },
 
   {
-    id: 1, name: '1-2: Petal Stepping-Stones', realm: 'sunpetal',
+    id: 1, name: '1-2: Petal Stepping-Stones', realm: 'sunpetal', hue: 'terra',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Ride the Sky-Raft, hop the Bounce Bubbles, and gather 2 Horizon Relics to unseal the Sunpetal Gate!',
     blocks: [
@@ -110,7 +110,7 @@ export const REALM_1 = [
       { type: 'enemy', kind: 'beetle', x: 56.8, y: 2.2, z: -0.6, range: 2.8 },
       { type: 'enemy', kind: 'slime', x: 58.5, y: 2.2, z: -3.2, range: 2.0 },
       { type: 'relic', x: 58.8, y: 3.3, z: 2.6 },
-      { type: 'altar', x: 69.0, y: 2.2, z: 2.2, tier: 1 },
+      { type: 'altar', x: 69.0, y: 2.2, z: 2.2 },
       { type: 'portal', x: 72.4, y: 2.2, z: -1.0 },
       // (added after the rest so saved shard pickups keep their places)
       { type: 'bubble', x: 35.3, y: 5.6, z: -4.2 },
@@ -126,7 +126,7 @@ export const REALM_1 = [
   },
 
   {
-    id: 2, name: '1-3: Honeycrown Glade', realm: 'sunpetal',
+    id: 2, name: '1-3: Honeycrown Glade', realm: 'sunpetal', hue: 'bloom',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Cross the Crumble Logs, unlock the Glade Gate, ride the Wheel, and face Queen Buzzy II in the Honeycrown Amphitheater!',
     blocks: [
@@ -152,7 +152,7 @@ export const REALM_1 = [
       { type: 'checkpoint', x: 35.2, y: 1.4, z: 0 },
       { type: 'boost_ring', x: 39.2, y: 2.6, z: 0, vx: 12, vy: 8.2, vz: 0 },
       { type: 'shard', x: 49.5, y: 2.2, z: -5.8 },
-      { type: 'altar', x: 43.2, y: 1.0, z: 5.5, tier: 1 },
+      { type: 'altar', x: 43.2, y: 1.0, z: 5.5 },
       { type: 'portal', x: 56.8, y: 1.0, z: 0, lockedByBoss: true },
     ],
     landmarks: [

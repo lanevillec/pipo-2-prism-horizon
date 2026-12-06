@@ -1,9 +1,9 @@
-// AREA 5: MOONBLOOM CANOPY (Stages 5-1 to 5-3) — 10 Shards Total (Tier 5 needs 10)
+// AREA 5: MOONBLOOM CANOPY (Stages 5-1 to 5-3) — 10 Shards
 import { isl, plat, mov, gateBarrier, dewLine } from './builders.js';
 
 export const REALM_5 = [
   {
-    id: 12, name: '5-1: Lantern Boughs', realm: 'moonbloom',
+    id: 12, name: '5-1: Lantern Boughs', realm: 'moonbloom', hue: 'bloom',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Bounce along glowing twilight toadstools, lock the Moonbloom Plate, and strike the Canopy Switch!',
     blocks: [
@@ -37,6 +37,8 @@ export const REALM_5 = [
       { type: 'shard', x: 58.0, y: 8.7, z: -5.6 },
       { type: 'shard', x: 67.2, y: 5.4, z: -2.6 },
       { type: 'portal', x: 71.6, y: 4.2, z: 0 },
+      // Rest, upgrades and (after a guardian) evolving before the portal
+      { type: 'altar', x: 68.1, y: 4.2, z: 2.6 },
     ],
     landmarks: [
       { kind: 'arch', x: 3.4, y: 0, z: 0, span: 4.2, height: 3.4 },
@@ -47,7 +49,7 @@ export const REALM_5 = [
   },
 
   {
-    id: 13, name: '5-2: Starpetal Spire', realm: 'moonbloom',
+    id: 13, name: '5-2: Starpetal Spire', realm: 'moonbloom', hue: 'astral',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Climb the spiral Starpetal terraces and unlock the Canopy Seal with 2 Relics!',
     blocks: [
@@ -74,7 +76,7 @@ export const REALM_5 = [
       { type: 'enemy', kind: 'moth', x: 42.5, y: 4.8, z: 2.5, range: 2.8 },
       { type: 'berry', x: 40.2, y: 5.6, z: 6.4 },
       { type: 'shard', x: 60.0, y: 6.0, z: 0.4 },
-      { type: 'altar', x: 60.8, y: 4.8, z: 5.6, tier: 5 },
+      { type: 'altar', x: 60.8, y: 4.8, z: 5.6 },
       { type: 'portal', x: 64.4, y: 4.8, z: 3.0 },
     ],
     landmarks: [
@@ -83,7 +85,7 @@ export const REALM_5 = [
   },
 
   {
-    id: 14, name: '5-3: Lumina Pavilion', realm: 'moonbloom',
+    id: 14, name: '5-3: Lumina Pavilion', realm: 'moonbloom', hue: 'astral',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Dance with Empress Lumina, Starwing Sovereign, to open the path to Prism Citadel!',
     blocks: [
@@ -102,7 +104,7 @@ export const REALM_5 = [
       { type: 'berry', x: 20.5, y: 2.6, z: -2.6 },
       { type: 'checkpoint', x: 21.5, y: 1.8, z: 0 },
       { type: 'boost_ring', x: 29.8, y: 3.4, z: 0, vx: 11, vy: 8, vz: 0 },
-      { type: 'altar', x: 35.0, y: 2.2, z: 5.8, tier: 5 },
+      { type: 'altar', x: 35.0, y: 2.2, z: 5.8 },
       { type: 'shard', x: 41.5, y: 3.4, z: -6.2 },
       { type: 'shard', x: 45.8, y: 3.4, z: 5.8 },
       { type: 'portal', x: 49.2, y: 2.2, z: 0, lockedByBoss: true },

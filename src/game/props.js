@@ -1,7 +1,7 @@
 // Crates and every interactive stage piece: pickups, switches, plates, launchers, checkpoints, the portal.
 import { CONST } from '../constants.js';
 import { ELEMENTS } from '../evolutions.js';
-import { LEVELS } from '../levels/index.js';
+import { hueCounts } from '../world.js';
 
 // ---------------------------------------------------------------------------------------------
 // Stage pieces, by the entity `type` used in the level data. Each entry may have:
@@ -59,7 +59,6 @@ export const PROPS = {
   shard: {
     update(g, pr, { reach }) {
       if (reach >= 1.25) return;
-      const hadEvo = g.hasAvailableEvolution();
       collect(pr);
       g.progress.shards++;
       g.progress.totalShards++;
@@ -69,11 +68,7 @@ export const PROPS = {
       g.audio.play('shard');
       g.spawnBurst(pr.x, pr.y, pr.z, '#d678ff', 14);
       g.spawnPopup(pr.x, pr.y + 0.9, pr.z, '+1 SHARD ★', '#e6a8ff');
-      if (!hadEvo && g.hasAvailableEvolution()) {
-        g.showToast('★ NEW EVOLUTION UNLOCKED! Tap ★ EVOLVE READY! (or press [E])!', 4800);
-      } else {
-        g.showToast(`+1 Aether Shard! (${g.progress.shards} Shards)`);
-      }
+      g.showToast(`+1 Aether Shard! (${g.progress.shards} Shards)`);
     },
   },
 
@@ -240,14 +235,14 @@ export const PROPS = {
       if (reach >= 1.3) return;
       collect(pr);
       g.progress.crowns[g.stageIndex] = 1;
-      g.progress.skillPoints++;
+      g.progress.shards++;
       g.gainXp(120);
       p.hp = g.getMaxHp();
       g.audio.play('shard');
       g.spawnBurst(pr.x, pr.y, pr.z, '#ffc93c', 24);
       g.fx.burst(g.getElement(), pr.x, pr.y, pr.z, { size: 64 });
-      g.spawnPopup(pr.x, pr.y + 1.0, pr.z, '+1 SKILL POINT ★', '#fff29e');
-      g.showToast(`Sky Crown! Air course cleared: +1 Skill Point (${Object.keys(g.progress.crowns).length} of 6 found)`, 4200);
+      g.spawnPopup(pr.x, pr.y + 1.0, pr.z, '+1 SHARD ★', '#fff29e');
+      g.showToast(`Sky Crown! Air course cleared: +1 Aether Shard (${Object.keys(g.progress.crowns).length} of 6 found)`, 4200);
       g.saveGame();
     },
   },
@@ -258,14 +253,14 @@ export const PROPS = {
       if (pr.ready) {
         collect(pr);
         g.progress.caches[g.stageIndex] = 1;
-        g.progress.skillPoints++;
+        g.progress.shards++;
         g.gainXp(100);
         g.gainEnergy(40);
         g.audio.play('shard');
         g.spawnBurst(pr.x, pr.y + 0.6, pr.z, '#e6a8ff', 22);
         g.fx.burst(g.getElement(), pr.x, pr.y + 0.8, pr.z, { size: 64 });
-        g.spawnPopup(pr.x, pr.y + 1.6, pr.z, '+1 SKILL POINT ★', '#fff29e');
-        g.showToast(`Prism Cache opened! +1 Skill Point (${Object.keys(g.progress.caches).length} of 17 found)`, 4200);
+        g.spawnPopup(pr.x, pr.y + 1.6, pr.z, '+1 SHARD ★', '#fff29e');
+        g.showToast(`Prism Cache opened! +1 Aether Shard (${Object.keys(g.progress.caches).length} of 17 found)`, 4200);
         g.saveGame();
       } else if (pr.cooldown <= 0) {
         pr.cooldown = 3.5;
@@ -275,9 +270,12 @@ export const PROPS = {
   },
 
   altar: {
-    // A rest stop before the portal or the guardian: hearts and energy refilled, once a visit
+    // A rest stop before the portal or the guardian: hearts and energy refilled once a visit, and
+    // the only place to re-attune, buy upgrades and pick perks (the Pipo button opens it while near)
     update(g, pr, { p, dist }) {
-      if (dist >= 1.8 || pr.active) return;
+      if (dist >= 1.8) return;
+      g.altarUntil = g.time + 0.25;
+      if (pr.active) return;
       pr.active = true;
       const hurt = p.hp < g.getMaxHp();
       p.hp = g.getMaxHp();
@@ -287,8 +285,7 @@ export const PROPS = {
         g.spawnBurst(pr.x, pr.y + 1.4, pr.z, '#ff8cb0', 14);
         g.spawnPopup(pr.x, pr.y + 2.4, pr.z, '♥ RESTORED', '#ff8cb0');
       }
-      if (g.hasAvailableEvolution()) g.showToast('Evolution Altar Resonating! Press [E] or tap Evolve!');
-      else if (hurt) g.showToast('The altar restores your hearts and energy.');
+      g.showToast('An altar: re-attune and spend shards here [E]');
     },
   },
 
@@ -304,8 +301,7 @@ export const PROPS = {
         return undefined;
       }
       g.audio.play('portal');
-      g.saveGame();
-      g.loadStage(Math.min(LEVELS.length - 1, g.stageIndex + 1), true);
+      g.finishStage();
       return STOP;
     },
   },
@@ -485,21 +481,17 @@ export const propsMethods = {
   },
 
   /** An Element Bridge wakes only for a form of one of its elements (a hybrid's second element counts). */
+  /** An Element Bridge wakes for any of its hues that Pipo holds an essence of. */
   _tryResonator(pr) {
-    const evo = this.getEvo();
-    const el = pr.elements.find((e) => e === evo.branch || e === evo.secondary);
+    const held = hueCounts(this.progress.cleared);
+    const el = pr.elements.find((e) => held[e]);
     if (!el) {
       if (pr.cooldown > 0) return;
       pr.cooldown = 3.5;
       const names = pr.elements.map((e) => ELEMENTS[e].name);
-      const list = `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+      const list = `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`;
       this.audio.play('switch');
-      this.showToast(
-        evo.branch === 'base'
-          ? `A sleeping Element Bridge. It wakes for ${list}: evolve, then come back!`
-          : `This Element Bridge wakes only for ${list}.`,
-        4200
-      );
+      this.showToast(`An Element Bridge. It wakes for ${list}: clear a stage of one of those hues, then come back.`, 4600);
       return;
     }
     pr.active = true;

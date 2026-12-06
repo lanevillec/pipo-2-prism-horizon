@@ -10,7 +10,7 @@ export function getStageIntroDialogue(stageIndex, evoId) {
   // AREA 1 — Stage 1-1: Prism Horizon Awakening!
   if (stageIndex === 0) {
     return [
-      say('elder', 'PRISM CATALYST', 'Area 1: Sunpetal Isles',
+      say('elder', 'PRISM CATALYST', 'Sunpetal Forest',
         'When you and Vex restored the Apex Crown, a rainbow pillar pierced the sky and unveiled the Prism Horizon—six floating archipelagos!'),
       say('vex', 'VEX', 'Primordial Rival',
         'Whoa... look at this place, Pipo! A whole new dimension! Remember our deal after the Shattered Spire? First blob to reach the Prism Summit wins!'),
@@ -26,7 +26,7 @@ export function getStageIntroDialogue(stageIndex, evoId) {
     const isShadowPipo = vex.visual === 'holy';
     if (isShadowPipo) {
       return [
-        say('vex', vex.name.toUpperCase(), `Area 2: Sunken Temple Ruins · ${vex.title}`,
+        say('vex', vex.name.toUpperCase(), `Sunken Lagoon · ${vex.title}`,
           `Wait... AGAIN?! You went straight back to the Shadow path as ${evo.name}?! All over again?!`),
         say('pipo', 'PIPO', evo.name,
           'Heheh! These shadow horns look SO cool—and hey, your glowing golden halo and angel wings are back too!'),
@@ -35,7 +35,7 @@ export function getStageIntroDialogue(stageIndex, evoId) {
       ];
     }
     return [
-      say('vex', vex.name.toUpperCase(), `Area 2: Sunken Temple Ruins · ${vex.title}`,
+      say('vex', vex.name.toUpperCase(), `Sunken Lagoon · ${vex.title}`,
         `Look at you, ${evo.name}! Classic Pipo. I already tapped the Sunken Conduits for pure ${vex.oppositeElement} power—your exact opposite!`),
       say('pipo', 'PIPO', evo.name,
         `Whoa, ${vex.name}! Counter-evolving makes our rematch even cooler!`),
@@ -47,7 +47,7 @@ export function getStageIntroDialogue(stageIndex, evoId) {
   // AREA 3 — Stage 3-1: Frostprism Glacier
   if (stageIndex === 6) {
     return [
-      say('pipo', 'PIPO', `Area 3: Frostprism Glacier · ${evo.name}`,
+      say('pipo', 'PIPO', `Frostprism Glacier · ${evo.name}`,
         'Brrr—everything sparkles like floating sapphires! Careful on the slippery glacier ice!'),
       say('elder', 'PRISM CATALYST', 'Echo of the Horizon',
         'Gather Aether Shards across the frozen islands. Your Tier 3 Ascended Sovereign form is close!'),
@@ -57,7 +57,7 @@ export function getStageIntroDialogue(stageIndex, evoId) {
   // AREA 4 — Stage 4-1: Nimbus Archipelago
   if (stageIndex === 9) {
     return [
-      say('pipo', 'PIPO', `Area 4: Nimbus Archipelago · ${evo.name}`,
+      say('pipo', 'PIPO', `Nimbus Archipelago · ${evo.name}`,
         'We’re floating above a golden sunset sea of clouds! Those Boost Rings will launch us right across the sky!'),
       say('vex', vex.name.toUpperCase(), vex.title,
         'Reach the Astral Observatory and ascend to Tier 4, Pipo. I want our Skycrown rematch at full power!'),
@@ -67,7 +67,7 @@ export function getStageIntroDialogue(stageIndex, evoId) {
   // AREA 5 — Stage 5-1: Moonbloom Canopy
   if (stageIndex === 12) {
     return [
-      say('pipo', 'PIPO', `Area 5: Moonbloom Canopy · ${evo.name}`,
+      say('pipo', 'PIPO', `Moonbloom Canopy · ${evo.name}`,
         'Whoa—giant glowing twilight mushrooms drifting in the stars! Empress Lumina’s pavilion is straight ahead!'),
       say('elder', 'PRISM CATALYST', 'Prism Resonance',
         'Only Moonbloom Canopy and Prism Citadel stand before the Horizon Summit. Unlock your Tier 5 Prism Apex form!'),
@@ -78,7 +78,7 @@ export function getStageIntroDialogue(stageIndex, evoId) {
   if (stageIndex === 15) {
     const isShadowPipo = vex.visual === 'holy';
     return [
-      say('vex', vex.name.toUpperCase(), `Area 6: Prism Citadel · ${vex.title}`,
+      say('vex', vex.name.toUpperCase(), `Prism Citadel · ${vex.title}`,
         isShadowPipo
         ? `Behold ${vex.name}! With six wings of Dawnlight, I’ll make sure your Shadow mischief doesn’t tip the Prism Core!`
         : `Behold ${vex.name}! Tier ${vex.tier} ${vex.oppositeElement} power—ready to test ${evo.name} at the top of the sky!`),
@@ -113,7 +113,7 @@ export function getBossDialogue(bossKind, type, evoId, stageIndex) {
 
   if (bossKind === 'queen_buzzy') {
     if (type === 'start') {
-      return [say('queen_buzzy', 'QUEEN BUZZY II', 'Area 1 Guardian · Honeycomb Matriarch',
+      return [say('queen_buzzy', 'QUEEN BUZZY II', 'Sunpetal Guardian · Honeycomb Matriarch',
         `Bzz-bloop! Welcome to the Sunpetal Isles, ${evo.name}! Show me your bounce before I open the Sunken Temple portal!`)];
     }
     return [
@@ -124,7 +124,7 @@ export function getBossDialogue(bossKind, type, evoId, stageIndex) {
 
   if (bossKind === 'king_clack') {
     if (type === 'start') {
-      return [say('king_clack', 'KING CLACK', 'Area 3 Guardian · Prism Shell Sovereign',
+      return [say('king_clack', 'KING CLACK', 'Glacier Guardian · Prism Shell Sovereign',
         `CLACK-CLACK! Skating across my Frostprism Amphitheater, ${evo.name}? Jump over my Prism Quake if you can!`)];
     }
     return [
@@ -134,7 +134,7 @@ export function getBossDialogue(bossKind, type, evoId, stageIndex) {
 
   if (bossKind === 'empress_lumina') {
     if (type === 'start') {
-      return [say('empress_lumina', 'EMPRESS LUMINA', 'Area 5 Guardian · Starwing Sovereign',
+      return [say('empress_lumina', 'EMPRESS LUMINA', 'Moonbloom Guardian · Starwing Sovereign',
         `Radiant ${evo.name}, dance beneath the starlight of Moonbloom Canopy before you ascend to Prism Citadel!`)];
     }
     return [

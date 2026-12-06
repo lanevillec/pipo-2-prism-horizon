@@ -1,4 +1,4 @@
-// AREA 2: SUNKEN TEMPLE RUINS (Stages 2-1 to 2-3) — 8 Shards Total (Tier 2 needs 8)
+// AREA 2: SUNKEN LAGOON (Stages 2-1 to 2-3) — 8 Shards
 // The realm's own pieces are the geyser, which throws Pipo 4.7 up (ledges it serves sit 3.6
 // above it, their edge about 2 from its middle), and the aqueduct: a straight raised run whose
 // every other span crumbles. One crate in the whole realm, in 2-1.
@@ -6,7 +6,7 @@ import { isl, plat, wall, gateBarrier, dewLine } from './builders.js';
 
 export const REALM_2 = [
   {
-    id: 3, name: '2-1: Aqueduct Walk', realm: 'sunken',
+    id: 3, name: '2-1: Aqueduct Walk', realm: 'sunken', hue: 'water',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Geysers throw you skyward! Ride one up to the old Aqueduct, run its crumbling spans, and strike the Conduit with [J] Pulse!',
     blocks: [
@@ -66,6 +66,8 @@ export const REALM_2 = [
       { type: 'dew', x: 70.4, y: 6.2, z: 0 },
       { type: 'dew', x: 72.4, y: 6.6, z: 0 },
       { type: 'checkpoint', x: 74.2, y: 5.6, z: -1.8 },
+      // Rest, upgrades and (after a guardian) evolving before the portal
+      { type: 'altar', x: 76.9, y: 5.6, z: 2.6 },
     ],
     landmarks: [
       { kind: 'arch', x: 3.4, y: 0, z: 0, span: 4.4, height: 3.6 },
@@ -76,7 +78,7 @@ export const REALM_2 = [
   },
 
   {
-    id: 4, name: '2-2: Vault of Echoes', realm: 'sunken',
+    id: 4, name: '2-2: Vault of Echoes', realm: 'sunken', hue: 'water',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Two Horizon Relics unseal the vault: one up a geyser, one behind a cracked wall. Then climb the Geyser Stair to the switch!',
     blocks: [
@@ -116,7 +118,7 @@ export const REALM_2 = [
       { type: 'checkpoint', x: 58.6, y: 2.2, z: 0.6 },
       { type: 'enemy', kind: 'jelly', x: 62.6, y: 3.6, z: 1.2, range: 2.6 },
       { type: 'shard', x: 63.2, y: 3.3, z: -3.0 },
-      { type: 'altar', x: 74.3, y: 2.2, z: 2.5, tier: 2 },
+      { type: 'altar', x: 74.3, y: 2.2, z: 2.5 },
       { type: 'portal', x: 77.7, y: 2.2, z: 0 },
       // (added after the rest so saved shard pickups keep their places)
       { type: 'dew', x: 7.6, y: 3.2, z: -2.8 },
@@ -135,7 +137,7 @@ export const REALM_2 = [
   },
 
   {
-    id: 5, name: '2-3: Obelisk Courtyard', realm: 'sunken',
+    id: 5, name: '2-3: Obelisk Courtyard', realm: 'sunken', hue: 'bloom',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'One last geyser, one last crumbling span: opposite-element Vex is waiting in the Obelisk Courtyard for Rival Clash I!',
     blocks: [
@@ -157,7 +159,7 @@ export const REALM_2 = [
       { type: 'shard', x: 23.2, y: 3.3, z: -3.2 },
       { type: 'berry', x: 30.4, y: 6.6, z: 0 },
       { type: 'checkpoint', x: 24.0, y: 2.2, z: 2.8 },
-      { type: 'altar', x: 39.8, y: 2.2, z: 5.6, tier: 2 },
+      { type: 'altar', x: 39.8, y: 2.2, z: 5.6 },
       { type: 'shard', x: 46.5, y: 3.3, z: -5.8 },
       { type: 'portal', x: 53.8, y: 2.2, z: 0, lockedByBoss: true },
       // (added after the rest so saved shard pickups keep their places)

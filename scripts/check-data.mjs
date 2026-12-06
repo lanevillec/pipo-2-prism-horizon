@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { LEVELS, GATE_PORCH, gateLedges, moverOffset } from '../src/levels/index.js';
 import { PROPS } from '../src/game/props.js';
 import { CONST } from '../src/constants.js';
-import { EVOLUTIONS, TIER_PERKS, UPGRADES, getVexForm } from '../src/evolutions.js';
+import { EVOLUTIONS, ELEMENTS, TIER_PERKS, UPGRADES, getVexForm } from '../src/evolutions.js';
 import { SOUNDTRACKS } from '../src/audio/songs.js';
 import { prepareSong } from '../src/audio/arrange.js';
 import { words } from '../src/audio/notes.js';
@@ -22,6 +22,7 @@ const bad = (text) => problems.push(text);
 const ENTITY_TYPES = new Set([...Object.keys(PROPS), 'enemy', 'crate']);
 const BLOCK_KINDS = new Set(['island', 'ice', 'platform', 'moving', 'crumble', 'hazard', 'cracked', 'phantom', 'kick', 'solid_wall', 'gate_a', 'gate_b', 'gate_key']);
 const rows = [];
+const GIVEN = new Set(LEVELS.map((l) => l.hue).filter(Boolean));
 LEVELS.forEach((lvl, i) => {
   const tag = lvl.name.slice(0, 3);
   const count = (type) => lvl.entities.filter((e) => e.type === type).length;
@@ -37,6 +38,15 @@ LEVELS.forEach((lvl, i) => {
   if (gates.has('gate_b') && !channels.has('b')) bad(`${tag}: gate_b has nothing on channel 'b' to open it`);
   if (gates.has('gate_key') && count('relic') === 0) bad(`${tag}: a relic gate but no relics`);
   if (count('plate') > count('crate')) bad(`${tag}: ${count('plate')} plates but ${count('crate')} crates`);
+  // Re-attuning, upgrades and perks happen only at altars, so every stage has one
+  if (count('altar') === 0) bad(`${tag}: no altar`);
+  // A stage's hue is the essence its first clear gives (the Citadel gives none)
+  if (lvl.hue && !ELEMENTS[lvl.hue]) bad(`${tag}: unknown hue '${lvl.hue}'`);
+  if (!lvl.hue && !['citadel', 'summit'].includes(lvl.realm)) bad(`${tag}: no hue`);
+  // An Element Bridge must answer to a hue some stage gives, or it can never be woken
+  for (const r of lvl.entities.filter((e) => e.type === 'resonator')) {
+    if (!r.elements.some((el) => GIVEN.has(el))) bad(`${tag}: its Element Bridge wakes for ${r.elements.join(', ')}, and no stage gives any of those`);
+  }
   if (count('portal') === 0 && !lvl.boss) bad(`${tag}: no portal and no boss, so no way to finish`);
   if (count('cache') !== count('resonator')) bad(`${tag}: ${count('cache')} caches but ${count('resonator')} resonators`);
   for (const r of gateLedges(lvl)) {
@@ -100,8 +110,6 @@ if (args.has('--update-shards') || !existsSync(shardFile)) {
 const evos = Object.values(EVOLUTIONS);
 for (const [key, e] of Object.entries(EVOLUTIONS)) {
   if (key !== e.id) bad(`evolution '${key}' has id '${e.id}'`);
-  for (const p of e.parents || []) if (!EVOLUTIONS[p]) bad(`evolution '${e.id}' has an unknown parent '${p}'`);
-  if (e.tier > 0 && !(e.parents || []).length) bad(`evolution '${e.id}' cannot be reached: no parents`);
   for (const stage of [0, 5, 11, 17]) {
     let ok = false;
     try { ok = !!getVexForm(e.id, stage).name; } catch { ok = false; }

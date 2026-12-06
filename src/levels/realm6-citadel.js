@@ -35,6 +35,8 @@ export const REALM_6 = [
       { type: 'berry', x: 43.2, y: 3.6, z: 2.8 },
       { type: 'shard', x: 58.6, y: 4.0, z: 2.6 },
       { type: 'portal', x: 63.2, y: 2.8, z: 0 },
+      // Rest, upgrades and (after a guardian) evolving before the portal
+      { type: 'altar', x: 59.7, y: 2.8, z: 2.6 },
     ],
   },
 
@@ -62,7 +64,7 @@ export const REALM_6 = [
       { type: 'shard', x: 31.0, y: 5.2, z: 5.4 },
       { type: 'shard', x: 50.0, y: 7.4, z: -4.2 },
       { type: 'shard', x: 50.0, y: 7.4, z: 2.6 },
-      { type: 'altar', x: 51.6, y: 6.2, z: 3.0, tier: 5 },
+      { type: 'altar', x: 51.6, y: 6.2, z: 3.0 },
       { type: 'portal', x: 55.8, y: 6.2, z: -1.0 },
     ],
   },
@@ -87,7 +89,7 @@ export const REALM_6 = [
       { type: 'pylon', x: 7.5, y: 0, z: 6.0 },
       { type: 'berry', x: 0, y: 0.9, z: -8.0 },
       { type: 'berry', x: 0, y: 0.9, z: 8.0 },
-      { type: 'altar', x: -10.5, y: 0, z: 0, tier: 5 },
+      { type: 'altar', x: -10.5, y: 0, z: 0 },
     ],
     landmarks: [
       { kind: 'arch', x: -11.2, y: 0, z: 0, span: 6.2, height: 4.8 },

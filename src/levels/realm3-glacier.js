@@ -1,9 +1,9 @@
-// AREA 3: FROSTPRISM GLACIER (Stages 3-1 to 3-3) — 10 Shards Total (Tier 3 needs 10)
+// AREA 3: FROSTPRISM GLACIER (Stages 3-1 to 3-3) — 10 Shards
 import { isl, plat, mov, gateBarrier, dewLine } from './builders.js';
 
 export const REALM_3 = [
   {
-    id: 6, name: '3-1: Shimmering Drift', realm: 'glacier',
+    id: 6, name: '3-1: Shimmering Drift', realm: 'glacier', hue: 'frost',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Keep your footing on slippery Glacier Ice! Lock the Frost Plate with a Rune Crate and hit the Glacier Switch!',
     blocks: [
@@ -42,6 +42,8 @@ export const REALM_3 = [
       { type: 'shard', x: 60.2, y: 6.7, z: 5.4 },
       { type: 'shard', x: 69.5, y: 3.3, z: -2.6 },
       { type: 'portal', x: 73.6, y: 2.2, z: 0 },
+      // Rest, upgrades and (after a guardian) evolving before the portal
+      { type: 'altar', x: 70.1, y: 2.2, z: 2.6 },
     ],
     landmarks: [
       { kind: 'arch', x: 6.2, y: 0.6, z: 0, span: 4.4, height: 3.5 },
@@ -52,7 +54,7 @@ export const REALM_3 = [
   },
 
   {
-    id: 7, name: '3-2: Prism Bridge', realm: 'glacier',
+    id: 7, name: '3-2: Prism Bridge', realm: 'glacier', hue: 'frost',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Cross crumbling glacier spans and moving crystal lifts to claim 2 Glacier Relics!',
     blocks: [
@@ -82,7 +84,7 @@ export const REALM_3 = [
       { type: 'shard', x: 45.0, y: 3.3, z: -2.8 },
       { type: 'berry', x: 40.2, y: 3.0, z: 3.6 },
       { type: 'shard', x: 59.5, y: 3.3, z: -2.4 },
-      { type: 'altar', x: 60.5, y: 2.2, z: 3.8, tier: 3 },
+      { type: 'altar', x: 60.5, y: 2.2, z: 3.8 },
       { type: 'portal', x: 64.6, y: 2.2, z: 1.0 },
     ],
     landmarks: [
@@ -91,7 +93,7 @@ export const REALM_3 = [
   },
 
   {
-    id: 8, name: '3-3: Geode Amphitheater', realm: 'glacier',
+    id: 8, name: '3-3: Geode Amphitheater', realm: 'glacier', hue: 'water',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Skate into the Geode Amphitheater and out-dance King Clack, Prism Shell Sovereign!',
     blocks: [
@@ -110,7 +112,7 @@ export const REALM_3 = [
       { type: 'shard', x: 27.5, y: 2.8, z: 2.8 },
       { type: 'berry', x: 28.5, y: 2.4, z: -2.6 },
       { type: 'checkpoint', x: 30.2, y: 1.6, z: 0 },
-      { type: 'altar', x: 36.8, y: 1.6, z: 5.8, tier: 3 },
+      { type: 'altar', x: 36.8, y: 1.6, z: 5.8 },
       { type: 'shard', x: 43.5, y: 2.8, z: -6.2 },
       { type: 'portal', x: 51.2, y: 1.6, z: 0, lockedByBoss: true },
     ],

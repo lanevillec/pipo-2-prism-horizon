@@ -26,7 +26,7 @@ export class Game {
     this.audio = audio;
     this.ui = ui;
 
-    this.mode = 'title'; // title | playing | dialogue | modal | paused | victory
+    this.mode = 'title'; // title | map | playing | dialogue | modal | paused | victory
     this.time = 0;
     this.stageIndex = 0;
     this.quality = 'auto'; // auto | high | eco
@@ -63,6 +63,8 @@ export class Game {
     this.scene.add(this.vfxGroup);
     this.fx = new FxLayer(this.vfxGroup);
     this.hitStop = 0;
+    // Pipo is at an altar until this time (see isAtAltar)
+    this.altarUntil = 0;
     this.flashAmt = 0;
     this.flashEl = null;
 
@@ -163,16 +165,38 @@ export class Game {
 
   startNewGame() {
     this.progress = this._createFreshProgress();
-    this.saveGame();
+    this._followHues();
     this._rebuildPlayerRig();
     this.loadStage(0, true);
+    this.saveGame();
   }
 
   continueGame() {
-    const saved = this._loadSave();
-    if (saved) this.progress = saved;
+    this.progress = this._loadSave();
+    this._followHues();
     this._rebuildPlayerRig();
-    this.loadStage(this.progress.currentStage || 0, false);
+    this.stageIndex = this.progress.currentStage;
+    this.openMap();
+  }
+
+  /** The portal: the stage is cleared, and Pipo goes back to the map to choose where next. */
+  finishStage() {
+    const changed = this._clearStage(this.stageIndex);
+    this.openMap(changed);
+  }
+
+  /** The world map; `changed` shows Pipo's new form on it. */
+  openMap(changed = false) {
+    this.mode = 'map';
+    this.input.clearAll();
+    this.ui.el.pauseModal.classList.add('hidden');
+    this.ui.showMap(changed);
+  }
+
+  /** From the map into a stage. */
+  playStage(index) {
+    this.ui.hideMap();
+    this.loadStage(index, true);
   }
 
   returnToTitle() {
@@ -205,6 +229,8 @@ export class Game {
   }
 
   openEvoModal() {
+    // Closing it goes back to where it was opened from: the map or play
+    this.modalFrom = this.mode === 'map' ? 'map' : 'playing';
     this.mode = 'modal';
     this.input.clearAll();
     this.ui.el.evoModal.classList.remove('hidden');
@@ -214,7 +240,7 @@ export class Game {
 
   toggleEvoModal() {
     if (this.mode === 'modal') this.closeModals();
-    else if (this.mode === 'playing' || this.mode === 'paused') {
+    else if (this.mode === 'playing' || this.mode === 'paused' || this.mode === 'map') {
       this.ui.el.pauseModal.classList.add('hidden');
       this.openEvoModal();
     }
@@ -227,7 +253,6 @@ export class Game {
       this.mode = 'paused';
       this.input.clearAll();
       this.ui.el.pauseModal.classList.remove('hidden');
-      this.ui.renderStageSelect();
       this.ui.updateTouchVisibility();
     }
   }
@@ -235,7 +260,7 @@ export class Game {
   closeModals() {
     this.ui.el.evoModal.classList.add('hidden');
     this.ui.el.pauseModal.classList.add('hidden');
-    this.mode = 'playing';
+    this.mode = this.mode === 'modal' ? this.modalFrom : 'playing';
     this.ui.updateTouchVisibility();
     this.ui.updateHud();
   }
@@ -257,6 +282,9 @@ export class Game {
 
     for (const anim of this.animatedScenery) anim.update(this.time);
     if (this.water) this.water.update(this.time);
+
+    // The map covers the screen: nothing behind it moves or needs drawing
+    if (this.mode === 'map') return;
 
     if (this.mode === 'title') {
       this.playerRig.update(this.time, {

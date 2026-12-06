@@ -3,6 +3,7 @@
 import { CONST } from '../constants.js';
 import { getBossDialogue, getFinalPhaseDialogue } from '../story.js';
 import { PPU } from '../pixel/view.js';
+import { BASE_SKILLS } from './progress.js';
 
 // Every kind of enemy: its health before stage scaling, and how it moves and attacks each frame.
 // `move(g, e, dt, slow)` gets the game, the enemy, the frame time and 1 (or 0.55 while chilled);
@@ -351,7 +352,10 @@ export const enemiesMethods = {
       this.spawnPopup(boss.x, boss.y + 2.4, boss.z, '+3 SHARDS ★', '#e6a8ff');
     }
     this.gainXp(180);
-    this.saveGame();
+    // The guardian's stage counts as cleared now: its essence, and the skill it teaches
+    const skillsBefore = this.guardiansBeaten();
+    const changed = this._clearStage(this.stageIndex);
+    const skill = this.guardiansBeaten() > skillsBefore ? BASE_SKILLS.at(skillsBefore) : null;
 
     if (boss.isFinal) {
       const dlg = getFinalPhaseDialogue(4, this.progress.evoId);
@@ -362,7 +366,11 @@ export const enemiesMethods = {
     } else {
       const dlg = getBossDialogue(boss.kind, 'victory', this.progress.evoId, this.stageIndex);
       this.ui.startDialogue(dlg, () => {
-        this.showToast('Portal Unlocked! +3 Royal Aether Shards!');
+        // The arena becomes an altar for the rest of the visit
+        this.altarUntil = Infinity;
+        this._rebuildPlayerRig();
+        if (changed) this._celebrateForm();
+        this.showToast(skill ? `Learned ${skill}! The portal is open.` : 'The portal is open! +3 Royal Aether Shards!', 4200);
       });
     }
   },

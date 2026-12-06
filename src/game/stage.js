@@ -162,7 +162,7 @@ export const stageMethods = {
     wipe.classList.add('run');
     const lvl = LEVELS[index] || LEVELS[0];
     this.stageIndex = lvl.id;
-    this.progress.maxUnlockedStage = Math.max(this.progress.maxUnlockedStage, this.stageIndex);
+    this.altarUntil = 0;
 
     this._clearWorld();
     this._enterRealm(lvl.realm, lvl.blocks);

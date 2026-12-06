@@ -16,12 +16,16 @@ const LINES = [
 function stage(game) {
   const g = game;
   g.progress = g._createFreshProgress();
-  Object.assign(g.progress, { evoId: 'spark', level: 12, dewdrops: 345, shards: 9, totalShards: 13, skillPoints: 3, maxUnlockedStage: 7, playSeconds: 754 });
+  // Realms 1 and 2 cleared and the glacier begun: water leads, bloom partners, tier 3, two skills
+  Object.assign(g.progress, { cleared: [0, 1, 2, 3, 4, 5, 6], level: 12, dewdrops: 345, shards: 9, totalShards: 13, playSeconds: 754 });
+  g.progress.foundShards = { '0:3': 1, '4:1': 1 };
   g.progress.upgrades.vitality = 2;
   g.progress.tierPerks[1] = 'swift_dew';
+  g._followHues();
   g.time = 0;
   g._rebuildPlayerRig();
   g.loadStage(4, false);
+  g.altarUntil = Infinity;
   g.player.hp = 2;
 }
 
@@ -63,9 +67,8 @@ function screens(game) {
       ui.dialogue.timer = null;
       ui.el.dialogueText.textContent = LINES[0].text;
     }, ['#dialogue-overlay']],
-    ['evolve: tree', tab('tree'), ['#evo-modal']],
-    // (every form's card, under the tier headings)
-    ['evolve: every tier', () => { tab('tree')(); ui.evoTierFilter = 'all'; ui.renderEvoModal(); }, ['#evo-modal']],
+    ['map', () => { g.closeModals(); g.openMap(); }, ['#map-screen']],
+    ['evolve: hues', () => { ui.hideMap(); tab('hues')(); }, ['#evo-modal']],
     ['evolve: perks', tab('perks'), ['#evo-modal']],
     ['evolve: stats', tab('stats'), ['#evo-modal']],
     ['evolve: rival', tab('rival'), ['#evo-modal']],

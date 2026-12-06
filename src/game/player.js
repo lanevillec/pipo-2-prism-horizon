@@ -56,7 +56,7 @@ export const playerMethods = {
     }
     this.playerRig = buildBlobSprite(this.getEvo(), false, 1.0);
     this.playerRig.root.position.set(this.player.x, this.player.y, this.player.z);
-    this.playerRig.update(this.time, { facing: 1 });
+    this.playerRig.update(this.time, { facing: 1, partner: this.getEvo().partner });
     this.scene.add(this.playerRig.root);
   },
 

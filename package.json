@@ -9,10 +9,11 @@
     "dev:test": "vite --host 127.0.0.1 --port 4175 --strictPort",
     "build": "vite build && node scripts/stamp-sw.mjs",
     "preview": "vite preview --host",
-    "check": "node scripts/check-code.mjs && node scripts/check-data.mjs",
+    "check": "node scripts/check-code.mjs && node scripts/check-data.mjs && node --test --test-reporter=dot \"test/*.test.mjs\"",
     "check:code": "node scripts/check-code.mjs",
     "check:data": "node scripts/check-data.mjs",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "test": "node --test \"test/*.test.mjs\""
   },
   "dependencies": {
     "three": "^0.174.0"

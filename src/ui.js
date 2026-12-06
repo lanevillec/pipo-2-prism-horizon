@@ -1,16 +1,10 @@
 import { hintText } from './hints.js';
-import { EVOLUTIONS, ELEMENTS, UPGRADES, TIER_PERKS, getVexForm, getVexRoadmap, xpForLevel } from './evolutions.js';
-import { CONST } from './constants.js';
+import { ELEMENTS, UPGRADES, TIER_PERKS, getVexForm, getVexRoadmap, xpForLevel } from './evolutions.js';
 import { LEVELS } from './levels/index.js';
+import { hueCounts, TIER_AT } from './world.js';
+import { BASE_SKILLS } from './game/progress.js';
+import { MapScreen } from './mapScreen.js';
 import { drawBlobAvatar, drawSpeakerPortrait, drawVictoryDuo } from './avatars.js';
-
-const TIER_TITLES = {
-  1: 'ELEMENTAL PATHS',
-  2: 'MASTERY & HYBRID FORMS',
-  3: 'ASCENDED SOVEREIGNS & FUSIONS',
-  4: 'RADIANT PARAGONS',
-  5: 'ULTIMATE PRISM APEX FORMS',
-};
 
 export class UIManager {
   constructor() {
@@ -26,7 +20,6 @@ export class UIManager {
       xpFill: id('hud-xp-fill'),
       dew: id('hud-dew'),
       shards: id('hud-shards'),
-      sp: id('hud-sp'),
       relicWrap: id('hud-relic-wrap'),
       relics: id('hud-relics'),
       abilities: id('hud-abilities'),
@@ -58,8 +51,8 @@ export class UIManager {
       evoModal: id('evo-modal'),
       btnCloseEvo: id('btn-close-evo'),
       tabTierCount: id('tab-tier-count'),
-      tabSpCount: id('tab-sp-count'),
-      evoTreeGrid: id('evo-tree-grid'),
+      tabShardCount: id('tab-shard-count'),
+      huesPanel: id('hues-panel'),
       tierPerksGrid: id('tier-perks-grid'),
       statsSummary: id('stats-summary'),
       upgradeList: id('upgrade-list'),
@@ -75,7 +68,7 @@ export class UIManager {
       btnQuality: id('btn-quality'),
       btnFullscreen: id('btn-fullscreen'),
       btnReturnTitle: id('btn-return-title'),
-      stageSelectList: id('stage-select-list'),
+      btnOpenMap: id('btn-open-map'),
 
       victoryModal: id('victory-modal'),
       victoryCanvas: id('victory-canvas'),
@@ -103,8 +96,7 @@ export class UIManager {
     this.rotateDismissed = false;
     this.hudCollapsed = false;
     this.toastTimer = null;
-    this.activeTab = 'tree';
-    this.evoTierFilter = 'next';
+    this.activeTab = 'hues';
     this.lastHudEvoId = null;
 
     this.dialogue = {
@@ -119,6 +111,7 @@ export class UIManager {
 
   bind(game) {
     this.game = game;
+    this.map = new MapScreen(game);
 
     this.el.btnNewGame.addEventListener('click', () => {
       game.audio.init();
@@ -157,6 +150,7 @@ export class UIManager {
         game.loadStage(game.stageIndex, false);
       }
     });
+    this.el.btnOpenMap.addEventListener('click', () => game.openMap());
     this.el.btnOpenEvoFromPause.addEventListener('click', () => {
       this.el.pauseModal.classList.add('hidden');
       game.openEvoModal();
@@ -236,7 +230,7 @@ export class UIManager {
 
   _syncActiveTabDom() {
     document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === this.activeTab));
-    ['tree', 'perks', 'stats', 'rival'].forEach((t) => {
+    ['hues', 'perks', 'stats', 'rival'].forEach((t) => {
       document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== this.activeTab);
     });
   }
@@ -444,7 +438,6 @@ export class UIManager {
 
     put('dew', this.el.dew, 'textContent', String(prog.dewdrops));
     put('shards', this.el.shards, 'textContent', String(prog.shards));
-    put('sp', this.el.sp, 'textContent', String(prog.skillPoints));
 
     if (g.relicsTotal > 0) {
       this.el.relicWrap.classList.remove('hidden');
@@ -453,12 +446,10 @@ export class UIManager {
       this.el.relicWrap.classList.add('hidden');
     }
 
-    const canEvo = g.hasAvailableEvolution();
-    const canUpgrade = g.hasAffordableUpgrade();
-    const hasUnspent = canUpgrade || g.hasAvailablePerk();
-    this.el.btnEvo.classList.toggle('evo-ready', canEvo);
-    this.el.btnEvo.classList.toggle('pulse-glow', !canEvo && hasUnspent);
-    put('evoBtn', this.el.btnEvo, 'textContent', canEvo ? '★ EVOLVE READY!' : canUpgrade ? `Evolve (+${prog.skillPoints} SP)` : hasUnspent ? '★ Pick Perk!' : 'Evolve');
+    // At an altar the button opens it: re-attuning, upgrades and perks are all done there
+    const atAltar = g.isAtAltar();
+    this.el.btnEvo.classList.toggle('pulse-glow', atAltar && (g.hasAffordableUpgrade() || g.hasAvailablePerk()));
+    put('evoBtn', this.el.btnEvo, 'textContent', atAltar ? '★ Altar' : 'Pipo');
 
     // Dynamic mobile button labels & cooldown states (just like Pipo 1!)
     const hasPower = g.hasEvoPower();
@@ -492,12 +483,10 @@ export class UIManager {
     }
   }
 
-  // ===== EVOLUTION, PERKS, STATS & RIVAL MODAL (WITH CUSTOM AVATARS + TIER FILTERS!) =====
+  // ===== THE PIPO SCREEN: FORM AND HUES, PERKS, UPGRADES, RIVAL =====
   prepareEvoModalOpen() {
     const g = this.game;
-    const hasNext = Object.values(EVOLUTIONS).some((e) => e.parents.includes(g.progress.evoId));
-    this.evoTierFilter = hasNext ? 'next' : '5';
-    this.activeTab = g.hasAvailableEvolution() ? 'tree' : g.hasAffordableUpgrade() ? 'stats' : 'tree';
+    this.activeTab = g.isAtAltar() && g.hasAvailablePerk() ? 'perks' : 'hues';
     this._syncActiveTabDom();
     this.renderEvoModal();
   }
@@ -505,136 +494,73 @@ export class UIManager {
   renderEvoModal() {
     const g = this.game;
     this.el.tabTierCount.textContent = `T${g.getEvo().tier}/5`;
-    this.el.tabSpCount.textContent = g.progress.skillPoints;
-    this._renderEvoTree();
+    this.el.tabShardCount.textContent = g.progress.shards;
+    this._renderHues();
     this._renderPerks();
     this._renderUpgrades();
     this._renderRival();
   }
 
-  /** The Evolve tab: a filter bar, then a card for each form in the chosen tier. */
-  _renderEvoTree() {
+  /** The Hues tab: the form they make, every hue held, and (at an altar) which one leads. */
+  _renderHues() {
     const g = this.game;
-    const prog = g.progress;
-    const curEvo = g.getEvo();
-    const nextList = Object.values(EVOLUTIONS).filter((e) => e.parents.includes(curEvo.id));
-    if (this.evoTierFilter === 'next' && nextList.length === 0) this.evoTierFilter = '5';
+    const form = g.getEvo();
+    const { cleared, attune } = g.progress;
+    const counts = hueCounts(cleared);
+    const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+    const next = TIER_AT.find((n) => n > total);
+    const atAltar = g.isAtAltar();
+    const lead = form.tier ? form.branch : null;
 
-    const byTier = { 1: [], 2: [], 3: [], 4: [], 5: [] };
-    for (const e of Object.values(EVOLUTIONS)) {
-      if (byTier[e.tier]) byTier[e.tier].push(e);
+    const growth = next ? `${next - total} more essence${next - total > 1 ? 's' : ''} to Tier ${form.tier + 1}` : 'Apex tier reached';
+    const skills = BASE_SKILLS.slice(0, g.guardiansBeaten());
+    let html = `
+      <div class="evo-card current">
+        <div class="evo-card-top">
+          <canvas class="evo-avatar-canvas" width="96" height="96" style="border-color:${form.body}"></canvas>
+          <div class="evo-card-title-col">
+            <div class="evo-name" style="color:${form.body}">${form.name}</div>
+            <div class="evo-meta">${form.tier ? `${ELEMENTS[form.branch].name.toUpperCase()} · TIER ${form.tier}` : 'NO HUE YET'}${form.partner ? ` · PARTNER ${ELEMENTS[form.partner].name.toUpperCase()}` : ''}</div>
+            <div class="evo-meta">${total} essence${total === 1 ? '' : 's'} · ${growth}</div>
+          </div>
+        </div>
+        <div class="evo-desc">${form.desc}</div>
+        <div class="evo-power">${hintText(form.powerSummary)}</div>
+        <div class="evo-meta">Base skills: ${skills.length ? skills.join(', ') : 'beat a guardian to learn one'}</div>
+      </div>
+      <div class="evo-tier-heading">${atAltar ? 'At the altar: choose the hue that leads and the one that partners' : 'Hues held (re-attune at an altar)'}</div>
+    `;
+    for (const [hue, el] of Object.entries(ELEMENTS)) {
+      const n = counts[hue] || 0;
+      if (!n) continue;
+      const isLead = hue === lead;
+      const isPartner = hue === form.partner;
+      html += `
+        <div class="upgrade-row">
+          <div class="evo-name" style="color:${el.c}">${el.name} <span class="evo-meta">(${n} essence${n === 1 ? '' : 's'})</span></div>
+          <div>
+            ${isLead ? '<span class="pill gold">LEADS</span>' : atAltar ? `<button class="ui-btn sm primary" data-lead="${hue}">Lead</button>` : ''}
+            ${isPartner ? '<span class="pill cyan">PARTNER</span>' : atAltar && !isLead && n >= 2 ? `<button class="ui-btn sm" data-partner="${hue}">Partner</button>` : ''}
+          </div>
+        </div>
+      `;
     }
+    if (!total) html += '<div class="evo-desc">Clear a stage to take its hue: each stage on the map shows which.</div>';
+    this.el.huesPanel.innerHTML = html;
+    drawBlobAvatar(this.el.huesPanel.querySelector('canvas'), form, false);
 
-    const filterDefs = [];
-    if (nextList.length > 0) filterDefs.push({ key: 'next', label: `★ Next (${nextList.length})` });
-    for (let t = 1; t <= 5; t++) filterDefs.push({ key: String(t), label: `T${t} (${byTier[t].length})` });
-    filterDefs.push({ key: 'all', label: `All (${Object.keys(EVOLUTIONS).length - 1})` });
-
-    // The count, level and price come from the forms themselves, so they cannot drift from them
-    const tierHeadings = {};
-    for (let t = 1; t <= 5; t++) {
-      const { reqLevel, costShards } = byTier[t][0];
-      tierHeadings[t] = `TIER ${t} — ${byTier[t].length} ${TIER_TITLES[t]} (LV ${reqLevel} · ${costShards} SHARDS)`;
-    }
-
-    const sections = [];
-    if (this.evoTierFilter === 'next' && nextList.length > 0) {
-      sections.push({
-        heading: `★ NEXT EVOLUTIONS FOR ${curEvo.name.toUpperCase()} (LV ${prog.level} · ${prog.shards} SHARDS)`,
-        list: nextList,
-      });
-    } else if (this.evoTierFilter === 'all') {
-      if (nextList.length > 0) {
-        sections.push({ heading: `★ NEXT EVOLUTIONS FOR ${curEvo.name.toUpperCase()}`, list: nextList });
-      }
-      for (let t = 1; t <= 5; t++) sections.push({ heading: tierHeadings[t], list: byTier[t] });
-    } else {
-      const t = parseInt(this.evoTierFilter, 10);
-      if (byTier[t]) sections.push({ heading: tierHeadings[t], list: byTier[t] });
-    }
-
-    this.el.evoTreeGrid.innerHTML = '';
-
-    // Filter Bar + Current Form Summary Banner
-    const topBar = document.createElement('div');
-    topBar.className = 'evo-filter-bar';
-    for (const fd of filterDefs) {
-      const fb = document.createElement('button');
-      fb.className = `ui-btn xs evo-filter-btn ${this.evoTierFilter === fd.key ? 'active' : ''}`;
-      fb.textContent = fd.label;
-      fb.addEventListener('click', () => {
-        this.evoTierFilter = fd.key;
+    const choose = (newLead, newPartner) => {
+      if (g.attuneTo(newLead, newPartner)) {
         this.renderEvoModal();
-      });
-      topBar.appendChild(fb);
-    }
-    this.el.evoTreeGrid.appendChild(topBar);
-
-    for (const sec of sections) {
-      const h = document.createElement('div');
-      h.className = 'evo-tier-heading';
-      h.textContent = sec.heading;
-      this.el.evoTreeGrid.appendChild(h);
-
-      for (const e of sec.list) {
-        const isCurrent = e.id === curEvo.id;
-        const canEvolve = g.canEvolveTo(e.id);
-        const parentMatch = e.parents.includes(curEvo.id);
-        const cls = isCurrent ? 'current' : canEvolve ? 'available' : parentMatch ? '' : 'locked';
-        const pNames = e.parents.slice(0, 2).map((pid) => EVOLUTIONS[pid]?.name || pid).join(' / ');
-
-        const card = document.createElement('div');
-        card.className = `evo-card ${cls}`;
-        card.innerHTML = `
-          <div class="evo-card-top">
-            <canvas class="evo-avatar-canvas" width="96" height="96" style="border-color:${isCurrent || canEvolve ? e.body : 'rgba(130,210,255,0.35)'}"></canvas>
-            <div class="evo-card-title-col">
-              <div class="evo-name" style="color:${e.body}">${e.name}</div>
-              <div class="evo-meta">${e.branch.toUpperCase()} · TIER ${e.tier}${ELEMENTS[e.branch] ? ` · VEX TURNS ${ELEMENTS[e.branch].opposite.toUpperCase()}` : ''}</div>
-              <div class="evo-bonus-row">
-                ${e.bonuses.hp ? `<span>+${e.bonuses.hp} HP</span>` : ''}
-                ${e.bonuses.dmg ? `<span>+${e.bonuses.dmg} DMG</span>` : ''}
-                ${e.bonuses.speed ? `<span>+${e.bonuses.speed} SPD</span>` : ''}
-              </div>
-            </div>
-            <span class="pill ${e.badgeClass}">${isCurrent ? 'ACTIVE' : `T${e.tier}`}</span>
-          </div>
-          <div class="evo-desc">${e.desc}</div>
-          <div class="evo-power">${hintText(e.powerSummary)}</div>
-          <div class="evo-card-foot">
-            <span class="evo-meta">From: ${pNames || 'Origin'} · Lv.${e.reqLevel} · ${e.costShards} Shards${g.progress.maxUnlockedStage < (e.unlockStage || 0) ? ` · <b style="color:#ffd452">Opens in Realm ${Math.floor(e.unlockStage / 3) + 1}</b>` : ''}</span>
-            <div class="evo-action-slot"></div>
-          </div>
-        `;
-
-        drawBlobAvatar(card.querySelector('.evo-avatar-canvas'), e, false);
-
-        const slot = card.querySelector('.evo-action-slot');
-        if (isCurrent) {
-          slot.innerHTML = `<span class="pill ${e.badgeClass}">EQUIPPED</span>`;
-        } else if (canEvolve) {
-          const btn = document.createElement('button');
-          btn.className = 'ui-btn sm gold';
-          btn.textContent = `Evolve! (${e.costShards} Shards)`;
-          btn.addEventListener('click', () => {
-            if (g.evolveTo(e.id)) {
-              const moreNext = Object.values(EVOLUTIONS).some((x) => x.parents.includes(e.id));
-              this.evoTierFilter = moreNext ? 'next' : '5';
-              this.renderEvoModal();
-              this.updateHud();
-            }
-          });
-          slot.appendChild(btn);
-        } else if (parentMatch) {
-          const need = [];
-          if (prog.level < e.reqLevel) need.push(`Lv.${e.reqLevel}`);
-          if (prog.shards < e.costShards) need.push(`${e.costShards} Shards`);
-          slot.innerHTML = `<span class="evo-need">Need ${need.join(' & ')}</span>`;
-        }
-
-        this.el.evoTreeGrid.appendChild(card);
+        this.updateHud();
       }
-    }
+    };
+    this.el.huesPanel.querySelectorAll('[data-lead]').forEach((btn) => {
+      btn.addEventListener('click', () => choose(btn.dataset.lead, attune?.partner || form.partner));
+    });
+    this.el.huesPanel.querySelectorAll('[data-partner]').forEach((btn) => {
+      btn.addEventListener('click', () => choose(lead, btn.dataset.partner));
+    });
   }
 
   /** The Perks tab: one slot per tier reached, one perk equipped in each. */
@@ -642,6 +568,7 @@ export class UIManager {
     const g = this.game;
     const prog = g.progress;
     const curEvo = g.getEvo();
+    const atAltar = g.isAtAltar();
     let perksHtml = '';
     const slotNames = {
       1: 'Tier 1 Slot — Movement Style',
@@ -653,7 +580,7 @@ export class UIManager {
     for (let t = 1; t <= 5; t++) {
       const unlocked = curEvo.tier >= t;
       const chosen = prog.tierPerks[t];
-      perksHtml += `<div class="evo-tier-heading">${slotNames[t]} ${unlocked ? (chosen ? '★ EQUIPPED (swap anytime)' : '— UNLOCKED! PICK 1') : `— Reach Tier ${t}`}</div>`;
+      perksHtml += `<div class="evo-tier-heading">${slotNames[t]} ${unlocked ? (chosen ? '★ EQUIPPED (swap at any altar)' : '— UNLOCKED! PICK 1') : `— Reach Tier ${t}`}</div>`;
       for (const pk of TIER_PERKS[t]) {
         const isPicked = unlocked && chosen === pk.id;
         perksHtml += `
@@ -666,9 +593,11 @@ export class UIManager {
             <div>
               ${isPicked
                 ? ''
-                : unlocked
+                : !unlocked
+                ? '<span class="evo-meta">Locked</span>'
+                : atAltar
                 ? `<button class="ui-btn sm primary" data-perk-tier="${t}" data-perk-id="${pk.id}">Equip ${pk.name}</button>`
-                : '<span class="evo-meta">Locked</span>'}
+                : '<span class="evo-meta">Equip at an altar</span>'}
             </div>
           </div>
         `;
@@ -687,22 +616,24 @@ export class UIManager {
     });
   }
 
-  /** The Stats tab: the six upgrades bought with skill points. */
+  /** The Stats tab: the six upgrades, bought with shards at an altar. */
   _renderUpgrades() {
     const g = this.game;
     const prog = g.progress;
+    const atAltar = g.isAtAltar();
     this.el.statsSummary.innerHTML = `
       <span class="stat-pill">Max HP: ${g.getMaxHp()}</span>
       <span class="stat-pill">Max EN: ${g.getMaxEnergy()}</span>
       <span class="stat-pill">Power: ${g.getBaseDamage()}</span>
-      <span class="stat-pill">Unspent SP: ${prog.skillPoints}</span>
+      <span class="stat-pill">Shards: ${prog.shards}</span>
+      ${atAltar ? '' : '<span class="stat-pill">Buy at an altar</span>'}
     `;
     let upHtml = '';
     for (const u of UPGRADES) {
       const rank = prog.upgrades[u.id];
       const maxed = rank >= u.maxRank;
       const cost = g.getUpgradeCost(u.id);
-      const canBuy = !maxed && prog.skillPoints >= cost;
+      const canBuy = atAltar && !maxed && prog.shards >= cost;
       upHtml += `
         <div class="upgrade-row">
           <div class="evo-name">${u.name} <span class="evo-meta">(${rank}/${u.maxRank})</span></div>
@@ -712,7 +643,7 @@ export class UIManager {
           <div>
             ${maxed
               ? '<span class="pill gold">MAXED ★</span>'
-              : `<button class="ui-btn sm ${canBuy ? 'primary' : ''}" ${canBuy ? '' : 'disabled'} data-upgrade="${u.id}">Upgrade (${cost} SP)</button>`}
+              : `<button class="ui-btn sm ${canBuy ? 'primary' : ''}" ${canBuy ? '' : 'disabled'} data-upgrade="${u.id}">Upgrade (${cost} Shard${cost > 1 ? 's' : ''})</button>`}
           </div>
         </div>
       `;
@@ -769,27 +700,15 @@ export class UIManager {
     }
   }
 
-  renderStageSelect() {
-    const g = this.game;
-    let html = '';
-    for (const lvl of LEVELS) {
-      const unlocked = lvl.id <= g.progress.maxUnlockedStage;
-      const isCur = lvl.id === g.stageIndex;
-      html += `
-        <button class="ui-btn stage-btn ${isCur ? 'current-stage' : ''}" data-stage="${lvl.id}" ${unlocked ? '' : 'disabled style="opacity:0.42"'}>
-          <span>${unlocked ? '★ ' : '🔒 '}${lvl.name}</span>
-          <small>${CONST.REALMS[lvl.realm].title}</small>
-        </button>
-      `;
-    }
-    this.el.stageSelectList.innerHTML = html;
-    this.el.stageSelectList.querySelectorAll('[data-stage]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = parseInt(btn.dataset.stage, 10);
-        g.closeModals();
-        g.loadStage(idx, false);
-      });
-    });
+  /** The world map, over everything but the menus. */
+  showMap(changed) {
+    for (const el of [this.el.titleScreen, this.el.hud, this.el.bossHud, this.el.toast, this.el.evoModal, this.el.victoryModal]) el.classList.add('hidden');
+    this.map.show(changed);
+    this.updateTouchVisibility();
+  }
+
+  hideMap() {
+    this.map.hide();
   }
 
   showVictory() {

@@ -149,14 +149,26 @@ All in `src/game/powers.js`. A form gets a power by having its ability flag set 
 Afterwards: play it against enemies and a boss, on a phone if it changes movement. `?dev=powers`
 (recorded before, compared after) lists exactly which forms changed, which catches accidents.
 
-## Add or change an evolution
+## Add or change a form
 
-`EVOLUTIONS` in `src/evolutions.js`: one entry per form with its `tier`, `branch` (element),
-`parents`, colours, `abilities` and stat `bonuses`. The level and shard price of a tier, and the
-ceiling on its bonuses, are in `TIER_PACING` below the list. The body shape comes from the element
-and tier (`src/pixel/blobBody.js`), what it wears from `src/pixel/elementArt.js`. Vex's answer
-to each form is worked out by `getVexForm`. `npm run check:data` checks parents and rival forms;
-`/dev/forms.html` shows the whole family.
+Pipo has no evolution menu: his form follows from the stages he has cleared. Each stage has a
+`hue` (an element); its first clear gives one essence of it. The strongest hue leads, a second hue
+with two essences makes him a hybrid, and the total sets his tier (1, 3, 6, 9, 12). The rules are
+`formOf` and its neighbours in `src/world.js`, tested by `npm test`.
+
+`EVOLUTIONS` in `src/evolutions.js` holds one entry per form: its `tier`, `branch` (element),
+colours, `abilities` and stat `bonuses`. `LINES` lists each element's five forms, tier 1 to 5;
+`PAIR_WORDS` names the 45 hybrids ("Glacier" for water and frost). The ceiling on a tier's bonuses
+is in `TIER_PACING`. The body shape comes from the element and tier (`src/pixel/blobBody.js`),
+what it wears from `src/pixel/elementArt.js`, and a hybrid's partner hue adds its motes. Vex's
+answer is worked out by `getVexForm`. `/dev/forms.html` shows the whole family.
+
+## Add a realm to the map
+
+`MAP` in `src/world.js`: a realm's name, where it sits (`layer` up the map, `x` across), its
+`stages` in order (the last holds its guardian), the realms its guardian opens (`exits`) and the
+ones a hidden exit reaches (`secrets`). A realm with no stages yet shows as uncharted. Give each
+new stage a `hue`, and an altar before its portal (`npm run check:data` asks for both).
 
 ## Add an enemy
 

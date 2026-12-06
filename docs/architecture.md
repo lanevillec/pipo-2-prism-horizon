@@ -13,10 +13,13 @@ There is no framework and no build step beyond Vite. Plain ES modules, one depen
 index.html            the page: canvas mount, HUD, menus, touch controls (all static markup)
 src/main.js           start-up: builds input, audio, UI and the game, runs the frame loop
 src/constants.js      physics numbers, timings, the realm list
-src/evolutions.js     the 64 forms, the ten elements, upgrades, perks, the rival's forms
+src/world.js          the map (realms, their stages and exits) and the rules: what is open, which form
+                      the hues of the stages cleared make (pure functions, tested by `npm test`)
+src/mapScreen.js      the world map screen: islands painted in pixel art, stops to tap, Play
+src/evolutions.js     Pipo's forms (a line of five per element), hybrid names, upgrades, perks, Vex's forms
 src/story.js          all dialogue
 src/input.js          keyboard + touch stick and buttons -> one move vector and four actions
-src/ui.js             everything in the DOM: HUD, toasts, dialogue, evolve and pause menus
+src/ui.js             everything in the DOM: HUD, toasts, dialogue, the Pipo screen and pause menu
 src/hints.js          strips keyboard tags from on-screen text for touch players
 src/avatars.js        HUD portraits and the victory card
 src/gpuPool.js        shared materials, and disposal when a stage unloads
@@ -24,7 +27,7 @@ src/style.css         the UI theme: variables at the top, then one rule per sele
 
 src/game/             the game itself: one class, Game, split by concern
   game.js               construction, the frame loop, drawing, camera, menus and shortcuts
-  progress.js           the save file; stats, evolving, upgrades, experience, energy
+  progress.js           the save file; the form the hues make, altars, stats, upgrades, experience
   stage.js              builds a stage from level data; moves its blocks each frame
   player.js             Pipo: movement, jumping, collision, damage, respawning
   depthAids.js          drop shadows, landing ring and arc, lock-on frame, see-through walls
@@ -89,7 +92,8 @@ The parts that grow are tables rather than methods, one entry per thing:
   cooldown ends.
 - `ENEMIES` in `enemies.js`: an enemy's health and how it moves and attacks.
 - `BOSSES` in `boss.js`: a boss's health, size, name and colour.
-- `CONST.REALMS` in `constants.js`: a realm's title, its song, whether it stands in water. The
+- `CONST.REALMS` in `constants.js`: a realm's song and whether it stands in water; `MAP` in
+  `world.js`: its name, its place on the map and its exits. The
   same seven keys (`sunpetal` ... `summit`) name its colours (`REALM_ART`), its scenery and its
   backdrop, and are what a stage's `realm` field holds.
 
@@ -112,8 +116,9 @@ The long routines are written as a list of named steps: `loadStage` builds a sta
 `dt` is clamped to 0.05 s. Pipo's own movement runs at `CONST.PLAYER_PACE` (0.86) of real time,
 so jumps cover the same ground as at full speed but leave more time to steer.
 
-`game.mode` is one of `title`, `playing`, `dialogue`, `modal`, `paused`, `victory`. Only
-`playing` advances the world.
+`game.mode` is one of `title`, `map`, `playing`, `dialogue`, `modal`, `paused`, `victory`. Only
+`playing` advances the world, and nothing is drawn behind the map. A stage starts from the map
+(`playStage`) and its portal goes back there (`finishStage`).
 
 ## The view
 
@@ -141,7 +146,11 @@ into live objects in `loadStage`. The details and the rules are in [how-to.md](h
 
 One JSON object in `localStorage` under `CONST.SAVE_KEY`, created by `_createFreshProgress` in
 `progress.js`. New fields get their default from that function when an older save is loaded,
-including a new upgrade or perk tier inside `upgrades` and `tierPerks`.
+including a new upgrade or perk tier inside `upgrades` and `tierPerks`. `cleared` (the stages
+cleared, in order) is the heart of it: Pipo's hues, form and base skills all follow from it, and
+`evoId` and `partner` are kept beside it only so the story and the rival can read the form. A save
+from before the map gets its `cleared` from how far it had reached, and its skill points back as
+shards.
 Found shards are recorded as `"<stage>:<index in the stage's entities>"`, which is why shard
 positions in the entity lists must not shift (see how-to).
 

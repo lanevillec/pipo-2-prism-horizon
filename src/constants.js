@@ -32,17 +32,17 @@ export const CONST = {
   GEYSER_RUMBLE: 1.2,
   GEYSER_ERUPT: 1.8,
 
-  // The six realms, and the summit the last stage stands on: the heading its stages are listed
-  // under, the song that plays there, and whether its islands stand in water (the others float
-  // in open sky). A stage names its realm by key; so do the realm's colours (REALM_ART in
+  // The six realms, and the summit the last stage stands on: the song that plays there, and
+  // whether its islands stand in water (the others float in open sky). Its name and place on the
+  // map are in MAP (src/world.js). A stage names its realm by key; so do its colours (REALM_ART in
   // pixel/palette.js), scenery (DECOR_SETS in pixel/decor.js) and backdrop (pixel/backdrop.js).
   REALMS: {
-    sunpetal: { title: 'Area 1: Sunpetal Forest', music: 'sunpetal', water: true },
-    sunken: { title: 'Area 2: Sunken Temple Ruins', music: 'sunken', water: true },
-    glacier: { title: 'Area 3: Frostprism Glacier', music: 'glacier', water: true },
-    nimbus: { title: 'Area 4: Nimbus Archipelago', music: 'nimbus' },
-    moonbloom: { title: 'Area 5: Moonbloom Canopy', music: 'moonbloom', water: true },
-    citadel: { title: 'Area 6: Prism Citadel & Horizon', music: 'citadel' },
-    summit: { title: 'Area 6: Prism Citadel & Horizon', music: 'boss' },
+    sunpetal: { music: 'sunpetal', water: true },
+    sunken: { music: 'sunken', water: true },
+    glacier: { music: 'glacier', water: true },
+    nimbus: { music: 'nimbus' },
+    moonbloom: { music: 'moonbloom', water: true },
+    citadel: { music: 'citadel' },
+    summit: { music: 'boss' },
   },
 };

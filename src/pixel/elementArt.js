@@ -693,7 +693,7 @@ export function drawElementMark(ctx, el, g, tier, time) {
 
 /**
  * Headgear and drifting motes. A tier-5 form wears a gold apex band under its element's crown;
- * `secondary` adds a few motes of a second element for forms bred from two paths.
+ * `secondary` adds a few motes of a second element: a hybrid's partner hue.
  */
 export function drawElementFront(ctx, el, g, tier, time, opts = {}) {
   const k = KIT[el];

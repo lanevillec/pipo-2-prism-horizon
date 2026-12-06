@@ -136,7 +136,7 @@ const SIGNATURES = {
 
 // Each boss: its health (Vex's grows with the tier of the fight) and how wide it is to hit; a
 // guardian's name and colour (Vex's come from the form); whether it hovers; the phase it starts in.
-const BOSSES = {
+export const BOSSES = {
   queen_buzzy: { hp: 30, radius: 1.15, name: 'QUEEN BUZZY II', accent: '#ffd452', flies: true },
   king_clack: { hp: 52, radius: 1.15, name: 'KING CLACK', accent: '#78f5ff' },
   empress_lumina: { hp: 74, radius: 1.15, name: 'EMPRESS LUMINA', accent: '#ff78cb', flies: true },

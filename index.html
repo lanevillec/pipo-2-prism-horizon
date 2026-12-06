@@ -58,11 +58,8 @@
           <div class="res-item" title="Dewdrops (XP & Leveling)">
             <span class="res-dot dew"></span><span id="hud-dew">0</span>
           </div>
-          <div class="res-item" title="Aether Shards (Evolution Essence)">
+          <div class="res-item" title="Aether Shards: spent at altars on upgrades">
             <span class="res-dot shard"></span><span id="hud-shards">0</span>
-          </div>
-          <div class="res-item" title="Unspent Skill Points">
-            <span class="res-dot sp"></span><span id="hud-sp">0</span>
           </div>
           <div class="res-item hidden" id="hud-relic-wrap" title="Stage Horizon Relics">
             <span class="res-dot relic"></span><span id="hud-relics">0/1</span>
@@ -156,26 +153,56 @@
       </div>
     </div>
 
+    <!-- World Map -->
+    <div id="map-screen" class="hidden">
+      <div id="map-scroll" class="map-scroll">
+        <div id="map-world" class="map-world">
+          <canvas id="map-canvas"></canvas>
+          <div id="map-marks"></div>
+          <canvas id="map-pipo" class="map-pipo" width="64" height="64"></canvas>
+        </div>
+      </div>
+      <div class="map-top">
+        <button id="btn-map-title" class="ui-btn sm">Title</button>
+        <div class="map-form glass-panel">
+          <canvas id="map-avatar" width="48" height="48"></canvas>
+          <div class="map-form-text">
+            <b id="map-form-name"></b>
+            <div id="map-hues" class="map-hues"></div>
+          </div>
+        </div>
+        <button id="btn-map-pipo" class="ui-btn sm accent">Pipo<span class="desktop-only"> [E]</span></button>
+      </div>
+      <div class="map-card glass-panel">
+        <div class="map-card-text">
+          <b id="map-stage-name"></b>
+          <span id="map-stage-info"></span>
+        </div>
+        <button id="btn-map-play" class="ui-btn lg primary">Play<span class="desktop-only"> [Enter]</span></button>
+      </div>
+      <div id="map-banner" class="map-banner hidden"></div>
+    </div>
+
     <!-- Evolution & Upgrades Modal -->
     <div id="evo-modal" class="overlay-screen hidden">
       <div class="modal-card glass-panel wide">
         <div class="modal-header">
           <div>
-            <h2 id="evo-modal-title">PRISM EVOLUTION TREE</h2>
-            <p id="evo-modal-sub" class="modal-sub">Shape Pipo's form. Vex evolves into your exact opposite element!</p>
+            <h2 id="evo-modal-title">PIPO</h2>
+            <p id="evo-modal-sub" class="modal-sub">Every stage cleared gives its hue; the strongest leads. Vex takes the opposite.</p>
           </div>
           <button id="btn-close-evo" class="ui-btn sm">Close<span class="desktop-only"> [E]</span></button>
         </div>
 
         <div class="evo-tabs">
-          <button class="ui-btn sm tab-btn active" data-tab="tree">Evolution Paths</button>
+          <button class="ui-btn sm tab-btn active" data-tab="hues">Form &amp; Hues</button>
           <button class="ui-btn sm tab-btn" data-tab="perks">Tier Perks (<span id="tab-tier-count">T0</span>)</button>
-          <button class="ui-btn sm tab-btn" data-tab="stats">Stat Upgrades (<span id="tab-sp-count">0</span> SP)</button>
+          <button class="ui-btn sm tab-btn" data-tab="stats">Stat Upgrades (<span id="tab-shard-count">0</span> Shards)</button>
           <button class="ui-btn sm tab-btn" data-tab="rival">Rival: Vex</button>
         </div>
 
-        <div id="tab-tree" class="tab-panel">
-          <div id="evo-tree-grid" class="evo-tree-grid"></div>
+        <div id="tab-hues" class="tab-panel">
+          <div id="hues-panel" class="evo-tree-grid"></div>
         </div>
 
         <div id="tab-perks" class="tab-panel hidden">
@@ -201,18 +228,15 @@
           <button id="btn-resume" class="ui-btn sm primary">Resume</button>
         </div>
         <div class="pause-actions">
+          <button id="btn-open-map" class="ui-btn primary">World Map</button>
           <button id="btn-restart-stage" class="ui-btn">Restart Stage<span class="desktop-only"> [R]</span></button>
-          <button id="btn-open-evo-from-pause" class="ui-btn accent">Evolve &amp; Stats<span class="desktop-only"> [E]</span></button>
+          <button id="btn-open-evo-from-pause" class="ui-btn accent">Pipo &amp; Stats<span class="desktop-only"> [E]</span></button>
           <button id="btn-toggle-mute-pause" class="ui-btn">Audio: ON</button>
           <button id="btn-difficulty-pause" class="ui-btn">Mode: Standard</button>
           <button id="btn-toggle-touch" class="ui-btn">Touch Pad: AUTO</button>
           <button id="btn-quality" class="ui-btn">Pixels: AUTO</button>
           <button id="btn-fullscreen" class="ui-btn primary">Fullscreen</button>
           <button id="btn-return-title" class="ui-btn danger">Return to Title</button>
-        </div>
-        <div class="stage-select-wrap">
-          <h3>Horizon Realms &amp; Stages</h3>
-          <div id="stage-select-list" class="stage-select-grid"></div>
         </div>
         <div class="controls-help desktop-only">
           <b>Controls:</b> Move: WASD/Arrows · Jump: Space · Pulse: J/Z · Evo Power: K/X/Shift · Apex Skill: L/C · Camera Nudge: Q/O · Evolve: E · Restart: R · Mute: M

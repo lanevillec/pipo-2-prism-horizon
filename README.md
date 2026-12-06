@@ -11,8 +11,9 @@ home-screen app that works offline. All of its art and sound is generated in cod
 - **A 3D world drawn as pixel art.** Blocks have depth and Pipo moves in all three directions,
   seen through a fixed oblique camera. A landing ring, a jump arc and a lock-on frame make jumps
   readable on a small screen.
-- **64 forms of Pipo** across ten elements and five tiers, each with its own body shape, a
-  Power and, higher up, an Apex Skill. Six stat upgrades and fifteen tier perks.
+- **A world map that branches.** Choose the next realm; every stage gives its hue, and Pipo
+  becomes what the lands he crossed make him: ten elements, five tiers, a hybrid for every pair.
+  Go back any time for the hues and secrets a first route skipped.
 - **Vex, the rival**, who always evolves into the opposite element of whatever Pipo becomes.
 - **A guardian or a clash with Vex** at the end of each realm, and a three-phase final fight.
 - **A soundtrack per realm**, synthesized live: warm, straight-time techno through a tape chain.
