@@ -64,6 +64,8 @@ function screens(game) {
       ui.el.dialogueText.textContent = LINES[0].text;
     }, ['#dialogue-overlay']],
     ['evolve: tree', tab('tree'), ['#evo-modal']],
+    // (every form's card, under the tier headings)
+    ['evolve: every tier', () => { tab('tree')(); ui.evoTierFilter = 'all'; ui.renderEvoModal(); }, ['#evo-modal']],
     ['evolve: perks', tab('perks'), ['#evo-modal']],
     ['evolve: stats', tab('stats'), ['#evo-modal']],
     ['evolve: rival', tab('rival'), ['#evo-modal']],

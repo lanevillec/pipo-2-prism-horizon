@@ -4,6 +4,14 @@ import { CONST } from './constants.js';
 import { LEVELS } from './levels/index.js';
 import { drawBlobAvatar, drawSpeakerPortrait, drawVictoryDuo } from './avatars.js';
 
+const TIER_TITLES = {
+  1: 'ELEMENTAL PATHS',
+  2: 'MASTERY & HYBRID FORMS',
+  3: 'ASCENDED SOVEREIGNS & FUSIONS',
+  4: 'RADIANT PARAGONS',
+  5: 'ULTIMATE PRISM APEX FORMS',
+};
+
 export class UIManager {
   constructor() {
     const id = (x) => document.getElementById(x);
@@ -142,7 +150,7 @@ export class UIManager {
     });
     this.el.btnQuickReset.addEventListener('click', () => {
       if (game.mode !== 'playing') return;
-      if (game.crates && game.crates.length > 0 && game.resetCrates) {
+      if (game.crates.length > 0) {
         game.resetCrates();
         this.showToast('Puzzle crates reset! (Menu → Restart Stage to reset whole level)');
       } else {
@@ -154,13 +162,8 @@ export class UIManager {
       game.openEvoModal();
     });
 
-    const toggleMute = () => {
-      const m = game.audio.toggleMute();
-      this.el.btnMute.textContent = m ? 'SFX: OFF' : 'SFX: ON';
-      this.el.btnToggleMutePause.textContent = hintText(m ? 'Audio: OFF [M]' : 'Audio: ON [M]');
-    };
-    this.el.btnMute.addEventListener('click', toggleMute);
-    this.el.btnToggleMutePause.addEventListener('click', toggleMute);
+    this.el.btnMute.addEventListener('click', () => this.toggleMute());
+    this.el.btnToggleMutePause.addEventListener('click', () => this.toggleMute());
 
     this.el.btnHudToggle.addEventListener('click', () => {
       this.hudCollapsed = !this.hudCollapsed;
@@ -184,12 +187,10 @@ export class UIManager {
       else document.exitFullscreen?.().catch(() => {});
     });
 
-    if (this.el.btnDismissRotate) {
-      this.el.btnDismissRotate.addEventListener('click', () => {
-        this.rotateDismissed = true;
-        this.el.rotateBanner?.classList.add('hidden');
-      });
-    }
+    this.el.btnDismissRotate.addEventListener('click', () => {
+      this.rotateDismissed = true;
+      this.el.rotateBanner.classList.add('hidden');
+    });
     window.addEventListener('resize', () => this.updateTouchVisibility());
     window.addEventListener('orientationchange', () => setTimeout(() => this.updateTouchVisibility(), 160));
 
@@ -197,7 +198,7 @@ export class UIManager {
 
     this.el.btnReplayBoss.addEventListener('click', () => {
       this.el.victoryModal.classList.add('hidden');
-      game.loadStage(17, false);
+      game.loadStage(LEVELS.length - 1, false);
     });
     this.el.btnPlayAgain.addEventListener('click', () => {
       this.el.victoryModal.classList.add('hidden');
@@ -224,6 +225,12 @@ export class UIManager {
     this.syncDifficultyButtons();
   }
 
+  toggleMute() {
+    const muted = this.game.audio.toggleMute();
+    this.el.btnMute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
+    this.el.btnToggleMutePause.textContent = hintText(muted ? 'Audio: OFF [M]' : 'Audio: ON [M]');
+  }
+
   _syncActiveTabDom() {
     document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === this.activeTab));
     ['tree', 'perks', 'stats', 'rival'].forEach((t) => {
@@ -242,10 +249,8 @@ export class UIManager {
     document.body.classList.toggle('touch-mode', active);
     const showControls = active && this.game && this.game.mode === 'playing';
     this.el.touchControls.classList.toggle('hidden', !showControls);
-    if (this.el.rotateBanner) {
-      const portraitPhone = active && !this.rotateDismissed && window.innerHeight > window.innerWidth && window.innerWidth <= 700;
-      this.el.rotateBanner.classList.toggle('hidden', !portraitPhone);
-    }
+    const portraitPhone = active && !this.rotateDismissed && window.innerHeight > window.innerWidth && window.innerWidth <= 700;
+    this.el.rotateBanner.classList.toggle('hidden', !portraitPhone);
   }
 
   syncDifficultyButtons() {
@@ -494,13 +499,19 @@ export class UIManager {
 
   renderEvoModal() {
     const g = this.game;
+    this.el.tabTierCount.textContent = `T${g.getEvo().tier}/5`;
+    this.el.tabSpCount.textContent = g.progress.skillPoints;
+    this._renderEvoTree();
+    this._renderPerks();
+    this._renderUpgrades();
+    this._renderRival();
+  }
+
+  /** The Evolve tab: a filter bar, then a card for each form in the chosen tier. */
+  _renderEvoTree() {
+    const g = this.game;
     const prog = g.progress;
     const curEvo = g.getEvo();
-
-    this.el.tabTierCount.textContent = `T${curEvo.tier}/5`;
-    this.el.tabSpCount.textContent = prog.skillPoints;
-
-    // 1. Evolution Tree with Pipo 1's clean Tier Filter Bar & detailed Canvas Avatars!
     const nextList = Object.values(EVOLUTIONS).filter((e) => e.parents.includes(curEvo.id));
     if (this.evoTierFilter === 'next' && nextList.length === 0) this.evoTierFilter = '5';
 
@@ -511,22 +522,15 @@ export class UIManager {
 
     const filterDefs = [];
     if (nextList.length > 0) filterDefs.push({ key: 'next', label: `★ Next (${nextList.length})` });
-    filterDefs.push(
-      { key: '1', label: `T1 (${byTier[1].length})` },
-      { key: '2', label: `T2 (${byTier[2].length})` },
-      { key: '3', label: `T3 (${byTier[3].length})` },
-      { key: '4', label: `T4 (${byTier[4].length})` },
-      { key: '5', label: `T5 (${byTier[5].length})` },
-      { key: 'all', label: `All (${Object.keys(EVOLUTIONS).length - 1})` }
-    );
+    for (let t = 1; t <= 5; t++) filterDefs.push({ key: String(t), label: `T${t} (${byTier[t].length})` });
+    filterDefs.push({ key: 'all', label: `All (${Object.keys(EVOLUTIONS).length - 1})` });
 
-    const tierHeadings = {
-      1: 'TIER 1 — 10 ELEMENTAL PATHS (LV 2 · 5 SHARDS)',
-      2: 'TIER 2 — 20 MASTERY & HYBRID FORMS (LV 4 · 8 SHARDS)',
-      3: 'TIER 3 — 13 ASCENDED SOVEREIGNS & FUSIONS (LV 6 · 10 SHARDS)',
-      4: 'TIER 4 — 10 RADIANT PARAGONS (LV 8 · 10 SHARDS)',
-      5: 'TIER 5 — 8 ULTIMATE PRISM APEX FORMS (LV 10 · 10 SHARDS)',
-    };
+    // The count, level and price come from the forms themselves, so they cannot drift from them
+    const tierHeadings = {};
+    for (let t = 1; t <= 5; t++) {
+      const { reqLevel, costShards } = byTier[t][0];
+      tierHeadings[t] = `TIER ${t} — ${byTier[t].length} ${TIER_TITLES[t]} (LV ${reqLevel} · ${costShards} SHARDS)`;
+    }
 
     const sections = [];
     if (this.evoTierFilter === 'next' && nextList.length > 0) {
@@ -626,8 +630,13 @@ export class UIManager {
         this.el.evoTreeGrid.appendChild(card);
       }
     }
+  }
 
-    // 2. Tier Perks
+  /** The Perks tab: one slot per tier reached, one perk equipped in each. */
+  _renderPerks() {
+    const g = this.game;
+    const prog = g.progress;
+    const curEvo = g.getEvo();
     let perksHtml = '';
     const slotNames = {
       1: 'Tier 1 Slot — Movement Style',
@@ -671,8 +680,12 @@ export class UIManager {
         this.updateHud();
       });
     });
+  }
 
-    // 3. Stat Upgrades
+  /** The Stats tab: the six upgrades bought with skill points. */
+  _renderUpgrades() {
+    const g = this.game;
+    const prog = g.progress;
     this.el.statsSummary.innerHTML = `
       <span class="stat-pill">Max HP: ${g.getMaxHp()}</span>
       <span class="stat-pill">Max EN: ${g.getMaxEnergy()}</span>
@@ -708,8 +721,12 @@ export class UIManager {
         }
       });
     });
+  }
 
-    // 4. Opposite-Element Rival Vex Dossier (with custom Vex Avatars at every tier!)
+  /** The Rival tab: Vex in the element opposite Pipo's, and what Vex becomes at each tier. */
+  _renderRival() {
+    const g = this.game;
+    const curEvo = g.getEvo();
     const vex = getVexForm(curEvo.id, g.stageIndex);
     const road = getVexRoadmap(curEvo.id, g.stageIndex);
     this.el.rivalDossier.innerHTML = `
@@ -773,7 +790,7 @@ export class UIManager {
   showVictory() {
     const g = this.game;
     const evo = g.getEvo();
-    const vex = getVexForm(evo.id, 17);
+    const vex = getVexForm(evo.id, LEVELS.length - 1);
     const isShadow = vex.visual === 'holy';
 
     g.audio.playMusic('victory');

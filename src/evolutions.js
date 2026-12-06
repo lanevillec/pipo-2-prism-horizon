@@ -19,8 +19,8 @@ export const ELEMENTS = {
 function ab(overrides) {
   return Object.assign(
     {
-      maxJumps: 1, glide: false, wallCling: false,
-      voltDash: false, airDash: false, crystalSlam: false, quakeSlam: false,
+      maxJumps: 1, glide: false,
+      voltDash: false, crystalSlam: false, quakeSlam: false,
       phaseBlink: false, cryoLance: false, nectarPop: false,
       aquaWave: false, galeGust: false, cometDash: false,
       holySmite: false, shadowRend: false,
@@ -47,7 +47,7 @@ export const EVOLUTIONS = {
   // ======================== TIER 1 (10 DISTINCT ELEMENTAL PATHS) ========================
   spark: {
     id: 'spark', name: 'Spark Pipo', tier: 1, branch: 'volt', badgeClass: 'gold',
-    parents: ['droplet'], costShards: 4, reqLevel: 2,
+    parents: ['droplet'],
     body: '#ffdd4a', shade: '#d98a16', hi: '#fff9c4', accent: '#4de8ff', eye: '#1c172b',
     desc: 'Charged with golden lightning. Blazingly fast and able to energize ancient conduits.',
     powerSummary: 'Volt Dash [K/X]: Lightning burst crosses gaps, shatters cracked blocks & charges Conduits.',
@@ -56,16 +56,16 @@ export const EVOLUTIONS = {
   },
   bramble: {
     id: 'bramble', name: 'Crag Pipo', tier: 1, branch: 'terra', badgeClass: 'emerald',
-    parents: ['droplet'], costShards: 4, reqLevel: 2,
+    parents: ['droplet'],
     body: '#9fa8ba', shade: '#555d73', hi: '#e6ecfa', accent: '#ffb84d', eye: '#1a1510',
     desc: 'Forged from granite bedrock and glowing amber quartz. Sturdy, grippy, and seismic!',
     powerSummary: 'Crystal Slam [K/X]: ground-pound shatters cracked stone & sends seismic shockwaves!',
-    abilities: ab({ wallCling: true, crystalSlam: true }),
+    abilities: ab({ crystalSlam: true }),
     bonuses: { hp: 2, speed: 0, jump: 4, dmg: 1 },
   },
   wisp: {
     id: 'wisp', name: 'Wisp Pipo', tier: 1, branch: 'astral', badgeClass: 'violet',
-    parents: ['droplet'], costShards: 4, reqLevel: 2,
+    parents: ['droplet'],
     body: '#c57dff', shade: '#793bbf', hi: '#f2dcff', accent: '#82f5ff', eye: '#150d29',
     desc: 'Touched by starlight. Slips right through Phantom Walls and dances through the sky.',
     powerSummary: 'Phase Blink [K/X]: Warp through Phantom Walls & attacks! Passive: Double Jump.',
@@ -74,7 +74,7 @@ export const EVOLUTIONS = {
   },
   frost: {
     id: 'frost', name: 'Frosty Pipo', tier: 1, branch: 'frost', badgeClass: 'cyan',
-    parents: ['droplet'], costShards: 4, reqLevel: 2,
+    parents: ['droplet'],
     body: '#8cf2ff', shade: '#2f9bc9', hi: '#ffffff', accent: '#c9e8ff', eye: '#102442',
     desc: 'Crystallized with glacier magic. Snappy speed and shattering freezing icicles!',
     powerSummary: 'Cryo Lance [K/X]: Diamond icicle chills foes, splinters on hit & triggers distant switches!',
@@ -83,7 +83,7 @@ export const EVOLUTIONS = {
   },
   bloom: {
     id: 'bloom', name: 'Dewbloom Pipo', tier: 1, branch: 'bloom', badgeClass: 'crimson',
-    parents: ['droplet'], costShards: 4, reqLevel: 2,
+    parents: ['droplet'],
     body: '#ff96c5', shade: '#cc4b89', hi: '#ffe8f3', accent: '#ffe14d', eye: '#291020',
     desc: 'Blossoming sakura island spirit! Bouncy, joyful, and bursts with spring petals.',
     powerSummary: 'Nectar Pop [K/X]: Spring-burst pops Pipo skyward in sakura petals! Passive: Double Jump.',
@@ -92,7 +92,7 @@ export const EVOLUTIONS = {
   },
   tide: {
     id: 'tide', name: 'Ripple Pipo', tier: 1, branch: 'water', badgeClass: 'cyan',
-    parents: ['droplet'], costShards: 4, reqLevel: 2,
+    parents: ['droplet'],
     body: '#33b8ff', shade: '#125ea8', hi: '#ccf2ff', accent: '#6effe8', eye: '#081b38',
     desc: 'Pure ocean-spring blob with glossy bubble-fins! Rolls crashing surf waves.',
     powerSummary: 'Aqua Wave [K/X]: Rolling seafoam wave pushes foes & crates, splashes switches & boosts Pipo!',
@@ -101,7 +101,7 @@ export const EVOLUTIONS = {
   },
   gale: {
     id: 'gale', name: 'Zephyr Pipo', tier: 1, branch: 'wind', badgeClass: 'emerald',
-    parents: ['droplet'], costShards: 4, reqLevel: 2,
+    parents: ['droplet'],
     body: '#d4fff0', shade: '#4db89c', hi: '#ffffff', accent: '#8cf2ff', eye: '#102924',
     desc: 'Airy sky-breeze sprite with swirling cloud curls! Effortless aerial grace.',
     powerSummary: 'Updraft Gust [K/X]: A fan of wind cuts through every foe ahead and slows them, while the updraft lifts Pipo skyward & blows away enemy shots! Passive: Double Jump.',
@@ -110,7 +110,7 @@ export const EVOLUTIONS = {
   },
   ember: {
     id: 'ember', name: 'Cinder Pipo', tier: 1, branch: 'flame', badgeClass: 'crimson',
-    parents: ['droplet'], costShards: 4, reqLevel: 2,
+    parents: ['droplet'],
     body: '#ff8547', shade: '#b83228', hi: '#fff0b8', accent: '#ffe14d', eye: '#240b08',
     desc: 'Crackling campfire-spark blob! Fiery, daring, and packed with explosive punch.',
     powerSummary: 'Comet Dash [K/X]: Blazing fire-dash charges Conduits & scatters 3 bouncing flame embers!',
@@ -119,7 +119,7 @@ export const EVOLUTIONS = {
   },
   holy: {
     id: 'holy', name: 'Halo Pipo', tier: 1, branch: 'holy', badgeClass: 'gold',
-    parents: ['droplet'], costShards: 4, reqLevel: 2,
+    parents: ['droplet'],
     body: '#fff6d6', shade: '#d4a644', hi: '#ffffff', accent: '#ffe570', eye: '#36240c',
     desc: 'Blessed with pure Dawnlight and a floating golden halo! Calls down radiant sunbeams.',
     powerSummary: 'Radiant Smite [K/X]: Calls a golden Sunbeam Pillar down onto foes ahead & restores +8 EN!',
@@ -128,7 +128,7 @@ export const EVOLUTIONS = {
   },
   shadow: {
     id: 'shadow', name: 'Imp Pipo', tier: 1, branch: 'shadow', badgeClass: 'violet',
-    parents: ['droplet'], costShards: 4, reqLevel: 2,
+    parents: ['droplet'],
     body: '#592978', shade: '#240a38', hi: '#c98aff', accent: '#ff3868', eye: '#ffe04d',
     desc: 'Mischievous Eclipse-touched blob with curved imp horns! Forces Vex to become Dawn’s hero!',
     powerSummary: 'Shadow Rend [K/X]: Phantom claw-dash slices foes & Phantom Walls, launching a void scythe!',
@@ -139,43 +139,43 @@ export const EVOLUTIONS = {
   // ======================== TIER 2 (20 MASTERY & HYBRIDS) ========================
   storm_sovereign: {
     id: 'storm_sovereign', name: 'Storm Sovereign', tier: 2, branch: 'volt', badgeClass: 'gold',
-    parents: ['spark'], costShards: 7, reqLevel: 4,
+    parents: ['spark'],
     body: '#48c6ff', shade: '#1a5ec4', hi: '#e6fbff', accent: '#ffe14d', eye: '#0d1430',
     desc: 'Pure Volt Mastery. Commands thunder dashes and chain-lightning bolts.',
     powerSummary: 'Volt Dash [K/X] + Arc Bolt [L/C]: Fires lightning bolts that zap distant Conduits & bosses!',
-    abilities: ab({ maxJumps: 2, voltDash: true, airDash: true, arcBolt: true }),
+    abilities: ab({ maxJumps: 2, voltDash: true, arcBolt: true }),
     bonuses: { hp: 1, speed: 18, jump: 8, dmg: 2 },
   },
   plasma_wisp: {
     id: 'plasma_wisp', name: 'Plasma Wisp', tier: 2, branch: 'volt', badgeClass: 'violet',
-    parents: ['spark', 'wisp'], costShards: 7, reqLevel: 4,
+    parents: ['spark', 'wisp'],
     body: '#7cf2ff', shade: '#7c3aed', hi: '#ffffff', accent: '#ff6be6', eye: '#160d2e',
     desc: 'Volt + Astral Hybrid. Crackles through barriers as living star-lightning.',
     powerSummary: 'Phase Volt Dash [K/X] (passes Phantom Walls!) + Double Jump/Glide + Starlight Nova [L/C]!',
-    abilities: ab({ maxJumps: 2, glide: true, voltDash: true, airDash: true, phaseBlink: true, starNova: true }),
+    abilities: ab({ maxJumps: 2, glide: true, voltDash: true, phaseBlink: true, starNova: true }),
     bonuses: { hp: 1, speed: 16, jump: 10, dmg: 2 },
   },
   titan_golem: {
     id: 'titan_golem', name: 'Titan Golem', tier: 2, branch: 'terra', badgeClass: 'emerald',
-    parents: ['bramble'], costShards: 7, reqLevel: 4,
+    parents: ['bramble'],
     body: '#8b96ab', shade: '#3c4559', hi: '#e8effa', accent: '#ffd452', eye: '#17110b',
     desc: 'Pure Rock Mastery. Armored crystal-granite juggernaut with seismic force.',
     powerSummary: 'Seismic Quake Slam [K/X] + Aegis Shell [L/C] (crystal shield that reflects projectiles)!',
-    abilities: ab({ wallCling: true, crystalSlam: true, quakeSlam: true, aegisShell: true, regen: true }),
+    abilities: ab({ crystalSlam: true, quakeSlam: true, aegisShell: true, regen: true }),
     bonuses: { hp: 3, speed: 6, jump: 6, dmg: 3 },
   },
   magma_bramble: {
     id: 'magma_bramble', name: 'Magma Crag', tier: 2, branch: 'terra', badgeClass: 'crimson',
-    parents: ['bramble', 'ember'], costShards: 7, reqLevel: 4,
+    parents: ['bramble', 'ember'],
     body: '#b85a46', shade: '#592024', hi: '#ffe3a8', accent: '#ff9638', eye: '#1c0b0e',
     desc: 'Rock + Flame Hybrid. Superheated basalt core with explosive slams and dashes.',
     powerSummary: 'Quake Slam [K/X] + Comet Dash [L/C] (charges Conduits & pierces foes)!',
-    abilities: ab({ wallCling: true, crystalSlam: true, quakeSlam: true, cometDash: true }),
+    abilities: ab({ crystalSlam: true, quakeSlam: true, cometDash: true }),
     bonuses: { hp: 2, speed: 12, jump: 8, dmg: 3 },
   },
   astral_phantom: {
     id: 'astral_phantom', name: 'Astral Phantom', tier: 2, branch: 'astral', badgeClass: 'violet',
-    parents: ['wisp'], costShards: 7, reqLevel: 4,
+    parents: ['wisp'],
     body: '#9b72ff', shade: '#462199', hi: '#e8dcff', accent: '#5ef2ff', eye: '#0e0721',
     desc: 'Pure Astral Mastery. Sovereign of constellations who dances past hazards.',
     powerSummary: 'Double Jump & Glide + Phase Blink [K/X] + Starlight Nova [L/C] (homing star motes)!',
@@ -184,7 +184,7 @@ export const EVOLUTIONS = {
   },
   celestial_bloom: {
     id: 'celestial_bloom', name: 'Celestial Bloom', tier: 2, branch: 'astral', badgeClass: 'crimson',
-    parents: ['wisp', 'bloom'], costShards: 7, reqLevel: 4,
+    parents: ['wisp', 'bloom'],
     body: '#ff8cd9', shade: '#9c2d7c', hi: '#ffe6f7', accent: '#59f2a6', eye: '#210b1c',
     desc: 'Astral + Bloom Hybrid. Star-lotus sprite with healing blossoms and blinking grace.',
     powerSummary: 'Double Jump & Phase Blink [K/X] + Sunburst Bloom [L/C] (Heal + homing stars!).',
@@ -193,7 +193,7 @@ export const EVOLUTIONS = {
   },
   glacier_monarch: {
     id: 'glacier_monarch', name: 'Glacier Monarch', tier: 2, branch: 'frost', badgeClass: 'cyan',
-    parents: ['frost'], costShards: 7, reqLevel: 4,
+    parents: ['frost'],
     body: '#6ce6ff', shade: '#1e6fa8', hi: '#ffffff', accent: '#a8d8ff', eye: '#0c1c36',
     desc: 'Pure Frost Mastery. Surrounds Pipo with spinning crystalline snowflake rings!',
     powerSummary: 'Cryo Lance [K/X] + Frost Orbit [L/C]: Unleashes a freezing crystal blizzard burst!',
@@ -202,16 +202,16 @@ export const EVOLUTIONS = {
   },
   aurora_surge: {
     id: 'aurora_surge', name: 'Aurora Surge', tier: 2, branch: 'frost', badgeClass: 'violet',
-    parents: ['frost', 'spark'], costShards: 7, reqLevel: 4,
+    parents: ['frost', 'spark'],
     body: '#5effd8', shade: '#2c68c4', hi: '#f2ffff', accent: '#ff70e0', eye: '#111636',
     desc: 'Frost + Volt Hybrid. Rides shimmering northern lights across the floating isles.',
     powerSummary: 'Volt Dash [K/X] + Cryo Lance [L/C] + Double Jump & Glide!',
-    abilities: ab({ maxJumps: 2, glide: true, voltDash: true, airDash: true, cryoLance: true }),
+    abilities: ab({ maxJumps: 2, glide: true, voltDash: true, cryoLance: true }),
     bonuses: { hp: 1, speed: 18, jump: 10, dmg: 2 },
   },
   flora_empress: {
     id: 'flora_empress', name: 'Flora Empress', tier: 2, branch: 'bloom', badgeClass: 'crimson',
-    parents: ['bloom'], costShards: 7, reqLevel: 4,
+    parents: ['bloom'],
     body: '#ff7eb8', shade: '#b52b6f', hi: '#fff0f7', accent: '#6effb0', eye: '#260c1d',
     desc: 'Pure Bloom Mastery. Radiant blossom guardian who heals and rains star-pollen.',
     powerSummary: 'Nectar Pop [K/X] + Sunburst Bloom [L/C] (Restores +1 HP & 5 homing stars!) + Wide Magnet.',
@@ -220,16 +220,16 @@ export const EVOLUTIONS = {
   },
   thornweaver: {
     id: 'thornweaver', name: 'Crystal Flora', tier: 2, branch: 'bloom', badgeClass: 'emerald',
-    parents: ['bloom', 'bramble'], costShards: 7, reqLevel: 4,
+    parents: ['bloom', 'bramble'],
     body: '#48d984', shade: '#1c6e4b', hi: '#d4ffe6', accent: '#ff66a6', eye: '#1a0c14',
     desc: 'Bloom + Rock Hybrid. Geode-blossom powerhouse combining slams and nectar pops.',
     powerSummary: 'Quake Slam [K/X] + Nectar Pop [L/C] + Wide Dew Magnet!',
-    abilities: ab({ maxJumps: 2, wallCling: true, crystalSlam: true, quakeSlam: true, nectarPop: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 2, crystalSlam: true, quakeSlam: true, nectarPop: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 3, speed: 10, jump: 8, dmg: 3 },
   },
   tidecaller: {
     id: 'tidecaller', name: 'Tidecaller', tier: 2, branch: 'water', badgeClass: 'cyan',
-    parents: ['tide'], costShards: 7, reqLevel: 4,
+    parents: ['tide'],
     body: '#22a6ff', shade: '#0e478c', hi: '#d6f5ff', accent: '#5effea', eye: '#081730',
     desc: 'Pure Water Mastery. Rolls crashing surf waves and bouncy ocean bubble fountains!',
     powerSummary: 'Aqua Wave [K/X] + Bubble Surge [L/C]: Fires 6 bouncy ocean orbs across the arena!',
@@ -238,7 +238,7 @@ export const EVOLUTIONS = {
   },
   coral_reef: {
     id: 'coral_reef', name: 'Coral Reef', tier: 2, branch: 'water', badgeClass: 'crimson',
-    parents: ['tide', 'bloom'], costShards: 7, reqLevel: 4,
+    parents: ['tide', 'bloom'],
     body: '#ff8a80', shade: '#1c6ea8', hi: '#fff0eb', accent: '#5effd8', eye: '#141730',
     desc: 'Water + Bloom Hybrid. Vibrant coral-garden spirit uniting healing petals and waves.',
     powerSummary: 'Aqua Wave [K/X] + Sunburst Bloom [L/C] (Heal + homing stars!) + Dew Magnet!',
@@ -247,7 +247,7 @@ export const EVOLUTIONS = {
   },
   sky_dancer: {
     id: 'sky_dancer', name: 'Sky Dancer', tier: 2, branch: 'wind', badgeClass: 'emerald',
-    parents: ['gale'], costShards: 7, reqLevel: 4,
+    parents: ['gale'],
     body: '#c4fff2', shade: '#2f9982', hi: '#ffffff', accent: '#ffd452', eye: '#0e2421',
     desc: 'Pure Wind Mastery. Dances on thermals and hurls razor gale-sickles!',
     powerSummary: 'Updraft Gust [K/X] + Tempest [L/C]: Cyclones circle Pipo for 3.6s, cutting everything they touch again and again!',
@@ -256,7 +256,7 @@ export const EVOLUTIONS = {
   },
   stormwing: {
     id: 'stormwing', name: 'Stormwing', tier: 2, branch: 'wind', badgeClass: 'gold',
-    parents: ['gale', 'spark'], costShards: 7, reqLevel: 4,
+    parents: ['gale', 'spark'],
     body: '#8cf2d8', shade: '#2a61b8', hi: '#ffffff', accent: '#ffe14d', eye: '#0e172e',
     desc: 'Wind + Volt Hybrid. Swoops across thunderclouds firing arcs of lightning!',
     powerSummary: 'Updraft Gust [K/X] + Arc Bolt [L/C] (zaps Conduits & bosses!) + Glide!',
@@ -265,7 +265,7 @@ export const EVOLUTIONS = {
   },
   pyro_knight: {
     id: 'pyro_knight', name: 'Pyro Knight', tier: 2, branch: 'flame', badgeClass: 'crimson',
-    parents: ['ember'], costShards: 7, reqLevel: 4,
+    parents: ['ember'],
     body: '#ff6b3d', shade: '#991b22', hi: '#fff0ad', accent: '#ffd452', eye: '#1f0808',
     desc: 'Pure Flame Mastery. Blazing comet-fighter who rains exploding volcanic meteors!',
     powerSummary: 'Comet Dash [K/X] + Meteor Flare [L/C]: Lobs 5 blazing fireballs around Pipo!',
@@ -274,7 +274,7 @@ export const EVOLUTIONS = {
   },
   frost_tide: {
     id: 'frost_tide', name: 'Glacier Tide', tier: 2, branch: 'water', badgeClass: 'cyan',
-    parents: ['tide', 'frost'], costShards: 7, reqLevel: 4,
+    parents: ['tide', 'frost'],
     body: '#5ce8ff', shade: '#17549e', hi: '#ffffff', accent: '#c4f7ff', eye: '#0a1936',
     desc: 'Water + Frost Hybrid. Freezing ocean currents that chill and crush enemies!',
     powerSummary: 'Aqua Wave [K/X] + Blizzard Ring [L/C] (6 freezing crystals!) + Double Jump.',
@@ -283,7 +283,7 @@ export const EVOLUTIONS = {
   },
   seraph_pipo: {
     id: 'seraph_pipo', name: 'Seraph Pipo', tier: 2, branch: 'holy', badgeClass: 'gold',
-    parents: ['holy'], costShards: 7, reqLevel: 4,
+    parents: ['holy'],
     body: '#fff9e6', shade: '#d49e35', hi: '#ffffff', accent: '#7cf5ff', eye: '#2e1d08',
     desc: 'Pure Holy Mastery. Winged dawn-angel radiating healing light and reflective grace!',
     powerSummary: 'Radiant Smite [K/X] + Sanctuary Wave [L/C]: Golden burst blasts foes & heals +1 HP!',
@@ -292,16 +292,16 @@ export const EVOLUTIONS = {
   },
   dawn_paladin: {
     id: 'dawn_paladin', name: 'Dawn Paladin', tier: 2, branch: 'holy', badgeClass: 'gold',
-    parents: ['holy', 'bramble'], costShards: 7, reqLevel: 4,
+    parents: ['holy', 'bramble'],
     body: '#f2e4c4', shade: '#7a6c58', hi: '#ffffff', accent: '#ffd452', eye: '#261b0b',
     desc: 'Holy + Rock Hybrid. Armored radiant sentinel crushing darkness with golden quakes!',
     powerSummary: 'Quake Slam [K/X] + Sanctuary Wave [L/C] (Reflect + Heal!) + Armor!',
-    abilities: ab({ maxJumps: 2, wallCling: true, crystalSlam: true, quakeSlam: true, sanctuaryWave: true, regen: true }),
+    abilities: ab({ maxJumps: 2, crystalSlam: true, quakeSlam: true, sanctuaryWave: true, regen: true }),
     bonuses: { hp: 3, speed: 10, jump: 8, dmg: 3 },
   },
   dread_lord: {
     id: 'dread_lord', name: 'Dread Lord', tier: 2, branch: 'shadow', badgeClass: 'violet',
-    parents: ['shadow'], costShards: 7, reqLevel: 4,
+    parents: ['shadow'],
     body: '#4b1f6e', shade: '#180629', hi: '#ba78ff', accent: '#ff2e63', eye: '#ffe14d',
     desc: 'Pure Shadow Mastery. Tears open void rifts firing homing shadow-scythes!',
     powerSummary: 'Shadow Rend [K/X] + Abyssal Rift [L/C]: Fires a flurry of 5 homing void-scythes!',
@@ -310,7 +310,7 @@ export const EVOLUTIONS = {
   },
   hellfire_imp: {
     id: 'hellfire_imp', name: 'Hellfire Imp', tier: 2, branch: 'shadow', badgeClass: 'crimson',
-    parents: ['shadow', 'ember'], costShards: 7, reqLevel: 4,
+    parents: ['shadow', 'ember'],
     body: '#6e1d3a', shade: '#240512', hi: '#ff8a66', accent: '#ff5233', eye: '#ffe85c',
     desc: 'Shadow + Flame Hybrid. Cackling demon-ember tearing through islands in hellfire!',
     powerSummary: 'Shadow Rend [K/X] (Phases walls!) + Solar Flare [L/C] (6 blazing fireballs!)',
@@ -321,25 +321,25 @@ export const EVOLUTIONS = {
   // ======================== TIER 3 (13 ASCENDED SOVEREIGNS & FUSIONS) ========================
   thunder_emperor: {
     id: 'thunder_emperor', name: 'Thunder Emperor', tier: 3, branch: 'volt', badgeClass: 'gold',
-    parents: ['storm_sovereign', 'plasma_wisp', 'stormwing'], costShards: 9, reqLevel: 6,
+    parents: ['storm_sovereign', 'plasma_wisp', 'stormwing'],
     body: '#ffe966', shade: '#2466e0', hi: '#ffffff', accent: '#5ef2ff', eye: '#0c122e',
     desc: 'Tier 3 Volt Sovereign. Living lightning crowned in golden plasma.',
     powerSummary: 'Phase Volt Dash [K/X] + Triple Arc Bolt [L/C] (3-way storm volley!) + Double Jump & Glide.',
-    abilities: ab({ maxJumps: 2, glide: true, voltDash: true, airDash: true, phaseBlink: true, arcBolt: true, tripleBolt: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 2, glide: true, voltDash: true, phaseBlink: true, arcBolt: true, tripleBolt: true, dewMagnet: true }),
     bonuses: { hp: 3, speed: 18, jump: 10, dmg: 3 },
   },
   world_titan: {
     id: 'world_titan', name: 'World Titan', tier: 3, branch: 'terra', badgeClass: 'emerald',
-    parents: ['titan_golem', 'magma_bramble'], costShards: 9, reqLevel: 6,
+    parents: ['titan_golem', 'magma_bramble'],
     body: '#75859e', shade: '#2c3547', hi: '#e6f0ff', accent: '#ffba38', eye: '#140c06',
     desc: 'Tier 3 Rock Sovereign. An unbreakable living granite citadel crowned in gold.',
     powerSummary: 'Mega Quake Slam [K/X] + Reflective Aegis Shell [L/C] + Double Jump & Regen!',
-    abilities: ab({ maxJumps: 2, wallCling: true, crystalSlam: true, quakeSlam: true, aegisShell: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 2, crystalSlam: true, quakeSlam: true, aegisShell: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 4, speed: 10, jump: 8, dmg: 4 },
   },
   cosmic_sovereign: {
     id: 'cosmic_sovereign', name: 'Cosmic Sovereign', tier: 3, branch: 'astral', badgeClass: 'violet',
-    parents: ['astral_phantom', 'celestial_bloom', 'plasma_wisp'], costShards: 9, reqLevel: 6,
+    parents: ['astral_phantom', 'celestial_bloom', 'plasma_wisp'],
     body: '#b48cff', shade: '#361480', hi: '#ffffff', accent: '#ffd452', eye: '#0b051c',
     desc: 'Tier 3 Astral Sovereign. Commands constellations in weightless grace.',
     powerSummary: 'Double Jump & Glide + Phase Blink [K/X] + 5-Star Astral Nova [L/C] + Regen!',
@@ -348,25 +348,25 @@ export const EVOLUTIONS = {
   },
   frost_seraph: {
     id: 'frost_seraph', name: 'Frost Seraph', tier: 3, branch: 'frost', badgeClass: 'cyan',
-    parents: ['glacier_monarch', 'aurora_surge', 'frost_tide'], costShards: 9, reqLevel: 6,
+    parents: ['glacier_monarch', 'aurora_surge', 'frost_tide'],
     body: '#9cf7ff', shade: '#1f64b5', hi: '#ffffff', accent: '#ff9ce6', eye: '#0b1936',
     desc: 'Tier 3 Frost Sovereign. Diamond-winged ruler of the northern aurora.',
     powerSummary: 'Aurora Volt Dash [K/X] + 8-Crystal Blizzard Nova [L/C] + Double Jump & Glide!',
-    abilities: ab({ maxJumps: 2, glide: true, voltDash: true, airDash: true, cryoLance: true, blizzardRing: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 2, glide: true, voltDash: true, cryoLance: true, blizzardRing: true, dewMagnet: true }),
     bonuses: { hp: 3, speed: 18, jump: 10, dmg: 3 },
   },
   primordial_garden: {
     id: 'primordial_garden', name: 'Primordial Garden', tier: 3, branch: 'bloom', badgeClass: 'crimson',
-    parents: ['flora_empress', 'thornweaver', 'coral_reef'], costShards: 9, reqLevel: 6,
+    parents: ['flora_empress', 'thornweaver', 'coral_reef'],
     body: '#ff8cd9', shade: '#9e266d', hi: '#fff5fb', accent: '#5effb4', eye: '#210a1a',
     desc: 'Tier 3 Bloom Sovereign. Living spring incarnate surrounded by glowing petals.',
     powerSummary: 'Petal Quake Slam [K/X] + Sunburst Bloom [L/C] (Heal + 5 stars!) + Regen!',
-    abilities: ab({ maxJumps: 2, glide: true, wallCling: true, crystalSlam: true, quakeSlam: true, nectarPop: true, sunburstBloom: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 2, glide: true, crystalSlam: true, quakeSlam: true, nectarPop: true, sunburstBloom: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 3, speed: 14, jump: 10, dmg: 3 },
   },
   abyssal_leviathan: {
     id: 'abyssal_leviathan', name: 'Abyssal Leviathan', tier: 3, branch: 'water', badgeClass: 'cyan',
-    parents: ['tidecaller', 'coral_reef', 'frost_tide'], costShards: 9, reqLevel: 6,
+    parents: ['tidecaller', 'coral_reef', 'frost_tide'],
     body: '#1c96f5', shade: '#0a2f70', hi: '#ccf7ff', accent: '#5effd8', eye: '#061329',
     desc: 'Tier 3 Water Sovereign. Deep-sea dragon-blob commanding crashing maelstroms!',
     powerSummary: 'Aqua Wave [K/X] + 8-Orb Maelstrom [L/C] + Double Jump & Passive Regen!',
@@ -375,7 +375,7 @@ export const EVOLUTIONS = {
   },
   cyclone_archon: {
     id: 'cyclone_archon', name: 'Cyclone Archon', tier: 3, branch: 'wind', badgeClass: 'emerald',
-    parents: ['sky_dancer', 'stormwing', 'astral_phantom'], costShards: 9, reqLevel: 6,
+    parents: ['sky_dancer', 'stormwing', 'astral_phantom'],
     body: '#b8ffea', shade: '#247d78', hi: '#ffffff', accent: '#ffd452', eye: '#0c2120',
     desc: 'Tier 3 Wind Sovereign. Master of sky currents and razor wind-sickles!',
     powerSummary: 'Updraft Gust [K/X] + Tempest [L/C]: a storm that circles Pipo + Double Jump & Extended Glide!',
@@ -384,7 +384,7 @@ export const EVOLUTIONS = {
   },
   phoenix_nova: {
     id: 'phoenix_nova', name: 'Phoenix Nova', tier: 3, branch: 'flame', badgeClass: 'crimson',
-    parents: ['pyro_knight', 'magma_bramble', 'flora_empress'], costShards: 9, reqLevel: 6,
+    parents: ['pyro_knight', 'magma_bramble', 'flora_empress'],
     body: '#ff7040', shade: '#8f1928', hi: '#fff3b8', accent: '#ffd452', eye: '#1f070a',
     desc: 'Tier 3 Flame Sovereign. Winged firebird-blob reborn in radiant golden embers!',
     powerSummary: 'Comet Dash [K/X] + 8-Fireball Solar Flare [L/C] + Double Jump, Glide & Regen!',
@@ -393,7 +393,7 @@ export const EVOLUTIONS = {
   },
   glacial_lotus: {
     id: 'glacial_lotus', name: 'Glacial Lotus', tier: 3, branch: 'frost', badgeClass: 'cyan',
-    parents: ['glacier_monarch', 'aurora_surge', 'flora_empress', 'celestial_bloom'], costShards: 9, reqLevel: 6,
+    parents: ['glacier_monarch', 'aurora_surge', 'flora_empress', 'celestial_bloom'],
     body: '#a3f7ff', shade: '#b53a8a', hi: '#ffffff', accent: '#ff96d5', eye: '#181036',
     desc: 'Cross-Branch Frost + Bloom Fusion! Frozen sakura petals that heal and shatter foes.',
     powerSummary: 'Cryo Lance [K/X] + Sunburst Bloom [L/C] (Heal + 5 homing stars!) + Regen!',
@@ -402,25 +402,25 @@ export const EVOLUTIONS = {
   },
   magma_tempest: {
     id: 'magma_tempest', name: 'Magma Tempest', tier: 3, branch: 'terra', badgeClass: 'crimson',
-    parents: ['storm_sovereign', 'magma_bramble', 'titan_golem', 'pyro_knight'], costShards: 9, reqLevel: 6,
+    parents: ['storm_sovereign', 'magma_bramble', 'titan_golem', 'pyro_knight'],
     body: '#ff8547', shade: '#9e1c2b', hi: '#fff0b8', accent: '#ffe14d', eye: '#1c0a0d',
     desc: 'Cross-Branch Volt + Rock + Flame Fusion! Thunder-forged volcanic juggernaut.',
     powerSummary: 'Seismic Quake Slam [K/X] + Triple Arc Bolt [L/C] (3-way storm volley!) + Regen!',
-    abilities: ab({ maxJumps: 2, wallCling: true, crystalSlam: true, quakeSlam: true, arcBolt: true, tripleBolt: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 2, crystalSlam: true, quakeSlam: true, arcBolt: true, tripleBolt: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 4, speed: 14, jump: 8, dmg: 4 },
   },
   eclipse_aurora: {
     id: 'eclipse_aurora', name: 'Eclipse Aurora', tier: 3, branch: 'astral', badgeClass: 'violet',
-    parents: ['astral_phantom', 'plasma_wisp', 'aurora_surge', 'sky_dancer'], costShards: 9, reqLevel: 6,
+    parents: ['astral_phantom', 'plasma_wisp', 'aurora_surge', 'sky_dancer'],
     body: '#7ae8ff', shade: '#481c9e', hi: '#ffffff', accent: '#ff70e0', eye: '#0f0826',
     desc: 'Cross-Branch Astral + Frost + Wind Fusion! Shimmers through walls and rains frost starlight.',
     powerSummary: 'Phase Frost Dash [K/X] (passes Phantom Walls!) + Blizzard Nova [L/C] + Glide!',
-    abilities: ab({ maxJumps: 2, glide: true, voltDash: true, airDash: true, phaseBlink: true, blizzardRing: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 2, glide: true, voltDash: true, phaseBlink: true, blizzardRing: true, dewMagnet: true }),
     bonuses: { hp: 3, speed: 16, jump: 10, dmg: 3 },
   },
   archangel_pipo: {
     id: 'archangel_pipo', name: 'Archangel Pipo', tier: 3, branch: 'holy', badgeClass: 'gold',
-    parents: ['seraph_pipo', 'dawn_paladin', 'celestial_bloom', 'flora_empress'], costShards: 9, reqLevel: 6,
+    parents: ['seraph_pipo', 'dawn_paladin', 'celestial_bloom', 'flora_empress'],
     body: '#fffbe8', shade: '#cf962b', hi: '#ffffff', accent: '#6ef7ff', eye: '#291a06',
     desc: 'Tier 3 Holy Sovereign. Four-winged Dawn Guardian wrapped in luminous gold!',
     powerSummary: 'Radiant Smite [K/X] + Sanctuary Wave [L/C] (Reflect + Heal!) + Double Jump, Glide & Regen!',
@@ -429,7 +429,7 @@ export const EVOLUTIONS = {
   },
   eclipse_overlord: {
     id: 'eclipse_overlord', name: 'Eclipse Overlord', tier: 3, branch: 'shadow', badgeClass: 'violet',
-    parents: ['dread_lord', 'hellfire_imp', 'astral_phantom', 'pyro_knight'], costShards: 9, reqLevel: 6,
+    parents: ['dread_lord', 'hellfire_imp', 'astral_phantom', 'pyro_knight'],
     body: '#3e1463', shade: '#120421', hi: '#c880ff', accent: '#ff2b5e', eye: '#ffe64d',
     desc: 'Tier 3 Shadow Sovereign. Crowned dark ruler whose void claws tear through reality!',
     powerSummary: 'Shadow Rend [K/X] + 5-Scythe Abyssal Rift [L/C] + Double Jump, Glide & Phantom Phase!',
@@ -440,25 +440,25 @@ export const EVOLUTIONS = {
   // ======================== TIER 4 (10 RADIANT PARAGONS) ========================
   astral_tempest: {
     id: 'astral_tempest', name: 'Astral Tempest', tier: 4, branch: 'volt', badgeClass: 'gold',
-    parents: ['thunder_emperor', 'magma_tempest', 'cyclone_archon'], costShards: 10, reqLevel: 8,
+    parents: ['thunder_emperor', 'magma_tempest', 'cyclone_archon'],
     body: '#fff078', shade: '#3c4be0', hi: '#ffffff', accent: '#6cf5ff', eye: '#0c102e',
     desc: 'Tier 4 Volt Paragon. Woven from stormlight and constellations.',
     powerSummary: 'Phase Volt Dash [K/X] + Triple Arc Bolt [L/C] + Triple Jump!',
-    abilities: ab({ maxJumps: 3, glide: true, voltDash: true, airDash: true, phaseBlink: true, arcBolt: true, tripleBolt: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 3, glide: true, voltDash: true, phaseBlink: true, arcBolt: true, tripleBolt: true, dewMagnet: true }),
     bonuses: { hp: 3, speed: 20, jump: 11, dmg: 4 },
   },
   emerald_colossus: {
     id: 'emerald_colossus', name: 'Obsidian Colossus', tier: 4, branch: 'terra', badgeClass: 'emerald',
-    parents: ['world_titan', 'magma_tempest', 'abyssal_leviathan'], costShards: 10, reqLevel: 8,
+    parents: ['world_titan', 'magma_tempest', 'abyssal_leviathan'],
     body: '#889ec2', shade: '#2c3852', hi: '#eef5ff', accent: '#ffd452', eye: '#140c06',
     desc: 'Tier 4 Rock Paragon. Crowned in runic quartz crystals with seismic mastery.',
     powerSummary: 'Mega Quake Slam [K/X] + Reflective Aegis Shell [L/C] + Regen!',
-    abilities: ab({ maxJumps: 2, wallCling: true, crystalSlam: true, quakeSlam: true, aegisShell: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 2, crystalSlam: true, quakeSlam: true, aegisShell: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 4, speed: 12, jump: 9, dmg: 5 },
   },
   nebula_seraph: {
     id: 'nebula_seraph', name: 'Nebula Seraph', tier: 4, branch: 'astral', badgeClass: 'violet',
-    parents: ['cosmic_sovereign', 'eclipse_aurora', 'cyclone_archon'], costShards: 10, reqLevel: 8,
+    parents: ['cosmic_sovereign', 'eclipse_aurora', 'cyclone_archon'],
     body: '#c79eff', shade: '#43199e', hi: '#ffffff', accent: '#ffd452', eye: '#0c0521',
     desc: 'Tier 4 Astral Paragon. Angelic star-blob drifting across galaxies.',
     powerSummary: 'Phase Blink [K/X] + 5-Star Astral Nova [L/C] + Triple Jump & Glide!',
@@ -467,25 +467,25 @@ export const EVOLUTIONS = {
   },
   borealis_crown: {
     id: 'borealis_crown', name: 'Borealis Crown', tier: 4, branch: 'frost', badgeClass: 'cyan',
-    parents: ['frost_seraph', 'glacial_lotus', 'eclipse_aurora'], costShards: 10, reqLevel: 8,
+    parents: ['frost_seraph', 'glacial_lotus', 'eclipse_aurora'],
     body: '#9efaff', shade: '#2466bf', hi: '#ffffff', accent: '#ff96eb', eye: '#0b1838',
     desc: 'Tier 4 Frost Paragon. Shimmers with northern-lights wings and diamond frost.',
     powerSummary: 'Aurora Frost Dash [K/X] + 8-Crystal Blizzard Nova [L/C] + Triple Jump!',
-    abilities: ab({ maxJumps: 3, glide: true, voltDash: true, airDash: true, cryoLance: true, blizzardRing: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 3, glide: true, voltDash: true, cryoLance: true, blizzardRing: true, dewMagnet: true }),
     bonuses: { hp: 4, speed: 20, jump: 11, dmg: 4 },
   },
   sakura_sovereign: {
     id: 'sakura_sovereign', name: 'Sakura Sovereign', tier: 4, branch: 'bloom', badgeClass: 'crimson',
-    parents: ['primordial_garden', 'glacial_lotus', 'phoenix_nova'], costShards: 10, reqLevel: 8,
+    parents: ['primordial_garden', 'glacial_lotus', 'phoenix_nova'],
     body: '#ff96d5', shade: '#a62674', hi: '#fff5fb', accent: '#6effb8', eye: '#210a1a',
     desc: 'Tier 4 Bloom Paragon. Surrounded by luminous spring petals and butterflies.',
     powerSummary: 'Petal Quake Slam [K/X] + Sunburst Bloom [L/C] (Heal + 5 stars!) + Triple Jump!',
-    abilities: ab({ maxJumps: 3, glide: true, wallCling: true, crystalSlam: true, quakeSlam: true, nectarPop: true, sunburstBloom: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 3, glide: true, crystalSlam: true, quakeSlam: true, nectarPop: true, sunburstBloom: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 4, speed: 16, jump: 11, dmg: 4 },
   },
   oceanic_monarch: {
     id: 'oceanic_monarch', name: 'Oceanic Monarch', tier: 4, branch: 'water', badgeClass: 'cyan',
-    parents: ['abyssal_leviathan', 'frost_seraph', 'primordial_garden'], costShards: 10, reqLevel: 8,
+    parents: ['abyssal_leviathan', 'frost_seraph', 'primordial_garden'],
     body: '#2ec4ff', shade: '#0e3c8c', hi: '#e6fbff', accent: '#75ffea', eye: '#07142e',
     desc: 'Tier 4 Water Paragon. Crowned sea-sovereign wielding tidal surges and whirlpools!',
     powerSummary: 'Aqua Wave [K/X] + 8-Orb Maelstrom [L/C] + Triple Jump & Regen!',
@@ -494,7 +494,7 @@ export const EVOLUTIONS = {
   },
   zephyr_seraph: {
     id: 'zephyr_seraph', name: 'Zephyr Seraph', tier: 4, branch: 'wind', badgeClass: 'emerald',
-    parents: ['cyclone_archon', 'thunder_emperor', 'cosmic_sovereign'], costShards: 10, reqLevel: 8,
+    parents: ['cyclone_archon', 'thunder_emperor', 'cosmic_sovereign'],
     body: '#d6fff4', shade: '#1f8a7a', hi: '#ffffff', accent: '#ffe14d', eye: '#0b211e',
     desc: 'Tier 4 Wind Paragon. Four-winged sky guardian commanding razor gale cyclones!',
     powerSummary: 'Updraft Gust [K/X] + Tempest [L/C]: five cyclones circle Pipo + Triple Jump & Extended Glide!',
@@ -503,7 +503,7 @@ export const EVOLUTIONS = {
   },
   solaris_ignis: {
     id: 'solaris_ignis', name: 'Solaris Ignis', tier: 4, branch: 'flame', badgeClass: 'crimson',
-    parents: ['phoenix_nova', 'magma_tempest', 'world_titan'], costShards: 10, reqLevel: 8,
+    parents: ['phoenix_nova', 'magma_tempest', 'world_titan'],
     body: '#ff7e38', shade: '#991820', hi: '#fff8c4', accent: '#ffe14d', eye: '#1c0606',
     desc: 'Tier 4 Flame Paragon. Radiant phoenix-star blazing across the Horizon!',
     powerSummary: 'Comet Dash [K/X] + 8-Fireball Solar Flare [L/C] + Triple Jump & Regen!',
@@ -512,7 +512,7 @@ export const EVOLUTIONS = {
   },
   aurelia_seraph: {
     id: 'aurelia_seraph', name: 'Aurelia Seraph', tier: 4, branch: 'holy', badgeClass: 'gold',
-    parents: ['archangel_pipo', 'cosmic_sovereign', 'primordial_garden'], costShards: 10, reqLevel: 8,
+    parents: ['archangel_pipo', 'cosmic_sovereign', 'primordial_garden'],
     body: '#fffdf0', shade: '#d49a2a', hi: '#ffffff', accent: '#80f8ff', eye: '#291a06',
     desc: 'Tier 4 Holy Paragon. Blinding dawn-seraph radiating pure sanctuary light!',
     powerSummary: 'Radiant Smite [K/X] + Sanctuary Wave [L/C] (Reflect + Heal!) + Triple Jump & Regen!',
@@ -521,7 +521,7 @@ export const EVOLUTIONS = {
   },
   nyx_sovereign: {
     id: 'nyx_sovereign', name: 'Nyx Sovereign', tier: 4, branch: 'shadow', badgeClass: 'violet',
-    parents: ['eclipse_overlord', 'cosmic_sovereign', 'phoenix_nova'], costShards: 10, reqLevel: 8,
+    parents: ['eclipse_overlord', 'cosmic_sovereign', 'phoenix_nova'],
     body: '#331059', shade: '#0d031a', hi: '#d48cff', accent: '#ff295e', eye: '#ffea54',
     desc: 'Tier 4 Shadow Paragon. Winged Abyssal Sovereign whose dread aura makes Vex turn to Light!',
     powerSummary: 'Shadow Rend [K/X] + Abyssal Rift [L/C] + Triple Jump, Glide & Lethal Damage!',
@@ -532,52 +532,52 @@ export const EVOLUTIONS = {
   // ======================== TIER 5 (8 ULTIMATE PRISM APEX FORMS) ========================
   solaris_apex: {
     id: 'solaris_apex', name: 'Solaris Apex', tier: 5, branch: 'volt', badgeClass: 'gold',
-    parents: ['astral_tempest', 'solaris_ignis', 'sakura_sovereign'], costShards: 10, reqLevel: 10,
+    parents: ['astral_tempest', 'solaris_ignis', 'sakura_sovereign'],
     body: '#ffe875', shade: '#d45a1e', hi: '#ffffff', accent: '#5effd8', eye: '#1a0c06',
     desc: 'Tier 5 Prism Apex! Radiant Dawn-Crown sovereign uniting Storm, Sun & Sky.',
     powerSummary: 'Phase Solar Dash [K/X] + Triple Arc Bolt [L/C] + Triple Jump, Glide & Regen!',
-    abilities: ab({ maxJumps: 3, glide: true, wallCling: true, voltDash: true, airDash: true, phaseBlink: true, arcBolt: true, tripleBolt: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 3, glide: true, voltDash: true, phaseBlink: true, arcBolt: true, tripleBolt: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 5, speed: 22, jump: 12, dmg: 5 },
   },
   aetheris_apex: {
     id: 'aetheris_apex', name: 'Aetheris Apex', tier: 5, branch: 'astral', badgeClass: 'violet',
-    parents: ['nebula_seraph', 'borealis_crown', 'astral_tempest'], costShards: 10, reqLevel: 10,
+    parents: ['nebula_seraph', 'borealis_crown', 'astral_tempest'],
     body: '#b8a3ff', shade: '#2c2294', hi: '#ffffff', accent: '#7cf7ff', eye: '#08051f',
     desc: 'Tier 5 Prism Apex! Sovereign of starlight and glacial auroras.',
     powerSummary: 'Phase Frost Dash [K/X] + 5-Star Astral Nova [L/C] + Triple Jump & Glide!',
-    abilities: ab({ maxJumps: 3, glide: true, voltDash: true, airDash: true, phaseBlink: true, starNova: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 3, glide: true, voltDash: true, phaseBlink: true, starNova: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 5, speed: 22, jump: 12, dmg: 5 },
   },
   terranova_apex: {
     id: 'terranova_apex', name: 'Terranova Apex', tier: 5, branch: 'terra', badgeClass: 'emerald',
-    parents: ['emerald_colossus', 'solaris_ignis', 'oceanic_monarch'], costShards: 10, reqLevel: 10,
+    parents: ['emerald_colossus', 'solaris_ignis', 'oceanic_monarch'],
     body: '#d9b26a', shade: '#5c4320', hi: '#fff3cf', accent: '#4dffb0', eye: '#1a0f05',
     desc: 'Tier 5 Prism Apex! A living mountain crowned in amber, unshaken by any storm!',
     powerSummary: 'World-Quake Slam [K/X] + Reflective Aegis Shell [L/C] + Triple Jump & Regen!',
-    abilities: ab({ maxJumps: 3, wallCling: true, crystalSlam: true, quakeSlam: true, aegisShell: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 3, crystalSlam: true, quakeSlam: true, aegisShell: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 6, speed: 16, jump: 10, dmg: 6 },
   },
   glacius_apex: {
     id: 'glacius_apex', name: 'Glacius Apex', tier: 5, branch: 'frost', badgeClass: 'cyan',
-    parents: ['borealis_crown', 'oceanic_monarch', 'nebula_seraph'], costShards: 10, reqLevel: 10,
+    parents: ['borealis_crown', 'oceanic_monarch', 'nebula_seraph'],
     body: '#d6fbff', shade: '#3f7fd6', hi: '#ffffff', accent: '#b48cff', eye: '#0b1838',
     desc: 'Tier 5 Prism Apex! The heart of the eternal glacier, wreathed in diamond dust!',
     powerSummary: 'Splitting Cryo Lance [K/X] + 8-Crystal Blizzard Nova [L/C] + Triple Jump, Glide & Regen!',
-    abilities: ab({ maxJumps: 3, glide: true, airDash: true, cryoLance: true, blizzardRing: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 3, glide: true, cryoLance: true, blizzardRing: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 5, speed: 22, jump: 12, dmg: 5 },
   },
   gaianova_apex: {
     id: 'gaianova_apex', name: 'Gaia-Nova Apex', tier: 5, branch: 'bloom', badgeClass: 'emerald',
-    parents: ['sakura_sovereign', 'emerald_colossus', 'oceanic_monarch'], costShards: 10, reqLevel: 10,
+    parents: ['sakura_sovereign', 'emerald_colossus', 'oceanic_monarch'],
     body: '#6effc2', shade: '#8c2476', hi: '#ffffff', accent: '#ffd452', eye: '#140b21',
     desc: 'Tier 5 Prism Apex! Living heart of the Archipelago uniting Bloom, Rock & Spring.',
     powerSummary: 'Petal Quake Slam [K/X] + Sunburst Bloom [L/C] (Heal + 5 stars!) + Triple Jump & Regen!',
-    abilities: ab({ maxJumps: 3, glide: true, wallCling: true, crystalSlam: true, quakeSlam: true, nectarPop: true, sunburstBloom: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 3, glide: true, crystalSlam: true, quakeSlam: true, nectarPop: true, sunburstBloom: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 5, speed: 20, jump: 12, dmg: 5 },
   },
   poseidon_apex: {
     id: 'poseidon_apex', name: 'Poseidon Apex', tier: 5, branch: 'water', badgeClass: 'cyan',
-    parents: ['oceanic_monarch', 'borealis_crown', 'zephyr_seraph'], costShards: 10, reqLevel: 10,
+    parents: ['oceanic_monarch', 'borealis_crown', 'zephyr_seraph'],
     body: '#38d4ff', shade: '#0b2d7a', hi: '#ffffff', accent: '#75ffea', eye: '#051026',
     desc: 'Tier 5 Prism Apex! Eternal Ocean-Crown sovereign commanding seas and frost!',
     powerSummary: 'Aqua Wave [K/X] + 8-Orb Maelstrom [L/C] + Triple Jump, Glide & Regen!',
@@ -586,7 +586,7 @@ export const EVOLUTIONS = {
   },
   tempestus_apex: {
     id: 'tempestus_apex', name: 'Tempestus Apex', tier: 5, branch: 'wind', badgeClass: 'emerald',
-    parents: ['zephyr_seraph', 'astral_tempest', 'nebula_seraph'], costShards: 10, reqLevel: 10,
+    parents: ['zephyr_seraph', 'astral_tempest', 'nebula_seraph'],
     body: '#d8fff5', shade: '#247399', hi: '#ffffff', accent: '#ffe14d', eye: '#091b24',
     desc: 'Tier 5 Prism Apex! Sovereign of the Stratosphere uniting Wind, Lightning & Stars!',
     powerSummary: 'Updraft Gust [K/X] + Tempest [L/C]: five cyclones circle Pipo + Triple Jump, Glide & Regen!',
@@ -595,25 +595,25 @@ export const EVOLUTIONS = {
   },
   supernova_apex: {
     id: 'supernova_apex', name: 'Supernova Apex', tier: 5, branch: 'flame', badgeClass: 'crimson',
-    parents: ['solaris_ignis', 'emerald_colossus', 'sakura_sovereign'], costShards: 10, reqLevel: 10,
+    parents: ['solaris_ignis', 'emerald_colossus', 'sakura_sovereign'],
     body: '#ff6e42', shade: '#871124', hi: '#fff7cc', accent: '#ffd452', eye: '#1a0508',
     desc: 'Tier 5 Prism Apex! Star-forged Phoenix Titan radiating solar fire and volcanic might!',
     powerSummary: 'Comet Dash [K/X] + 8-Fireball Solar Flare [L/C] + Triple Jump & Regen!',
-    abilities: ab({ maxJumps: 3, glide: true, wallCling: true, cometDash: true, solarFlare: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 3, glide: true, cometDash: true, solarFlare: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 5, speed: 22, jump: 12, dmg: 6 },
   },
   celestia_apex: {
     id: 'celestia_apex', name: 'Celestia Apex', tier: 5, branch: 'holy', badgeClass: 'gold',
-    parents: ['aurelia_seraph', 'zephyr_seraph', 'solaris_ignis'], costShards: 10, reqLevel: 10,
+    parents: ['aurelia_seraph', 'zephyr_seraph', 'solaris_ignis'],
     body: '#fffef2', shade: '#db9f24', hi: '#ffffff', accent: '#75f7ff', eye: '#291904',
     desc: 'Tier 5 Prism Apex! Six-winged Archangel of the Prism Horizon!',
     powerSummary: 'Radiant Smite [K/X] + Sanctuary Wave [L/C] (Reflect + Heal!) + Triple Jump & Regen!',
-    abilities: ab({ maxJumps: 3, glide: true, wallCling: true, holySmite: true, sanctuaryWave: true, regen: true, dewMagnet: true }),
+    abilities: ab({ maxJumps: 3, glide: true, holySmite: true, sanctuaryWave: true, regen: true, dewMagnet: true }),
     bonuses: { hp: 6, speed: 22, jump: 12, dmg: 5 },
   },
   oblivion_apex: {
     id: 'oblivion_apex', name: 'Oblivion Apex', tier: 5, branch: 'shadow', badgeClass: 'violet',
-    parents: ['nyx_sovereign', 'astral_tempest', 'solaris_ignis'], costShards: 10, reqLevel: 10,
+    parents: ['nyx_sovereign', 'astral_tempest', 'solaris_ignis'],
     body: '#2a094d', shade: '#090214', hi: '#d68fff', accent: '#ff2457', eye: '#ffeb4d',
     desc: 'Tier 5 Prism Apex! Horned Sovereign of the Abyssal Horizon—feared across all six realms!',
     powerSummary: 'Shadow Rend [K/X] (Phases Walls!) + 7-Scythe Abyssal Rift [L/C] + Triple Jump & Supreme DMG!',
@@ -667,7 +667,7 @@ for (const evo of Object.values(EVOLUTIONS)) {
 // ===== FULL 5-TIER OPPOSITE-ELEMENT VEX PROGRESSION ENGINE =====
 const VEX_OPPOSITE_PATHS = {
   water: {
-    oppositeElement: 'Flame', visual: 'flame', signatureAttack: 'flame_rain', signatureName: 'Solar Eruption',
+    oppositeElement: 'Flame', visual: 'flame', signatureName: 'Solar Eruption',
     palette: { body: '#731d25', shade: '#2b070c', hi: '#ff9052', accent: '#ff6629', eye: '#ffe866' },
     tiers: [
       { name: 'Vex, Cinder Core', title: 'Opposite T1: Flame Counter', lore: 'Seeing your ocean waves, Vex swallowed volcanic prism embers to boil your tides away!' },
@@ -678,7 +678,7 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   flame: {
-    oppositeElement: 'Water', visual: 'water', signatureAttack: 'tidal_surge', signatureName: 'Abyssal Surge',
+    oppositeElement: 'Water', visual: 'water', signatureName: 'Abyssal Surge',
     palette: { body: '#123d78', shade: '#071433', hi: '#78e2ff', accent: '#33d6ff', eye: '#ffeb66' },
     tiers: [
       { name: 'Vex, Riptide Silt', title: 'Opposite T1: Water Counter', lore: 'To douse your Cinder flames, Vex condensed sky-sea tides into a pressurized shell!' },
@@ -689,7 +689,7 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   frost: {
-    oppositeElement: 'Bloom', visual: 'bloom', signatureAttack: 'thorn_garden', signatureName: 'Wildroot Surge',
+    oppositeElement: 'Bloom', visual: 'bloom', signatureName: 'Wildroot Surge',
     palette: { body: '#1e5a3a', shade: '#0b2417', hi: '#9dffb0', accent: '#ff6fb5', eye: '#fff06a' },
     tiers: [
       { name: 'Vex, Briar Bud', title: 'Opposite T1: Bloom Counter', lore: 'Sensing your winter chill, Vex swallowed a spring seed that cracks ice wherever it roots!' },
@@ -700,7 +700,7 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   wind: {
-    oppositeElement: 'Terra', visual: 'terra', signatureAttack: 'gravity_crush', signatureName: 'Gravity Quake',
+    oppositeElement: 'Terra', visual: 'terra', signatureName: 'Gravity Quake',
     palette: { body: '#4a4259', shade: '#1c1826', hi: '#a399b8', accent: '#ffb347', eye: '#ff4268' },
     tiers: [
       { name: 'Vex, Iron Crag', title: 'Opposite T1: Gravity Counter', lore: 'Unmoved by your Zephyr gusts, Vex plated themselves in heavy meteor-iron!' },
@@ -711,7 +711,7 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   terra: {
-    oppositeElement: 'Wind', visual: 'wind', signatureAttack: 'wind_blades', signatureName: 'Cyclone Sickles',
+    oppositeElement: 'Wind', visual: 'wind', signatureName: 'Cyclone Sickles',
     palette: { body: '#245d63', shade: '#0d262b', hi: '#a8ffea', accent: '#5effd8', eye: '#ffe066' },
     tiers: [
       { name: 'Vex, Gale Wisp', title: 'Opposite T1: Wind Counter', lore: 'To dance right over your heavy Rock Slams, Vex took to the skies on sharp gale-wings!' },
@@ -722,7 +722,7 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   volt: {
-    oppositeElement: 'Astral', visual: 'astral', signatureAttack: 'star_fall', signatureName: 'Starfall Hush',
+    oppositeElement: 'Astral', visual: 'astral', signatureName: 'Starfall Hush',
     palette: { body: '#2c1c66', shade: '#0e0828', hi: '#b79cff', accent: '#c79bff', eye: '#fff29e' },
     tiers: [
       { name: 'Vex, Still Star', title: 'Opposite T1: Astral Counter', lore: 'Seeing your lightning speed, Vex drank the quiet between the stars, where no spark can catch!' },
@@ -733,7 +733,7 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   bloom: {
-    oppositeElement: 'Frost', visual: 'frost', signatureAttack: 'frost_barrage', signatureName: 'Permafrost Nova',
+    oppositeElement: 'Frost', visual: 'frost', signatureName: 'Permafrost Nova',
     palette: { body: '#244b7d', shade: '#0e1b38', hi: '#b5f3ff', accent: '#75e8ff', eye: '#ff5775' },
     tiers: [
       { name: 'Vex, Rime Shard', title: 'Opposite T1: Frost Counter', lore: 'Jealous of your spring petals, Vex froze their core into biting winter rime!' },
@@ -744,7 +744,7 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   astral: {
-    oppositeElement: 'Volt', visual: 'volt', signatureAttack: 'thunder_strike', signatureName: 'Thunderclap Cage',
+    oppositeElement: 'Volt', visual: 'volt', signatureName: 'Thunderclap Cage',
     palette: { body: '#2b3160', shade: '#0f1126', hi: '#fff07a', accent: '#ffe14d', eye: '#ffffff' },
     tiers: [
       { name: 'Vex, Static Fang', title: 'Opposite T1: Volt Counter', lore: 'To catch your starlight gliding, Vex bottled a thunderhead and learned to strike first!' },
@@ -755,7 +755,7 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   holy: {
-    oppositeElement: 'Shadow', visual: 'shadow', signatureAttack: 'void_rift', signatureName: 'Eclipse Scythes',
+    oppositeElement: 'Shadow', visual: 'shadow', signatureName: 'Eclipse Scythes',
     palette: { body: '#300e45', shade: '#0c0214', hi: '#b84dff', accent: '#ff2957', eye: '#ffe84d' },
     tiers: [
       { name: 'Vex, Fallen Shade', title: 'Opposite T1: Shadow Counter', lore: 'Blinded by your golden halo, Vex embraced deep Eclipse darkness to rival your light!' },
@@ -766,7 +766,7 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   shadow: {
-    oppositeElement: 'Holy', visual: 'holy', signatureAttack: 'holy_beams', signatureName: 'Radiant Judgment',
+    oppositeElement: 'Holy', visual: 'holy', signatureName: 'Radiant Judgment',
     palette: { body: '#fff7db', shade: '#cc9329', hi: '#ffffff', accent: '#6ef7ff', eye: '#291a04' },
     tiers: [
       { name: 'Vex, Dawn Templar', title: 'Opposite T1: Holy Hero?!', lore: 'Shocked that YOU embraced Shadow again, Vex claimed the Prism Light to stop "evil" Pipo!' },
@@ -777,7 +777,7 @@ const VEX_OPPOSITE_PATHS = {
     ],
   },
   base: {
-    oppositeElement: 'Shadow', visual: 'shadow', signatureAttack: 'void_rift', signatureName: 'Eclipse Surge',
+    oppositeElement: 'Shadow', visual: 'shadow', signatureName: 'Eclipse Surge',
     palette: { body: '#432c54', shade: '#1e1029', hi: '#9c66c4', accent: '#ff4268', eye: '#ffd452' },
     tiers: [
       { name: 'Vex, Eclipse Rival', title: 'Tier 1: Horizon Challenger', lore: 'Vex raced ahead into the Prism Horizon, eager for a rematch!' },
@@ -802,22 +802,21 @@ export function getVexForm(pipoEvoId, stageIndex = 0) {
     return {
       id: 'vex_base', name: 'Vex, Eclipse Droplet', tier: 0,
       oppositeElement: 'Eclipse', visual: 'shadow',
-      signatureAttack: 'void_rift', signatureName: 'Eclipse Bolt',
+      signatureName: 'Eclipse Bolt',
       body: '#432c54', shade: '#1e1029', hi: '#9c66c4', accent: '#ff4268', eye: '#ffd452',
       title: 'Primordial Rival',
       lore: 'Your friendly-fierce rival from the Shattered Spire! Once you evolve, Vex will counter-evolve into your exact opposite element!',
     };
   }
   const cfg = VEX_OPPOSITE_PATHS[pipo.branch] || VEX_OPPOSITE_PATHS.base;
-  const td = cfg.tiers[tier - 1] || cfg.tiers[cfg.tiers.length - 1];
+  const td = cfg.tiers[tier - 1];
   return {
     id: `vex_${cfg.visual}_t${tier}`,
     name: td.name,
     tier,
     oppositeElement: cfg.oppositeElement,
     visual: cfg.visual,
-    signatureAttack: cfg.signatureAttack,
-    signatureName: td.signatureName || cfg.signatureName,
+    signatureName: cfg.signatureName,
     body: cfg.palette.body,
     shade: cfg.palette.shade,
     hi: cfg.palette.hi,
@@ -833,11 +832,6 @@ export function getVexRoadmap(pipoEvoId, stageIndex = 0) {
   const cfg = VEX_OPPOSITE_PATHS[pipo.branch] || VEX_OPPOSITE_PATHS.base;
   const activeTier = getVexTierForContext(pipo.tier, stageIndex);
   return {
-    pipoBranch: pipo.branch,
-    oppositeElement: cfg.oppositeElement,
-    visual: cfg.visual,
-    signatureName: cfg.signatureName,
-    activeTier,
     tiers: cfg.tiers.map((t, idx) => ({
       tier: idx + 1,
       name: t.name,

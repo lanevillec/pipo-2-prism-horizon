@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { CONST } from '../constants.js';
-import { hintText } from '../hints.js';
 import { FxLayer } from '../pixel/fx.js';
 import { PPU, computeInternalSize, applyOblique, aimCamera, snapTarget, screenY } from '../pixel/view.js';
 import {
@@ -190,9 +189,7 @@ export class Game {
       return;
     }
     if (code === 'KeyM') {
-      const m = this.audio.toggleMute();
-      this.ui.el.btnMute.textContent = m ? 'SFX: OFF' : 'SFX: ON';
-      this.ui.el.btnToggleMutePause.textContent = hintText(m ? 'Audio: OFF [M]' : 'Audio: ON [M]');
+      this.ui.toggleMute();
       return;
     }
     if (this.mode === 'title' || this.mode === 'victory') return;

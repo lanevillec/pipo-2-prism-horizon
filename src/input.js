@@ -1,8 +1,21 @@
 // Unified Desktop Keyboard + 3D Mobile Virtual Thumbstick & Multi-Touch Input
+
+// Which keys press which action button
+const KEY_ACTIONS = {
+  Space: 'jump',
+  KeyJ: 'pulse',
+  KeyZ: 'pulse',
+  KeyK: 'power',
+  KeyX: 'power',
+  ShiftLeft: 'power',
+  ShiftRight: 'power',
+  KeyL: 'apex',
+  KeyC: 'apex',
+};
+
 export class InputManager {
   constructor() {
     this.keys = {};
-    this.justPressed = {};
     this.actionHeld = { jump: false, pulse: false, power: false, apex: false };
     this.actionJustPressed = { jump: false, pulse: false, power: false, apex: false };
 
@@ -28,7 +41,6 @@ export class InputManager {
       const wasDown = !!this.keys[e.code];
       this.keys[e.code] = true;
       if (!wasDown) {
-        this.justPressed[e.code] = true;
         this._syncKeyToAction(e.code, true);
         if (this.onGlobalKey) this.onGlobalKey(e.code);
       }
@@ -43,18 +55,7 @@ export class InputManager {
   }
 
   _syncKeyToAction(code, isDown) {
-    const map = {
-      Space: 'jump',
-      KeyJ: 'pulse',
-      KeyZ: 'pulse',
-      KeyK: 'power',
-      KeyX: 'power',
-      ShiftLeft: 'power',
-      ShiftRight: 'power',
-      KeyL: 'apex',
-      KeyC: 'apex',
-    };
-    const act = map[code];
+    const act = KEY_ACTIONS[code];
     if (!act) return;
     if (isDown) {
       this.actionJustPressed[act] = true;
@@ -65,22 +66,9 @@ export class InputManager {
   }
 
   _recomputeActionHeld(act) {
-    const k = this.keys;
-    let held = false;
-    if (act === 'jump') held = !!k.Space;
-    else if (act === 'pulse') held = !!(k.KeyJ || k.KeyZ);
-    else if (act === 'power') held = !!(k.KeyK || k.KeyX || k.ShiftLeft || k.ShiftRight);
-    else if (act === 'apex') held = !!(k.KeyL || k.KeyC);
-
-    if (!held) {
-      for (const entry of this.activeActionPointers.values()) {
-        if (entry.action === act) {
-          held = true;
-          break;
-        }
-      }
-    }
-    this.actionHeld[act] = held;
+    // Held while any of its keys is down or a finger is on its button
+    this.actionHeld[act] = Object.keys(KEY_ACTIONS).some((code) => KEY_ACTIONS[code] === act && this.keys[code])
+      || [...this.activeActionPointers.values()].some((entry) => entry.action === act);
   }
 
   bindTouchControls(joyZone, joyBase, joyKnob, actionButtons) {
@@ -216,7 +204,6 @@ export class InputManager {
   }
 
   endFrame() {
-    this.justPressed = {};
     this.actionJustPressed.jump = false;
     this.actionJustPressed.pulse = false;
     this.actionJustPressed.power = false;
@@ -225,7 +212,6 @@ export class InputManager {
 
   clearAll() {
     for (const k of Object.keys(this.keys)) this.keys[k] = false;
-    this.justPressed = {};
     this.joyX = 0;
     this.joyZ = 0;
     this.joyPointerId = null;
