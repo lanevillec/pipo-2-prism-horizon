@@ -3,11 +3,16 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Pipo 2: Prism Horizon - A full 3D stylized platformer, puzzle, and branching-evolution adventure for desktop and mobile.",
+  "description": "Pipo 2: Prism Horizon - a pixel-diorama platformer with branching evolutions, for phones, tablets and desktop.",
   "scripts": {
     "dev": "vite --host",
+    "dev:test": "vite --host 127.0.0.1 --port 4175 --strictPort",
     "build": "vite build && node scripts/stamp-sw.mjs",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "check": "node scripts/check-code.mjs && node scripts/check-data.mjs",
+    "check:code": "node scripts/check-code.mjs",
+    "check:data": "node scripts/check-data.mjs",
+    "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
     "three": "^0.174.0"

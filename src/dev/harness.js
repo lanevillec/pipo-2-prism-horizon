@@ -5,6 +5,7 @@
 //   http://127.0.0.1:4175/?dev=courses           every air course reaches its crown
 //   http://127.0.0.1:4175/?dev=gates             open ground past every gate
 //   http://127.0.0.1:4175/?dev=audio             every track's level, balance and clipping
+//   http://127.0.0.1:4175/?dev=perf              time per frame in every stage
 //   http://127.0.0.1:4175/?dev=quick             gates, courses and audio in one go
 // Fingerprints, for proving a refactor changed nothing: run with &save=1 before the change to
 // record them, and without it afterwards to compare.
@@ -126,6 +127,15 @@ const CHECKS = {
     await CHECKS.trace(game, q);
     await CHECKS.powers(game, q);
     await CHECKS.pixels(game, q);
+  },
+  // How long a frame takes in each stage: the game logic alone, then with drawing. On a desktop
+  // both should be far under the 16.7 ms a 60 Hz frame allows; a phone is several times slower.
+  async perf(game, q) {
+    const { timeStage } = await import('./trace.js');
+    for (const i of stageList(q.get('stages'))) {
+      const r = timeStage(game, i);
+      row(`perf ${tag(i)}`, r.updateMs < 2 && r.frameMs < 6, `logic ${r.updateMs} ms, whole frame ${r.frameMs} ms, ${r.blocks} blocks, ${r.props} pieces, ${r.drawCalls} draw calls`, r);
+    }
   },
   async quick(game, q) {
     await CHECKS.gates(game, q);

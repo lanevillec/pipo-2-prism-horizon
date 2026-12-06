@@ -13,6 +13,8 @@ const GRID = 32; // the icon is authored on a 32x32 pixel grid and scaled up wit
 function makeSurface(size) {
   const data = new Float64Array(size * size * 3);
   let alpha = 1;
+  let clip = null; // a mask of the pixels drawing is limited to, or null for everywhere
+  let path = [];
   const stack = [];
   const parse = (c) => {
     const h = c.replace('#', '');
@@ -26,13 +28,28 @@ function makeSurface(size) {
     lineWidth: 1,
     get globalAlpha() { return alpha; },
     set globalAlpha(v) { alpha = v; },
-    save() { stack.push(alpha); },
-    restore() { if (stack.length) alpha = stack.pop(); },
+    save() { stack.push({ alpha, clip }); },
+    restore() { if (stack.length) ({ alpha, clip } = stack.pop()); },
+    // Clipping, for the marks a form wears on its body: the path is only ever a set of rectangles
+    beginPath() { path = []; },
+    rect(x, y, w, h) { path.push([x, y, w, h]); },
+    clip() {
+      const mask = new Uint8Array(size * size);
+      for (const [x, y, w, h] of path) {
+        for (let yy = Math.max(0, y); yy < Math.min(size, y + h); yy++) {
+          for (let xx = Math.max(0, x); xx < Math.min(size, x + w); xx++) {
+            if (!clip || clip[yy * size + xx]) mask[yy * size + xx] = 1;
+          }
+        }
+      }
+      clip = mask;
+    },
     fillRect(x, y, w, h) {
       const [r, g, b, a0] = parse(this.fillStyle);
       const a = a0 * alpha;
       for (let yy = Math.max(0, y); yy < Math.min(size, y + h); yy++) {
         for (let xx = Math.max(0, x); xx < Math.min(size, x + w); xx++) {
+          if (clip && !clip[yy * size + xx]) continue;
           const i = (yy * size + xx) * 3;
           data[i] = data[i] * (1 - a) + r * a;
           data[i + 1] = data[i + 1] * (1 - a) + g * a;
@@ -40,7 +57,7 @@ function makeSurface(size) {
         }
       }
     },
-    clearRect() {}, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+    clearRect() {}, strokeRect() {}, moveTo() {}, lineTo() {}, stroke() {},
   };
   return { ctx, data };
 }

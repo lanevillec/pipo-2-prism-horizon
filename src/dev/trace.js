@@ -170,6 +170,45 @@ export function tracePowers(game, stage = 1) {
   return out;
 }
 
+/** Times one stage: milliseconds per frame for the game logic alone, and for logic plus drawing. */
+export function timeStage(game, index) {
+  const g = game;
+  quiet(g);
+  const realRandom = Math.random;
+  Math.random = seeded(300 + index);
+  try {
+    g.progress = g._createFreshProgress();
+    g.time = 0;
+    g._rebuildPlayerRig();
+    g.loadStage(index, false);
+    const p = g.player;
+    const run = (frames) => {
+      const t0 = performance.now();
+      for (let f = 0; f < frames; f++) {
+        g.mode = 'playing';
+        g.hitStop = 0;
+        p.hp = g.getMaxHp();
+        g.input.joyX = f % 90 < 60 ? 1 : -1;
+        if (f % 40 === 0) { g.input.actionJustPressed.jump = true; g.input.actionHeld.jump = true; }
+        if (f % 55 === 0) g.input.actionJustPressed.pulse = true;
+        g.update(1 / 60);
+      }
+      return (performance.now() - t0) / frames;
+    };
+    run(60);
+    const updateMs = run(600);
+    delete g._renderFrame;
+    run(20);
+    const frameMs = run(240);
+    const drawCalls = g.renderer.info.render.calls;
+    g._renderFrame = () => {};
+    g.input.clearAll();
+    return { updateMs: +updateMs.toFixed(3), frameMs: +frameMs.toFixed(3), blocks: g.blocks.length, props: g.props.length, drawCalls };
+  } finally {
+    Math.random = realRandom;
+  }
+}
+
 /**
  * One fingerprint per stage of what is drawn: the stage is loaded, played for a moment at three
  * places, and the rendered pixels (world and backdrop) are folded into a number. Catches changes
