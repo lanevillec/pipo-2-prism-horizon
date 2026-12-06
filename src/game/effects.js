@@ -1,5 +1,5 @@
 // Shots, strikes, particles, shockwaves, popups and screen flashes: spawning them and moving them each frame.
-// These are methods of Game3D (see game3d.js): `this` is the game.
+// These are methods of Game (see game.js): `this` is the game.
 import * as THREE from 'three';
 import { CONST } from '../constants.js';
 import { hintText } from '../hints.js';

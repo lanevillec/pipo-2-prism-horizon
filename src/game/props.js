@@ -375,7 +375,7 @@ export const PROPS = {
   },
 };
 
-// These are methods of Game3D (see game3d.js): `this` is the game.
+// These are methods of Game (see game.js): `this` is the game.
 export const propsMethods = {
   resetCrates() {
     for (const c of this.crates) {

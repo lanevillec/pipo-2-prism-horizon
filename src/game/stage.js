@@ -1,21 +1,18 @@
 // Building a stage from its level data (blocks, entities, scenery, the title diorama) and moving its blocks each frame.
-// These are methods of Game3D (see game3d.js): `this` is the game.
+// These are methods of Game (see game.js): `this` is the game.
 import { CONST } from '../constants.js';
 import { LEVELS } from '../levels/index.js';
 import { disposeGroup } from '../gpuPool.js';
-import { Boss3D } from './boss3d.js';
+import { Boss } from './boss.js';
 import { getStageIntroDialogue } from '../story.js';
 import { PPU } from '../pixel/view.js';
-import { artKeyFor } from '../pixel/palette.js';
 import {
   buildEnemySprite, buildPropSprite, createPixelShadow, buildBridgeGhost, releaseSharedSprites,
 } from '../pixel/sprites.js';
 import { buildPixelBlock, buildPixelCrate, buildWater } from '../pixel/blocks.js';
 import { scatterIslandDecor, buildLandmark } from '../pixel/decor.js';
 
-// Realms whose islands stand in water. The others float over open sky.
-const WATER_REALMS = new Set(['sunpetal', 'sunken', 'glacier', 'moonbloom']);
-const SEA_Y = -1.5;
+const SEA_Y = -1.5; // the water's surface, in the realms that stand in water
 
 // Health of the tougher and frailer enemies before stage scaling; the rest have 5
 const ENEMY_HP = { beetle: 10, popper: 6, golem_mini: 12, crystal_crab: 7, wisp_foe: 3 };
@@ -45,12 +42,11 @@ export const stageMethods = {
     this.animatedScenery = [];
   },
 
-  /** Picks the realm's art set and, in water realms, floods the space between the islands. */
-  _applyBiomeAtmosphere(biomeKey, stageBlocks = []) {
-    this.currentBiomeKey = biomeKey;
-    this.artKey = artKeyFor(biomeKey);
+  /** Sets the realm the world is drawn in and, in a water realm, floods the space between the islands. */
+  _enterRealm(realm, stageBlocks) {
+    this.realm = realm;
     this._bgKey = null;
-    this.seaY = WATER_REALMS.has(biomeKey) ? SEA_Y : null;
+    this.seaY = CONST.REALMS[realm].water ? SEA_Y : null;
 
     let minX = -8;
     let maxX = 8;
@@ -64,7 +60,7 @@ export const stageMethods = {
     this.horizonZ = Math.min(-12, minZ - 4);
 
     if (this.seaY != null) {
-      this.water = buildWater(this.artKey, minX - 44, maxX + 44, this.seaY, this.horizonZ, 30);
+      this.water = buildWater(this.realm, minX - 44, maxX + 44, this.seaY, this.horizonZ, 30);
       if (this.water) {
         this.worldGroup.add(this.water.mesh);
         this.horizonZ = this.water.farZ;
@@ -77,7 +73,7 @@ export const stageMethods = {
       this._addArch(cfg);
       return;
     }
-    const lm = buildLandmark(cfg, this.artKey, this.seaY);
+    const lm = buildLandmark(cfg, this.realm, this.seaY);
     if (!lm) return;
     this.worldGroup.add(lm.object);
     if (lm.update) this.animatedScenery.push(lm);
@@ -106,7 +102,7 @@ export const stageMethods = {
   _buildTitleDiorama() {
     this._clearWorld();
     const island = { x: 0, y: -1.3, z: 0, w: 12, h: 2.6, d: 8, kind: 'island' };
-    this._applyBiomeAtmosphere('sunpetal', [island]);
+    this._enterRealm('sunpetal', [island]);
     this._addBlock(island);
 
     const marks = [
@@ -127,7 +123,7 @@ export const stageMethods = {
       m.position.set(x, y, z);
       this.worldGroup.add(m);
     }
-    scatterIslandDecor(this.worldGroup, island, this.artKey, [
+    scatterIslandDecor(this.worldGroup, island, this.realm, [
       ...marks,
       ...props.map(([, x, , z]) => ({ x, z })),
       { x: 0.4, z: -1.4 },
@@ -171,8 +167,7 @@ export const stageMethods = {
     this.voidY = lvl.voidY ?? -10;
 
     this._clearWorld();
-    const biome = CONST.BIOMES[lvl.biome] || CONST.BIOMES.sunpetal;
-    this._applyBiomeAtmosphere(lvl.biome, lvl.blocks);
+    this._enterRealm(lvl.realm, lvl.blocks);
 
     // Falling into the water (or off a sky island) costs a heart and puts Pipo back on the ledge
     this.killY = this.seaY != null ? this.seaY - 0.45 : this.voidY;
@@ -183,8 +178,8 @@ export const stageMethods = {
 
     // Hand-placed landmarks, plus a few butterflies in the gentler realms
     const landmarks = (lvl.landmarks || []).slice();
-    if (lvl.biome === 'sunpetal' || lvl.biome === 'moonbloom' || lvl.biome === 'nimbus') {
-      const cols = lvl.biome === 'moonbloom' ? ['#5effc8', '#ff8cd9'] : ['#ffe55c', '#ff9ce6', '#78f5ff'];
+    if (lvl.realm === 'sunpetal' || lvl.realm === 'moonbloom' || lvl.realm === 'nimbus') {
+      const cols = lvl.realm === 'moonbloom' ? ['#5effc8', '#ff8cd9'] : ['#ffe55c', '#ff9ce6', '#78f5ff'];
       for (let i = 0; i < 4; i++) {
         landmarks.push({
           kind: 'butterfly',
@@ -199,7 +194,7 @@ export const stageMethods = {
 
     // Dress the island tops, keeping clear of anything the player interacts with
     const avoid = [...lvl.entities, ...landmarks, { x: lvl.spawn[0], z: lvl.spawn[2] }];
-    for (const bCfg of lvl.blocks) if (!bCfg.route) scatterIslandDecor(this.worldGroup, bCfg, this.artKey, avoid);
+    for (const bCfg of lvl.blocks) if (!bCfg.route) scatterIslandDecor(this.worldGroup, bCfg, this.realm, avoid);
 
     // Build entities
     this.channels = { a: false, b: false };
@@ -290,7 +285,7 @@ export const stageMethods = {
 
     // Build Boss if present
     if (lvl.boss) {
-      this.boss = new Boss3D(lvl.boss, this.progress.evoId, this.stageIndex, this.isHeroic());
+      this.boss = new Boss(lvl.boss, this.progress.evoId, this.stageIndex, this.isHeroic());
       this.boss.addToScene(this.scene);
     }
 
@@ -305,7 +300,7 @@ export const stageMethods = {
     this.mode = 'playing';
     this.ui.showPlaying();
     this.ui.updateHud();
-    this.audio.playMusic(biome.music);
+    this.audio.playMusic(CONST.REALMS[lvl.realm].music);
     this.saveGame();
 
     // Trigger Story Intro if first time in this Area/Boss stage!
@@ -334,7 +329,7 @@ export const stageMethods = {
 
   _addBlock(cfg) {
     const { x, y, z } = cfg;
-    const group = buildPixelBlock(cfg, this.artKey, this.seaY);
+    const group = buildPixelBlock(cfg, this.realm, this.seaY);
     group.position.set(x, y, z);
     this.worldGroup.add(group);
 

@@ -3,7 +3,7 @@ import { isl, plat, mov, gateBarrier, dewLine } from './builders.js';
 
 export const REALM_3 = [
   {
-    id: 6, area: 3, name: '3-1: Shimmering Drift', biome: 'glacier',
+    id: 6, name: '3-1: Shimmering Drift', realm: 'glacier',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Keep your footing on slippery Glacier Ice! Lock the Frost Plate with a Rune Crate and hit the Glacier Switch!',
     blocks: [
@@ -52,7 +52,7 @@ export const REALM_3 = [
   },
 
   {
-    id: 7, area: 3, name: '3-2: Prism Bridge', biome: 'glacier',
+    id: 7, name: '3-2: Prism Bridge', realm: 'glacier',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Cross crumbling glacier spans and moving crystal lifts to claim 2 Glacier Relics!',
     blocks: [
@@ -91,7 +91,7 @@ export const REALM_3 = [
   },
 
   {
-    id: 8, area: 3, name: '3-3: Geode Amphitheater', biome: 'glacier',
+    id: 8, name: '3-3: Geode Amphitheater', realm: 'glacier',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Skate into the Geode Amphitheater and out-dance King Clack, Prism Shell Sovereign!',
     blocks: [

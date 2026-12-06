@@ -3,7 +3,7 @@ import { isl, plat, mov, gateBarrier, dewLine } from './builders.js';
 
 export const REALM_5 = [
   {
-    id: 12, area: 5, name: '5-1: Lantern Boughs', biome: 'moonbloom',
+    id: 12, name: '5-1: Lantern Boughs', realm: 'moonbloom',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Bounce along glowing twilight toadstools, lock the Moonbloom Plate, and strike the Canopy Switch!',
     blocks: [
@@ -47,7 +47,7 @@ export const REALM_5 = [
   },
 
   {
-    id: 13, area: 5, name: '5-2: Starpetal Spire', biome: 'moonbloom',
+    id: 13, name: '5-2: Starpetal Spire', realm: 'moonbloom',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Climb the spiral Starpetal terraces and unlock the Canopy Seal with 2 Relics!',
     blocks: [
@@ -83,7 +83,7 @@ export const REALM_5 = [
   },
 
   {
-    id: 14, area: 5, name: '5-3: Lumina Pavilion', biome: 'moonbloom',
+    id: 14, name: '5-3: Lumina Pavilion', realm: 'moonbloom',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Dance with Empress Lumina, Starwing Sovereign, to open the path to Prism Citadel!',
     blocks: [

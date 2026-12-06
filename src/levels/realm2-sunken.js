@@ -6,7 +6,7 @@ import { isl, plat, wall, gateBarrier, dewLine } from './builders.js';
 
 export const REALM_2 = [
   {
-    id: 3, area: 2, name: '2-1: Aqueduct Walk', biome: 'sunken',
+    id: 3, name: '2-1: Aqueduct Walk', realm: 'sunken',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Geysers throw you skyward! Ride one up to the old Aqueduct, run its crumbling spans, and strike the Conduit with [J] Pulse!',
     blocks: [
@@ -76,7 +76,7 @@ export const REALM_2 = [
   },
 
   {
-    id: 4, area: 2, name: '2-2: Vault of Echoes', biome: 'sunken',
+    id: 4, name: '2-2: Vault of Echoes', realm: 'sunken',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Two Horizon Relics unseal the vault: one up a geyser, one behind a cracked wall. Then climb the Geyser Stair to the switch!',
     blocks: [
@@ -135,7 +135,7 @@ export const REALM_2 = [
   },
 
   {
-    id: 5, area: 2, name: '2-3: Obelisk Courtyard', biome: 'sunken',
+    id: 5, name: '2-3: Obelisk Courtyard', realm: 'sunken',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'One last geyser, one last crumbling span: opposite-element Vex is waiting in the Obelisk Courtyard for Rival Clash I!',
     blocks: [

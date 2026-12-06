@@ -1,5 +1,5 @@
 import { px } from './pixelArt.js';
-import { ART_BIOMES, ditherGradient, mixHex } from './palette.js';
+import { REALM_ART, ditherGradient, mixHex } from './palette.js';
 
 // Backdrop for realms whose islands stand in water. The 3D water plane ends at a horizon line
 // part-way up the screen; the sky, sun, clouds and parallax hills are painted to sit on it.
@@ -23,8 +23,8 @@ const SKY_DRIFT = 0.25;
 const SKY_SPAN = 112;
 let skyCache = null;
 
-function drawSkyCached(ctx, b, W, horizon, artKey) {
-  const key = `${artKey}|${W}`;
+function drawSkyCached(ctx, b, W, horizon, realm) {
+  const key = `${realm}|${W}`;
   if (!skyCache || skyCache.key !== key) {
     const canvas = (skyCache && skyCache.canvas) || document.createElement('canvas');
     const stops = b.sky || [[0, b.skyTop], [0.5, b.skyMid], [1, b.skyBot]];
@@ -56,7 +56,7 @@ function drawClouds(ctx, camX, time, W, drift, col, colHi) {
   }
 }
 
-function meadow(ctx, b, camX, time, W, horizon, drift) {
+function sunpetal(ctx, b, camX, time, W, horizon, drift) {
   // Sun
   const sx = Math.round(W * 0.8 - Math.max(-12, Math.min(48, camX * 0.02)));
   const sy = 26 + drift;
@@ -144,7 +144,7 @@ function peak(ctx, cx, base, half, h, col, cap) {
 }
 
 // Sunken Ruins at dusk: a broken aqueduct on the far shore, toppled colonnades nearer in
-function ruins(ctx, b, camX, time, W, horizon, drift) {
+function sunken(ctx, b, camX, time, W, horizon, drift) {
   stars(ctx, W, horizon, time, drift, '#c8bfe0', 18);
   const sx = Math.round(W * 0.76 - sway(camX));
   const sy = 30 + drift;
@@ -327,7 +327,7 @@ function moonbloom(ctx, b, camX, time, W, horizon, drift) {
   px(ctx, 0, horizon - 2, W, 2, '#ff70c822');
 }
 
-const PAINTERS = { meadow, ruins, caverns: glacier, starbloom: moonbloom };
+const PAINTERS = { sunpetal, sunken, glacier, moonbloom };
 
 // ------------------------------------------------------------------- realms with no water
 // These fill the whole view: the islands float in open sky, so there is no horizon to stand on.
@@ -454,7 +454,7 @@ function citadel(ctx, b, camX, time, W, H) {
 const PRISM = ['#ff5a2e', '#ffe14d', '#7dffd8', '#2f9bff', '#c57dff'];
 
 // The Prism Horizon: shafts of prism light, drifting shards, the eclipse overhead
-function sanctum(ctx, b, camX, time, W, H) {
+function summit(ctx, b, camX, time, W, H) {
   drawBands(ctx, `sanctum|${W}|${H}`, W, H, [
     [0, '#07040f'], [0.3, '#150a26'], [0.55, '#2c1242'], [0.75, '#571a4c'], [0.9, '#8a2c50'],
   ]);
@@ -496,22 +496,22 @@ function sanctum(ctx, b, camX, time, W, H) {
   cloudBank(ctx, camX, time, W, H, Math.round(H * 0.94), 92, 0.18, '#140821', '#ffe07d', 30);
 }
 
-const OPEN_PAINTERS = { sky: nimbus, citadel, sanctum };
+const OPEN_PAINTERS = { nimbus, citadel, summit };
 
 /** Full-view backdrop for a realm with no water. */
-export function drawOpenBackdrop(ctx, artKey, camX, time, W, H) {
-  OPEN_PAINTERS[artKey](ctx, ART_BIOMES[artKey], camX, time, W, H);
+export function drawOpenBackdrop(ctx, realm, camX, time, W, H) {
+  OPEN_PAINTERS[realm](ctx, REALM_ART[realm], camX, time, W, H);
 }
 
 /** Backdrop for a realm that stands in water: sky and far shore down to the horizon row. */
 
-export function drawHorizonBackdrop(ctx, artKey, camX, time, W, H, horizon) {
-  const b = ART_BIOMES[artKey] || ART_BIOMES.meadow;
+export function drawHorizonBackdrop(ctx, realm, camX, time, W, H, horizon) {
+  const b = REALM_ART[realm];
   const hz = Math.max(0, Math.min(H, horizon));
   if (hz > 0) {
-    drawSkyCached(ctx, b, W, hz, artKey);
+    drawSkyCached(ctx, b, W, hz, realm);
     const drift = Math.round((hz - H * 0.36) * SKY_DRIFT);
-    PAINTERS[artKey](ctx, b, camX, time, W, hz, drift);
+    PAINTERS[realm](ctx, b, camX, time, W, hz, drift);
   }
   // Anything below the horizon is covered by the water plane; fill it so no gap can ever show
   if (b.water && hz < H) px(ctx, 0, hz, W, H - hz, b.water.deep);

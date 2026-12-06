@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PPU } from './view.js';
 import { px } from './pixelArt.js';
-import { ART_BIOMES, shade, hash2 } from './palette.js';
+import { REALM_ART, shade, hash2 } from './palette.js';
 import { sharedSprite, uprightGeo, wrapSnapped, makeCanvasTex, spriteMaterial } from './sprites.js';
 
 // Scenery sprites. All of it is non-colliding dressing: tall pieces go along the back edge of an
@@ -348,9 +348,9 @@ function drawBellflower(ctx, v) {
   px(ctx, 4, 5, 1, 1, '#ffffff');
 }
 
-function decorPalette(artKey) {
-  const b = ART_BIOMES[artKey];
-  if (artKey === 'meadow') {
+function decorPalette(realm) {
+  const b = REALM_ART[realm];
+  if (realm === 'sunpetal') {
     return { out: '#0d2b2e', leafD: '#1f6b5a', leaf: '#2d8a68', leafHi: '#49c469', trunk: '#69513f', trunkD: '#33241b', blossom: '#ff96c5' };
   }
   return {
@@ -392,21 +392,21 @@ const DECOR = {
 
 // What grows where: [tall pieces for the back edge, small pieces for anywhere]
 const DECOR_SETS = {
-  meadow: { tall: ['tree', 'pine', 'tree', 'bush'], small: ['flowers', 'tuft', 'flowers', 'tuft', 'bush'] },
-  ruins: { tall: ['pillar', 'brokenArch', 'pillar', 'bush'], small: ['tuft', 'flowers', 'rubble', 'tuft', 'flowers', 'tuft', 'urn'] },
-  caverns: { tall: ['iceSpire', 'snowPine', 'iceSpire', 'snowPine'], small: ['snowdrift', 'frostBud', 'snowdrift', 'tuft'] },
-  sky: { tall: ['pillar', 'tree', 'banner', 'bush'], small: ['flowers', 'tuft', 'cloudPuff', 'flowers'] },
-  starbloom: { tall: ['glowshroom', 'tree', 'lanternPost', 'glowshroom'], small: ['glowshroom', 'flowers', 'tuft', 'bellflower'] },
+  sunpetal: { tall: ['tree', 'pine', 'tree', 'bush'], small: ['flowers', 'tuft', 'flowers', 'tuft', 'bush'] },
+  sunken: { tall: ['pillar', 'brokenArch', 'pillar', 'bush'], small: ['tuft', 'flowers', 'rubble', 'tuft', 'flowers', 'tuft', 'urn'] },
+  glacier: { tall: ['iceSpire', 'snowPine', 'iceSpire', 'snowPine'], small: ['snowdrift', 'frostBud', 'snowdrift', 'tuft'] },
+  nimbus: { tall: ['pillar', 'tree', 'banner', 'bush'], small: ['flowers', 'tuft', 'cloudPuff', 'flowers'] },
+  moonbloom: { tall: ['glowshroom', 'tree', 'lanternPost', 'glowshroom'], small: ['glowshroom', 'flowers', 'tuft', 'bellflower'] },
   citadel: { tall: ['pillar', 'brazier', 'banner', 'brazier'], small: ['cinder', 'crack', 'cinder', 'rubble'] },
-  sanctum: { tall: ['pillar', 'prismSpire', 'brazier'], small: ['rune', 'rune', 'cinder'] },
+  summit: { tall: ['pillar', 'prismSpire', 'brazier'], small: ['rune', 'rune', 'cinder'] },
 };
 
-function buildDecor(kind, artKey, variant = 0) {
+function buildDecor(kind, realm, variant = 0) {
   const spec = DECOR[kind];
   if (!spec) return null;
   const v = variant % spec.variants;
-  const P = decorPalette(artKey);
-  const s = sharedSprite(`decor|${kind}|${artKey}|${v}`, spec.w, spec.h, (ctx, time) => spec.draw(ctx, v, P, time || 0), !!spec.animated);
+  const P = decorPalette(realm);
+  const s = sharedSprite(`decor|${kind}|${realm}|${v}`, spec.w, spec.h, (ctx, time) => spec.draw(ctx, v, P, time || 0), !!spec.animated);
   return wrapSnapped(new THREE.Mesh(uprightGeo(spec.w, spec.h, spec.ax, spec.ay), s.mat));
 }
 
@@ -414,13 +414,13 @@ function buildDecor(kind, artKey, variant = 0) {
  * Dresses the top of an island: a few tall pieces along the back edge, small ones scattered.
  * `avoid` is a list of {x, z} points (props, enemies, landmarks) to keep clear of.
  */
-export function scatterIslandDecor(parent, blk, artKey, avoid = []) {
+export function scatterIslandDecor(parent, blk, realm, avoid = []) {
   if ((blk.kind !== 'island' && blk.kind !== 'ice') || blk.w < 4 || blk.d < 4) return;
-  const set = DECOR_SETS[artKey] || DECOR_SETS.meadow;
+  const set = DECOR_SETS[realm];
   const top = blk.y + blk.h / 2;
   const clear = (x, z, r) => avoid.every((a) => Math.hypot(a.x - x, a.z - z) > r);
   const place = (kind, x, z, i) => {
-    const m = buildDecor(kind, artKey, i);
+    const m = buildDecor(kind, realm, i);
     if (!m) return;
     m.position.set(x, top, z);
     parent.add(m);
@@ -450,7 +450,7 @@ export function scatterIslandDecor(parent, blk, artKey, avoid = []) {
  * Hand-placed landmarks from the level data. Returns { object, update? } or null for kinds
  * that have no pixel version yet.
  */
-export function buildLandmark(cfg, artKey, seaY) {
+export function buildLandmark(cfg, realm, seaY) {
   if (cfg.kind === 'signpost') {
     const s = sharedSprite('decor|signpost', 18, 20, (ctx) => drawSignpost(ctx), false);
     const object = wrapSnapped(new THREE.Mesh(uprightGeo(18, 20, 9, 20), s.mat));

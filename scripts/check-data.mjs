@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LEVELS, AREAS, GATE_PORCH, gateLedges } from '../src/levels/index.js';
+import { LEVELS, GATE_PORCH, gateLedges } from '../src/levels/index.js';
 import { PROPS } from '../src/game/props.js';
 import { CONST } from '../src/constants.js';
 import { EVOLUTIONS, TIER_PERKS, UPGRADES, getVexForm } from '../src/evolutions.js';
@@ -27,8 +27,7 @@ LEVELS.forEach((lvl, i) => {
   const count = (type) => lvl.entities.filter((e) => e.type === type).length;
   const kind = (k) => lvl.blocks.filter((b) => b.kind === k).length;
   if (lvl.id !== i) bad(`${tag}: id ${lvl.id} is not its place in the list (${i})`);
-  if (!CONST.BIOMES[lvl.biome]) bad(`${tag}: unknown biome '${lvl.biome}'`);
-  if (!AREAS.some((a) => a.id === lvl.area)) bad(`${tag}: unknown area ${lvl.area}`);
+  if (!CONST.REALMS[lvl.realm]) bad(`${tag}: unknown realm '${lvl.realm}'`);
   for (const e of lvl.entities) if (!ENTITY_TYPES.has(e.type)) bad(`${tag}: entity type '${e.type}' has no entry in src/game/props.js`);
   for (const b of lvl.blocks) if (!BLOCK_KINDS.has(b.kind)) bad(`${tag}: unknown block kind '${b.kind}'`);
   for (const e of lvl.entities) if (![e.x, e.y, e.z].every(Number.isFinite)) bad(`${tag}: a ${e.type} has no proper position`);
@@ -43,7 +42,7 @@ LEVELS.forEach((lvl, i) => {
   for (const r of gateLedges(lvl)) {
     if (r.porch < GATE_PORCH - 0.05) bad(`${tag}: only ${r.porch.toFixed(2)} of open ground past the ${r.gate.kind} at x ${r.gate.x.toFixed(1)} (needs ${GATE_PORCH})`);
   }
-  rows.push(`${tag} ${lvl.name.slice(5).padEnd(24)} ${lvl.biome.padEnd(9)} blocks ${String(lvl.blocks.length).padStart(2)}  shards ${count('shard')}  relics ${count('relic')}  crates ${count('crate')}`
+  rows.push(`${tag} ${lvl.name.slice(5).padEnd(24)} ${lvl.realm.padEnd(9)} blocks ${String(lvl.blocks.length).padStart(2)}  shards ${count('shard')}  relics ${count('relic')}  crates ${count('crate')}`
     + `  gates ${gates.size}  enemies ${String(count('enemy')).padStart(2)}  moving ${kind('moving')}  crumble ${kind('crumble')}${lvl.course ? '  air course' : ''}${lvl.boss ? `  boss ${lvl.boss.kind}` : ''}`);
 });
 
@@ -91,7 +90,7 @@ for (const [name, raw] of Object.entries(SOUNDTRACKS)) {
     if (song[pat].length % per) bad(`song '${name}': ${pat} is ${song[pat].length} long, not a whole number of bars (${per} a bar)`);
   }
 }
-for (const [key, biome] of Object.entries(CONST.BIOMES)) if (!SOUNDTRACKS[biome.music]) bad(`biome '${key}' plays an unknown song '${biome.music}'`);
+for (const [key, realm] of Object.entries(CONST.REALMS)) if (!SOUNDTRACKS[realm.music]) bad(`realm '${key}' plays an unknown song '${realm.music}'`);
 
 let source = '';
 (function walk(dir) {

@@ -3,7 +3,7 @@ import { isl, plat, mov, gateBarrier, dewLine } from './builders.js';
 
 export const REALM_6 = [
   {
-    id: 15, area: 6, name: '6-1: Obsidian Causeway', biome: 'citadel',
+    id: 15, name: '6-1: Obsidian Causeway', realm: 'citadel',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Brave the molten channels and fortified gates of Prism Citadel!',
     blocks: [
@@ -39,7 +39,7 @@ export const REALM_6 = [
   },
 
   {
-    id: 16, area: 6, name: '6-2: Horizon Ascent', biome: 'citadel',
+    id: 16, name: '6-2: Horizon Ascent', realm: 'citadel',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Ascend the final citadel gauntlet, unlock your Tier 5 Prism Apex form, and step into the Summit!',
     blocks: [
@@ -68,7 +68,7 @@ export const REALM_6 = [
   },
 
   {
-    id: 17, area: 6, name: '6-3: The Prism Horizon', biome: 'summit',
+    id: 17, name: '6-3: The Prism Horizon', realm: 'summit',
     spawn: [-9, 0.2, 0], voidY: -10,
     hint: 'FINAL SHOWDOWN! Dodge Vex’s opposite-element Signature Attacks & strike glowing Aether Pylons to stun Vex!',
     blocks: [

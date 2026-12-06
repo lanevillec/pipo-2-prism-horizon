@@ -1,5 +1,5 @@
 // The save file and everything read from it: stats, evolutions, upgrades, experience and energy.
-// These are methods of Game3D (see game3d.js): `this` is the game.
+// These are methods of Game (see game.js): `this` is the game.
 import { CONST } from '../constants.js';
 import { EVOLUTIONS, ELEMENTS, UPGRADES, xpForLevel } from '../evolutions.js';
 import { fxPalette } from '../pixel/fx.js';

@@ -3,7 +3,7 @@ import { isl, plat, wall, mov, gateBarrier, dewLine, dewArc } from './builders.j
 
 export const REALM_1 = [
   {
-    id: 0, area: 1, name: '1-1: Breeze Terrace', biome: 'sunpetal',
+    id: 0, name: '1-1: Breeze Terrace', realm: 'sunpetal',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Move, Jump [Space], and Pulse [J]! Push the Rune Crate onto the Plate ([R] resets crates) & unlock both Forest Gates!',
     blocks: [
@@ -73,7 +73,7 @@ export const REALM_1 = [
   },
 
   {
-    id: 1, area: 1, name: '1-2: Petal Stepping-Stones', biome: 'sunpetal',
+    id: 1, name: '1-2: Petal Stepping-Stones', realm: 'sunpetal',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Ride the Sky-Raft, hop the Bounce Bubbles, and gather 2 Horizon Relics to unseal the Sunpetal Gate!',
     blocks: [
@@ -126,7 +126,7 @@ export const REALM_1 = [
   },
 
   {
-    id: 2, area: 1, name: '1-3: Honeycrown Glade', biome: 'sunpetal',
+    id: 2, name: '1-3: Honeycrown Glade', realm: 'sunpetal',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Cross the Crumble Logs, unlock the Glade Gate, ride the Wheel, and face Queen Buzzy II in the Honeycrown Amphitheater!',
     blocks: [

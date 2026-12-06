@@ -1,6 +1,7 @@
 import { hintText } from './hints.js';
 import { EVOLUTIONS, ELEMENTS, UPGRADES, TIER_PERKS, getVexForm, getVexRoadmap, xpForLevel } from './evolutions.js';
-import { AREAS, LEVELS } from './levels/index.js';
+import { CONST } from './constants.js';
+import { LEVELS } from './levels/index.js';
 import { drawBlobAvatar, drawSpeakerPortrait, drawVictoryDuo } from './avatars.js';
 
 export class UIManager {
@@ -752,11 +753,10 @@ export class UIManager {
     for (const lvl of LEVELS) {
       const unlocked = lvl.id <= g.progress.maxUnlockedStage;
       const isCur = lvl.id === g.stageIndex;
-      const area = AREAS.find((a) => a.id === lvl.area);
       html += `
         <button class="ui-btn stage-btn ${isCur ? 'current-stage' : ''}" data-stage="${lvl.id}" ${unlocked ? '' : 'disabled style="opacity:0.42"'}>
           <span>${unlocked ? '★ ' : '🔒 '}${lvl.name}</span>
-          <small>${area?.name || ''}</small>
+          <small>${CONST.REALMS[lvl.realm].title}</small>
         </button>
       `;
     }

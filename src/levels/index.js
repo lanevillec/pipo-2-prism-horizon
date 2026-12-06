@@ -10,15 +10,6 @@ import { finishLevels } from './passes.js';
 
 export { GATE_PORCH, gateLedges } from './passes.js';
 
-export const AREAS = [
-  { id: 1, name: 'Area 1: Sunpetal Forest', biome: 'sunpetal', color: '#4ed978' },
-  { id: 2, name: 'Area 2: Sunken Temple Ruins', biome: 'sunken', color: '#ffd452' },
-  { id: 3, name: 'Area 3: Frostprism Glacier', biome: 'glacier', color: '#7be3ff' },
-  { id: 4, name: 'Area 4: Nimbus Archipelago', biome: 'nimbus', color: '#c57dff' },
-  { id: 5, name: 'Area 5: Moonbloom Canopy', biome: 'moonbloom', color: '#ff78cb' },
-  { id: 6, name: 'Area 6: Prism Citadel & Horizon', biome: 'citadel', color: '#ff6e8a' },
-];
-
 /** Every stage in play order; a stage's `id` is its index here. */
 export const LEVELS = finishLevels([
   ...REALM_1,

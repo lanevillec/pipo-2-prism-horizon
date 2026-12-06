@@ -131,7 +131,7 @@ const SIGNATURES = {
   },
 };
 
-export class Boss3D {
+export class Boss {
   constructor(cfg, evoId, stageIndex, isHeroic = false) {
     this.kind = cfg.kind; // queen_buzzy, king_clack, empress_lumina, vex_mid1, vex_mid2, vex_final
     this.isVex = cfg.kind.startsWith('vex');

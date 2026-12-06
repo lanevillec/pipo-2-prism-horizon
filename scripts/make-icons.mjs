@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { drawPipo } from '../src/pixel/pixelArt.js';
-import { ART_BIOMES } from '../src/pixel/palette.js';
+import { REALM_ART } from '../src/pixel/palette.js';
 
 const GRID = 32; // the icon is authored on a 32x32 pixel grid and scaled up without smoothing
 
@@ -66,7 +66,7 @@ const px = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h)
 
 function paintIcon() {
   const { ctx, data } = makeSurface(GRID);
-  const b = ART_BIOMES.meadow;
+  const b = REALM_ART.sunpetal;
 
   // Sky in the game's three bands (no dithered seams: at icon size they read as battlements)
   px(ctx, 0, 0, GRID, 9, b.skyTop);

@@ -284,7 +284,7 @@ const APEX_SKILLS = [
 const pick = (table, ab) => table.find((s) => ab[s.id]) || null;
 const text = (v, ab) => (typeof v === 'function' ? v(ab) : v);
 
-// These are methods of Game3D (see game3d.js): `this` is the game.
+// These are methods of Game (see game.js): `this` is the game.
 export const powersMethods = {
   /** The Power and Apex Skill of the current form, or null if it has none. */
   getPower() {

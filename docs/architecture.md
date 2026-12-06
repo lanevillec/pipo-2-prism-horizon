@@ -22,8 +22,8 @@ src/avatars.js        HUD portraits and the victory card
 src/gpuPool.js        shared materials, and disposal when a stage unloads
 src/style.css         the UI theme (colours and fonts are variables at the top)
 
-src/game/             the game itself: one class, Game3D, split by concern
-  game3d.js             construction, the frame loop, drawing, camera, menus and shortcuts
+src/game/             the game itself: one class, Game, split by concern
+  game.js             construction, the frame loop, drawing, camera, menus and shortcuts
   progress.js           the save file; stats, evolving, upgrades, experience, energy
   stage.js              builds a stage from level data; moves its blocks each frame
   player.js             Pipo: movement, jumping, collision, damage, respawning
@@ -32,7 +32,7 @@ src/game/             the game itself: one class, Game3D, split by concern
   props.js              the PROPS table (every stage piece) and the crates
   enemies.js            enemies and the hand-off to the boss
   effects.js            shots, strikes, particles, shockwaves, popups
-  boss3d.js             the guardians and Vex
+  boss.js             the guardians and Vex
   shared.js             small definitions more than one file needs
 
 src/levels/           the 18 stages
@@ -68,15 +68,15 @@ dev/forms.html        a sheet of every form of Pipo and Vex
 
 ## How the game class is put together
 
-`Game3D` is one object holding all the state of a run: `player`, `blocks`, `props`, `crates`,
+`Game` is one object holding all the state of a run: `player`, `blocks`, `props`, `crates`,
 `enemies`, `projectiles`, `boss`, `progress` (the save), `mode`, `time`. Its hundred or so methods
 are grouped into the files of `src/game/`. Each file exports an object of methods
-(`playerMethods`, `stageMethods`, ...), and the last lines of `game3d.js` install them all on the
+(`playerMethods`, `stageMethods`, ...), and the last lines of `game.js` install them all on the
 class. Inside any of them `this` is the game, exactly as if they were written in one class body.
 
 So to find where something happens, find the file for the concern and search for the method.
 To add a method, put it in the file it belongs to. A new file needs one import and one line in
-the `Object.assign` at the bottom of `game3d.js`.
+the `Object.assign` at the bottom of `game.js`.
 
 Two parts are tables rather than methods, because they are what grows:
 
@@ -116,7 +116,7 @@ when building levels:
   run along x, and the depth aids exist to make landings readable.
 
 The scene renders at about 270 rows and is scaled up by a whole number of device pixels
-(`resize()` in `game3d.js`; the "Pixels" setting picks 216, 270 or 340 rows).
+(`resize()` in `game.js`; the "Pixels" setting picks 216, 270 or 340 rows).
 
 ## Level data
 

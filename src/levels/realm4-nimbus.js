@@ -3,7 +3,7 @@ import { isl, plat, mov, gateBarrier, dewLine } from './builders.js';
 
 export const REALM_4 = [
   {
-    id: 9, area: 4, name: '4-1: Cloudwalk Causeway', biome: 'nimbus',
+    id: 9, name: '4-1: Cloudwalk Causeway', realm: 'nimbus',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Soar through Golden Boost Rings across the sunset sky-islands and unlock the Sky-Arch Gate!',
     blocks: [
@@ -41,7 +41,7 @@ export const REALM_4 = [
   },
 
   {
-    id: 10, area: 4, name: '4-2: Astral Observatory', biome: 'nimbus',
+    id: 10, name: '4-2: Astral Observatory', realm: 'nimbus',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Ascend the floating Observatory tiers, unlock the Dual Gates, and reach the Grand Tier 4 Altar!',
     blocks: [
@@ -75,7 +75,7 @@ export const REALM_4 = [
   },
 
   {
-    id: 11, area: 4, name: '4-3: Skycrown Arena', biome: 'nimbus',
+    id: 11, name: '4-3: Skycrown Arena', realm: 'nimbus',
     spawn: [0, 0.2, 0], voidY: -10,
     hint: 'Soar up to Skycrown Peak—Vex awaits for Rival Clash II!',
     blocks: [

@@ -1,5 +1,5 @@
 // Enemies and the stage guardian: how they move, attack, take hits and fall.
-// These are methods of Game3D (see game3d.js): `this` is the game.
+// These are methods of Game (see game.js): `this` is the game.
 import { CONST } from '../constants.js';
 import { getBossDialogue, getFinalPhaseDialogue } from '../story.js';
 import { PPU } from '../pixel/view.js';

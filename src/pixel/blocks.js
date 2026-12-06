@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PPU, TOP_PPU, SIDE_PPU } from './view.js';
 import { px, drawEntity } from './pixelArt.js';
-import { ART_BIOMES, shade, hash2, mixHex, ditherGradient } from './palette.js';
+import { REALM_ART, shade, hash2, mixHex, ditherGradient } from './palette.js';
 import { makeCanvasTex, wrapSnapped } from './sprites.js';
 
 const HEADROOM = 5; // transparent rows above a grassy front face, for sprouts poking over the lip
@@ -55,12 +55,12 @@ function assembleBox({ wPx, hPx, dz, front, top, left, head = 0, ext = 0, leftEx
 
 // Dressed stone for walls and boulders, so barriers read as built things rather than terrain
 const STONE = {
-  meadow: { main: '#8f8ba6', dark: '#67627f', hi: '#c6c3da', mortar: '#474260' },
+  sunpetal: { main: '#8f8ba6', dark: '#67627f', hi: '#c6c3da', mortar: '#474260' },
 };
 
-function stoneOf(artKey) {
-  if (STONE[artKey]) return STONE[artKey];
-  const b = ART_BIOMES[artKey];
+function stoneOf(realm) {
+  if (STONE[realm]) return STONE[realm];
+  const b = REALM_ART[realm];
   return { main: shade(b.tileMain, 1.5), dark: shade(b.tileMain, 1.1), hi: shade(b.tileMain, 1.95), mortar: b.tileDark };
 }
 
@@ -80,22 +80,22 @@ function paintBricks(ctx, w, h, st, brickW, shadeF) {
 }
 
 /** One 16px square of a block face: soil with the realm's texture, turf, ice, cracked rock or phantom. */
-function paintTile(ctx, kind, tx, ty, artKey) {
-  const b = ART_BIOMES[artKey];
+function paintTile(ctx, kind, tx, ty, realm) {
+  const b = REALM_ART[realm];
   const x = tx * 16;
   const y = ty * 16;
 
   if (kind === 'soil' || kind === 'turf') {
     px(ctx, x, y, 16, 16, b.tileMain);
     // Bespoke pixel block texture per Area!
-    if (artKey === 'ruins') {
+    if (realm === 'sunken') {
       // Carved ancient temple stone masonry with recessed mortar!
       px(ctx, x, y + 7, 16, 1, b.tileDark);
       px(ctx, x, y + 15, 16, 1, b.tileDark);
       px(ctx, x + (ty % 2 === 0 ? 7 : 3), y, 1, 8, b.tileDark);
       px(ctx, x + (ty % 2 === 0 ? 12 : 10), y + 8, 1, 8, b.tileDark);
       if ((tx + ty) % 5 === 0) px(ctx, x + 2, y + 9, 4, 2, '#ffd45244'); // faded gold carving
-    } else if (artKey === 'caverns') {
+    } else if (realm === 'glacier') {
       // Faceted dark basalt + sparkling gem flecks!
       px(ctx, x, y + 16 - 2, 16, 2, b.tileDark);
       px(ctx, x + 16 - 2, y, 2, 16, b.tileDark);
@@ -106,13 +106,13 @@ function paintTile(ctx, kind, tx, ty, artKey) {
       } else if ((tx + ty) % 5 === 0) {
         px(ctx, x + 4, y + 10, 2, 2, '#c57dff88');
       }
-    } else if (artKey === 'sky') {
+    } else if (realm === 'nimbus') {
       // Gleaming fluted marble temple blocks with soft pillars!
       px(ctx, x + 3, y, 2, 16, '#998da8');
       px(ctx, x + 10, y, 2, 16, '#998da8');
       px(ctx, x, y + 16 - 2, 16, 2, b.tileDark);
       px(ctx, x + 1, y + 1, 1, 16 - 3, '#c4b8d6');
-    } else if (artKey === 'starbloom') {
+    } else if (realm === 'moonbloom') {
       // Twisted dark forest bark + glowing neon mint/rose mycelium veins!
       px(ctx, x, y + 16 - 2, 16, 2, b.tileDark);
       px(ctx, x + 4, y + 2, 2, 12, b.tileDark);
@@ -121,13 +121,13 @@ function paintTile(ctx, kind, tx, ty, artKey) {
         px(ctx, x + 6, y + 6, 4, 1, '#5effc888');
         px(ctx, x + 9, y + 7, 1, 4, '#5effc888');
       }
-    } else if (artKey === 'citadel' || artKey === 'sanctum') {
+    } else if (realm === 'citadel' || realm === 'summit') {
       // Forged obsidian plates + pulsing molten lava/gold seams!
       px(ctx, x, y + 16 - 1, 16, 1, b.tileDark);
       px(ctx, x + 16 - 1, y, 1, 16, b.tileDark);
       px(ctx, x + 2, y + 2, 16 - 4, 16 - 4, '#2c1e33');
       if ((tx * 5 + ty * 3) % 4 === 0) {
-        const lavaCol = artKey === 'sanctum' ? '#ffd45277' : '#ff4d4d77';
+        const lavaCol = realm === 'summit' ? '#ffd45277' : '#ff4d4d77';
         px(ctx, x + 4, y + 7, 8, 1, lavaCol);
         px(ctx, x + 8, y + 4, 1, 6, lavaCol);
       }
@@ -149,7 +149,7 @@ function paintTile(ctx, kind, tx, ty, artKey) {
     if (kind === 'turf') {
       px(ctx, x, y, 16, 4, b.tileTop);
       px(ctx, x, y, 16, 2, b.tileTopHi);
-      if (artKey === 'sky' || artKey === 'sanctum') {
+      if (realm === 'nimbus' || realm === 'summit') {
         // Ornate golden balustrade notches along top trim!
         px(ctx, x + 3, y + 4, 3, 2, '#d99e26');
         px(ctx, x + 10, y + 4, 3, 2, '#d99e26');
@@ -163,18 +163,18 @@ function paintTile(ctx, kind, tx, ty, artKey) {
       if (hash < 4) {
         const sway = Math.round(Math.sin(tx * 0.7) * 0.6);
         const gx = x + 3 + hash * 3;
-        if (artKey === 'meadow') {
+        if (realm === 'sunpetal') {
           px(ctx, gx + sway, y - 2, 1, 2, b.tileTopHi);
           px(ctx, gx + 2, y - 3, 1, 3, b.tileTop);
           if (hash === 1) px(ctx, gx + 2, y - 4, 2, 1, '#ffd452');
           if (hash === 3) px(ctx, gx + 1, y - 4, 2, 1, '#ff96c5');
-        } else if (artKey === 'caverns') {
+        } else if (realm === 'glacier') {
           px(ctx, gx, y - 3, 2, 3, '#78f5ffaa');
           px(ctx, gx, y - 4, 1, 1, '#ffffff');
-        } else if (artKey === 'starbloom') {
+        } else if (realm === 'moonbloom') {
           px(ctx, gx + 1, y - 2, 1, 2, '#ffc2ea');
           px(ctx, gx, y - 4, 3, 2, hash % 2 === 0 ? '#5effc8' : '#ff70c8');
-        } else if (artKey === 'citadel' || artKey === 'sanctum') {
+        } else if (realm === 'citadel' || realm === 'summit') {
           px(ctx, gx, y - 2, 2, 2, hash === 0 ? '#ffd452aa' : '#ff5775aa');
         } else {
           px(ctx, gx + sway, y - 2, 2, 2, b.tileTopHi);
@@ -219,11 +219,11 @@ function paintTile(ctx, kind, tx, ty, artKey) {
   }
 }
 
-function tileRows(ctx, wPx, totalPx, artKey, pick) {
+function tileRows(ctx, wPx, totalPx, realm, pick) {
   const cols = Math.ceil(wPx / 16);
   const rows = Math.ceil(totalPx / 16);
   for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) paintTile(ctx, pick(r), c, r, artKey);
+    for (let c = 0; c < cols; c++) paintTile(ctx, pick(r), c, r, realm);
   }
 }
 
@@ -233,8 +233,8 @@ function drawWaterline(ctx, wPx, y, b) {
   for (let x = 0; x < wPx; x += 7) px(ctx, x + 1, y - 1, 4, 1, b.water.foam);
 }
 
-function paintFront(kind, wPx, hPx, ext, artKey, cfg, seaRow) {
-  const b = ART_BIOMES[artKey];
+function paintFront(kind, wPx, hPx, ext, realm, cfg, seaRow) {
+  const b = REALM_ART[realm];
   const grassy = kind === 'island';
   const head = grassy ? HEADROOM : 0;
   const total = hPx + ext;
@@ -243,11 +243,11 @@ function paintFront(kind, wPx, hPx, ext, artKey, cfg, seaRow) {
   ctx.translate(0, head);
 
   if (kind === 'island') {
-    tileRows(ctx, wPx, total, artKey, (r) => (r === 0 ? 'turf' : 'soil'));
+    tileRows(ctx, wPx, total, realm, (r) => (r === 0 ? 'turf' : 'soil'));
   } else if (kind === 'ice') {
-    tileRows(ctx, wPx, total, artKey, (r) => (r === 0 ? 'ice' : 'soil'));
+    tileRows(ctx, wPx, total, realm, (r) => (r === 0 ? 'ice' : 'soil'));
   } else if (kind === 'solid_wall') {
-    const st = stoneOf(artKey);
+    const st = stoneOf(realm);
     paintBricks(ctx, wPx, total, st, 16, 1);
     px(ctx, 0, 0, wPx, 2, st.hi);
     px(ctx, 0, 0, 1, total, st.hi);
@@ -266,16 +266,16 @@ function paintFront(kind, wPx, hPx, ext, artKey, cfg, seaRow) {
     px(ctx, 0, 0, 1, total, '#3fe0c5');
     px(ctx, wPx - 1, 0, 1, total, '#0d2430');
   } else if (kind === 'cracked') {
-    tileRows(ctx, wPx, total, artKey, () => 'cracked');
+    tileRows(ctx, wPx, total, realm, () => 'cracked');
   } else if (kind === 'crumble') {
     px(ctx, 0, 0, wPx, hPx, '#85705d');
     px(ctx, 1, 1, wPx - 2, 4, '#b59b82');
     for (let x = 4; x < wPx - 2; x += 9) px(ctx, x, 4, 2, hPx - 5, '#3b2e24');
     px(ctx, 0, hPx - 1, wPx, 1, '#3b2e24');
   } else if (kind === 'phantom') {
-    tileRows(ctx, wPx, total, artKey, () => 'phantom');
+    tileRows(ctx, wPx, total, realm, () => 'phantom');
   } else if (kind === 'hazard') {
-    const lava = artKey === 'citadel' || artKey === 'sanctum';
+    const lava = realm === 'citadel' || realm === 'summit';
     px(ctx, 0, 0, wPx, total, lava ? '#e63946' : '#8f2de2');
     px(ctx, 0, 0, wPx, 3, lava ? '#ffba08' : '#e07aff');
   } else if (kind === 'moving') {
@@ -336,7 +336,7 @@ function paintFront(kind, wPx, hPx, ext, artKey, cfg, seaRow) {
   }
 
   if (kind === 'island' || kind === 'ice' || kind === 'solid_wall') {
-    px(ctx, wPx - 1, grassy ? 4 : 0, 1, total, kind === 'solid_wall' ? stoneOf(artKey).mortar : shade(b.tileDark, 0.8));
+    px(ctx, wPx - 1, grassy ? 4 : 0, 1, total, kind === 'solid_wall' ? stoneOf(realm).mortar : shade(b.tileDark, 0.8));
     if (seaRow != null) drawWaterline(ctx, wPx, seaRow, b);
     else if (kind !== 'solid_wall') {
       // Floating island: nibble a ragged underside out of the bottom rows
@@ -350,8 +350,8 @@ function paintFront(kind, wPx, hPx, ext, artKey, cfg, seaRow) {
   return { ...c, head };
 }
 
-function paintTop(kind, wPx, dPx, artKey, cfg) {
-  const b = ART_BIOMES[artKey];
+function paintTop(kind, wPx, dPx, realm, cfg) {
+  const b = REALM_ART[realm];
   const c = makeCanvasTex(wPx, dPx);
   const { ctx } = c;
   const speck = (n, col, w = 2) => {
@@ -363,7 +363,7 @@ function paintTop(kind, wPx, dPx, artKey, cfg) {
   if (kind === 'island') {
     // A 16x8 checker gives the top a tiled, readable sense of depth: faint on living ground,
     // firmer on built floors
-    const living = artKey === 'meadow' || artKey === 'starbloom';
+    const living = realm === 'sunpetal' || realm === 'moonbloom';
     const a = b.tileTop;
     const a2 = shade(b.tileTop, living ? 0.955 : 0.93);
     for (let y = 0; y < dPx; y += 8) {
@@ -436,7 +436,7 @@ function paintTop(kind, wPx, dPx, artKey, cfg) {
     px(ctx, 0, 0, wPx, dPx, '#d8b8ff');
     px(ctx, 1, 1, wPx - 2, dPx - 2, '#8c4dff');
   } else if (kind === 'hazard') {
-    const lava = artKey === 'citadel' || artKey === 'sanctum';
+    const lava = realm === 'citadel' || realm === 'summit';
     px(ctx, 0, 0, wPx, dPx, lava ? '#ffba08' : '#e07aff');
     speck(Math.round((wPx * dPx) / 70), lava ? '#e63946' : '#8f2de2', 4);
     speck(Math.round((wPx * dPx) / 140), '#ffffff', 2);
@@ -447,7 +447,7 @@ function paintTop(kind, wPx, dPx, artKey, cfg) {
     px(ctx, Math.floor(wPx / 2) - 1, 1, 2, dPx - 2, '#ffffff');
   } else {
     // solid_wall and anything unknown: a stone cap
-    const st = stoneOf(artKey);
+    const st = stoneOf(realm);
     px(ctx, 0, 0, wPx, dPx, st.hi);
     for (let y = 3; y < dPx; y += 4) px(ctx, 1, y, wPx - 2, 1, st.main);
     px(ctx, 0, 0, wPx, 1, st.main);
@@ -458,15 +458,15 @@ function paintTop(kind, wPx, dPx, artKey, cfg) {
   return c;
 }
 
-function paintLeft(kind, sPx, hPx, ext, artKey, seaRow) {
-  const b = ART_BIOMES[artKey];
+function paintLeft(kind, sPx, hPx, ext, realm, seaRow) {
+  const b = REALM_ART[realm];
   const total = hPx + ext;
   const c = makeCanvasTex(sPx, total);
   const { ctx } = c;
 
   if (kind === 'island' || kind === 'ice' || kind === 'solid_wall') {
     if (kind === 'solid_wall') {
-      paintBricks(ctx, sPx, total, stoneOf(artKey), 8, 0.78);
+      paintBricks(ctx, sPx, total, stoneOf(realm), 8, 0.78);
     } else {
       px(ctx, 0, 0, sPx, total, shade(b.tileMain, 0.72));
       for (let y = 9; y < total; y += 8) px(ctx, 0, y, sPx, 1, shade(b.tileDark, 0.85));
@@ -480,7 +480,7 @@ function paintLeft(kind, sPx, hPx, ext, artKey, seaRow) {
     } else if (kind === 'ice') {
       px(ctx, 0, 0, sPx, 4, '#5cc8ff');
     } else {
-      px(ctx, 0, 0, sPx, 1, stoneOf(artKey).main);
+      px(ctx, 0, 0, sPx, 1, stoneOf(realm).main);
     }
     if (seaRow != null) drawWaterline(ctx, sPx, seaRow, b);
   } else if (kind === 'kick') {
@@ -510,7 +510,7 @@ function paintLeft(kind, sPx, hPx, ext, artKey, seaRow) {
       kind === 'crumble' ? '#5e4f41' :
       kind === 'cracked' ? '#5e4c40' :
       kind === 'phantom' ? '#6a3acc' :
-      kind === 'hazard' ? (artKey === 'citadel' || artKey === 'sanctum' ? '#a3212e' : '#5f1aa0') :
+      kind === 'hazard' ? (realm === 'citadel' || realm === 'summit' ? '#a3212e' : '#5f1aa0') :
       shade(b.tileMain, 0.72);
     px(ctx, 0, 0, sPx, hPx, base);
     px(ctx, 0, 0, sPx, 1, shade(base, 1.35));
@@ -523,7 +523,7 @@ function paintLeft(kind, sPx, hPx, ext, artKey, seaRow) {
  * Builds a level block as pixel art. `seaY` is the water surface in realms that have one; islands,
  * walls and platform stilts are drawn down to it so nothing appears to hover over the water.
  */
-export function buildPixelBlock(cfg, artKey, seaY = null) {
+export function buildPixelBlock(cfg, realm, seaY = null) {
   const { w, h, d, kind } = cfg;
   const wPx = Math.max(2, Math.round(w * PPU));
   const hPx = Math.max(2, Math.round(h * PPU));
@@ -545,9 +545,9 @@ export function buildPixelBlock(cfg, artKey, seaY = null) {
   }
   const leftExt = kind === 'platform' ? 0 : ext;
 
-  const front = paintFront(kind, wPx, hPx, ext, artKey, cfg, kind === 'platform' ? null : seaRow);
-  const top = paintTop(kind, wPx, dPx, artKey, cfg);
-  const left = paintLeft(kind, sPx, hPx, leftExt, artKey, kind === 'platform' ? null : seaRow);
+  const front = paintFront(kind, wPx, hPx, ext, realm, cfg, kind === 'platform' ? null : seaRow);
+  const top = paintTop(kind, wPx, dPx, realm, cfg);
+  const left = paintLeft(kind, sPx, hPx, leftExt, realm, kind === 'platform' ? null : seaRow);
 
   const box = assembleBox({
     wPx, hPx, dz, front, top, left,
@@ -555,7 +555,7 @@ export function buildPixelBlock(cfg, artKey, seaY = null) {
     translucent: kind === 'phantom',
   });
   if (seaRow != null && (kind === 'island' || kind === 'ice')) {
-    const shelf = buildShallows(wPx, dPx, dz, artKey, cfg);
+    const shelf = buildShallows(wPx, dPx, dz, realm, cfg);
     if (shelf) {
       // (a pixel above the sea: the block and the sea are each snapped to the pixel grid on
       // their own, so anything closer could end up under it)
@@ -572,8 +572,8 @@ const SHELF = 16; // how far the shallows reach out from an island, in pixels of
  * The pale shelf of shallow water round an island that stands in the sea: a flat sheet at the
  * waterline, a little larger than the island, its outer edge dithered away into the deep.
  */
-function buildShallows(wPx, dPx, dz, artKey, cfg) {
-  const w = ART_BIOMES[artKey].water;
+function buildShallows(wPx, dPx, dz, realm, cfg) {
+  const w = REALM_ART[realm].water;
   if (!w || !w.shallow) return null;
   const mz = SHELF / 2; // the same reach in depth, in top-face pixels
   const W = wPx + SHELF * 2;
@@ -639,8 +639,8 @@ export function buildPixelCrate() {
  * Water that fills a ground-level realm between its islands. Falling in costs a heart.
  * Returns { mesh, update(time) }.
  */
-export function buildWater(artKey, minX, maxX, seaY, zFar, zNear) {
-  const b = ART_BIOMES[artKey];
+export function buildWater(realm, minX, maxX, seaY, zFar, zNear) {
+  const b = REALM_ART[realm];
   if (!b.water) return null;
   const wc = b.water;
   const lenX = Math.ceil((maxX - minX) / 2) * 2;

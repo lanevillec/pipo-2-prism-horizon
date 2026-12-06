@@ -2,23 +2,10 @@
 // highlights that lean warm.
 //   sky    top-to-horizon colour stops for realms that stand in water ([fraction, colour])
 //   water  deep (near the camera) > mid > far (at the horizon), shallow (the shelf round an island)
-// Each Pipo 2 realm reuses the art set of its Pipo 1 counterpart.
-const REALM_TO_ART = {
-  sunpetal: 'meadow',
-  sunken: 'ruins',
-  glacier: 'caverns',
-  nimbus: 'sky',
-  moonbloom: 'starbloom',
-  citadel: 'citadel',
-  summit: 'sanctum',
-};
 
-export function artKeyFor(biomeKey) {
-  return REALM_TO_ART[biomeKey] || 'meadow';
-}
-
-export const ART_BIOMES = {
-  meadow: {
+// Each realm's colours, by its key in REALMS (constants.js).
+export const REALM_ART = {
+  sunpetal: {
     // Sunpetal Isles: a lagoon at midday. Azure sky warming to cream at the horizon, turquoise
     // shallows, spring-green turf over warm red earth
     skyTop: '#2a78d0', skyMid: '#58b0ea', skyBot: '#cdf1ea',
@@ -29,7 +16,7 @@ export const ART_BIOMES = {
     water: { deep: '#1a7fc2', mid: '#2a9cd8', far: '#8ad8ea', shallow: '#48d2d2', glint: '#e6fdff', foam: '#ffffff' },
     plank: { main: '#b27a48', hi: '#e0aa6c', dark: '#744828', dot: '#3a2414' },
   },
-  ruins: {
+  sunken: {
     // Sunken Ruins: golden hour. Violet stone lit coral from a low sun, indigo water
     skyTop: '#2a2462', skyMid: '#6a4290', skyBot: '#f08e78',
     sky: [[0, '#2a2462'], [0.3, '#58398a'], [0.55, '#a4568e'], [0.78, '#ec8878'], [1, '#ffd28c']],
@@ -39,7 +26,7 @@ export const ART_BIOMES = {
     water: { deep: '#2a3a80', mid: '#4058a8', far: '#d48aa0', shallow: '#6a8ed0', glint: '#ffdcae', foam: '#fff2e0' },
     plank: { main: '#8c82b4', hi: '#d8cef4', dark: '#585082', dot: '#ffd452' },
   },
-  caverns: {
+  glacier: {
     // Crystal Glacier: a clear polar night under the aurora
     skyTop: '#0b1238', skyMid: '#1a3478', skyBot: '#4a86cc',
     sky: [[0, '#0b1238'], [0.36, '#152a68'], [0.64, '#22499c'], [0.86, '#3e7ac8'], [1, '#86c8ea']],
@@ -49,7 +36,7 @@ export const ART_BIOMES = {
     water: { deep: '#12367c', mid: '#1f54aa', far: '#62aae2', shallow: '#3e8cd8', glint: '#9ef6ff', foam: '#f0fdff' },
     plank: { main: '#3f88dc', hi: '#aef4ff', dark: '#275ea2', dot: '#78f5ff' },
   },
-  sky: {
+  nimbus: {
     skyTop: '#1c2a63', skyMid: '#4c66b0', skyBot: '#f0b68b',
     hillFar: '#394f8f', hillNear: '#586ca8',
     tileMain: '#8c7ea4', tileDark: '#5c5076', tileTop: '#ffd870', tileTopHi: '#fff7c4',
@@ -57,7 +44,7 @@ export const ART_BIOMES = {
     water: null,
     plank: { main: '#ecdfc2', hi: '#fffaea', dark: '#b6a684', dot: '#ffd452' },
   },
-  starbloom: {
+  moonbloom: {
     // Moonbloom Grove: magenta dusk over violet water, lit mint and rose from below
     skyTop: '#160c38', skyMid: '#3a2274', skyBot: '#b0429c',
     sky: [[0, '#160c38'], [0.34, '#34206e'], [0.6, '#6a2f90'], [0.84, '#a8409c'], [1, '#ea6aa8']],
@@ -75,7 +62,7 @@ export const ART_BIOMES = {
     water: null,
     plank: { main: '#3e2440', hi: '#ffd452', dark: '#261a2c', dot: '#ff5775' },
   },
-  sanctum: {
+  summit: {
     skyTop: '#090614', skyMid: '#241038', skyBot: '#5e1a4a',
     hillFar: '#160b29', hillNear: '#26123d',
     tileMain: '#423258', tileDark: '#281c3c', tileTop: '#cc9838', tileTopHi: '#ffe486',

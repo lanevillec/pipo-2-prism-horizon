@@ -20,7 +20,7 @@ import { effectsMethods } from './effects.js';
 // Rows of game pixels to aim for at each "Pixels" setting
 const TARGET_ROWS = { auto: 270, high: 340, eco: 216 };
 
-export class Game3D {
+export class Game {
   constructor(mountEl, input, audio, ui) {
     this.mountEl = mountEl;
     this.input = input;
@@ -48,7 +48,7 @@ export class Game3D {
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.OrthographicCamera(-15, 15, 8.4, -8.4, 1, 120);
-    this.artKey = 'meadow';
+    this.realm = 'sunpetal';
     this.seaY = null;
 
     // Floating 3D-projected popup layer (+Dew, +Shard, DMG, CRIT!, LEVEL UP!)
@@ -79,7 +79,6 @@ export class Game3D {
     this.shockwaves = [];
     this.animatedScenery = [];
     this.water = null;
-    this.currentBiomeKey = 'sunpetal';
     this.boss = null;
     this.channels = { a: false, b: false };
     this.latchedChannels = { a: false, b: false };
@@ -349,11 +348,11 @@ export class Game3D {
     const horizon = this.seaY != null ? Math.round(H / 2 - (screenY(this.seaY, this.horizonZ) - screenY(t.y, t.z))) : 0;
     // The backdrop only changes when the view scrolls or its own slow animation steps on, so
     // most frames can keep the last painting
-    const key = `${this.artKey}|${Math.round(camPx * 0.5)}|${horizon}|${Math.floor(this.time * 15)}`;
+    const key = `${this.realm}|${Math.round(camPx * 0.5)}|${horizon}|${Math.floor(this.time * 15)}`;
     if (key === this._bgKey) return;
     this._bgKey = key;
-    if (this.seaY != null) drawHorizonBackdrop(ctx, this.artKey, camPx, this.time, W, H, horizon);
-    else drawOpenBackdrop(ctx, this.artKey, camPx, this.time, W, H);
+    if (this.seaY != null) drawHorizonBackdrop(ctx, this.realm, camPx, this.time, W, H, horizon);
+    else drawOpenBackdrop(ctx, this.realm, camPx, this.time, W, H);
   }
 
   _updateCamera(dt) {
@@ -388,7 +387,7 @@ export class Game3D {
 
 // The rest of the game's methods live in src/game/, one file per concern
 Object.assign(
-  Game3D.prototype,
+  Game.prototype,
   progressMethods,
   stageMethods,
   playerMethods,

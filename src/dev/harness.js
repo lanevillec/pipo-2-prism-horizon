@@ -13,7 +13,7 @@
 //   http://127.0.0.1:4175/?dev=powers            what every evolution's buttons do
 //   http://127.0.0.1:4175/?dev=pixels            what each stage looks like
 //   http://127.0.0.1:4175/?dev=ui                how every screen of the interface is styled
-//   http://127.0.0.1:4175/?dev=prints            all three
+//   http://127.0.0.1:4175/?dev=prints            all four, one page load each
 // Options: &budget=900 (seconds per stage for routes and locks), &frames=360 (per part for trace).
 // And for a look at one place:  ?dev=at&stage=3&x=40&y=6&z=0  (&evo=spark, &foes=1)
 // Results appear in the panel, in `window.__dev`, and in localStorage under `pipo2-dev-<name>`
@@ -154,11 +154,6 @@ const CHECKS = {
     if (lines.length > 40) row('ui more', false, `... and ${lines.length - 40} more differences`, {});
     if (!lines.length) row('ui', true, `all ${Object.keys(before.screens).length} screens match the record at ${size}`, {});
   },
-  async prints(game, q) {
-    await CHECKS.trace(game, q);
-    await CHECKS.powers(game, q);
-    await CHECKS.pixels(game, q);
-  },
   // How long a frame takes in each stage: the game logic alone, then with drawing. On a desktop
   // both should be far under the 16.7 ms a 60 Hz frame allows; a phone is several times slower.
   // The limits are for a desktop: with a phone several times slower, 4 ms of logic and 10 ms a
@@ -196,8 +191,19 @@ const CHECKS = {
   },
 };
 
+// A fingerprint needs a freshly loaded page (what one run leaves behind changes the next), so
+// this group is a chain of page loads. The last page lists how each one went.
+const CHAINS = { prints: ['trace', 'powers', 'pixels', 'ui'] };
+
 export async function run(game, name) {
   const q = new URLSearchParams(location.search);
+  const goTo = (next, then, ran) => {
+    q.set('dev', next);
+    q.set('then', then.join(','));
+    q.set('ran', ran.join(','));
+    location.search = q.toString();
+  };
+  if (CHAINS[name]) { goTo(CHAINS[name][0], CHAINS[name].slice(1), []); return; }
   state.name = name;
   const check = CHECKS[name];
   if (!check) { say(`unknown check '${name}'. Try: ${Object.keys(CHECKS).join(', ')}`); return; }
@@ -222,6 +228,18 @@ export async function run(game, name) {
   state.done = true;
   state.finishedAt = new Date().toLocaleTimeString();
   localStorage.setItem(`pipo2-dev-${name}`, JSON.stringify(state));
+  if (q.has('ran')) {
+    const list = (s) => (q.get(s) || '').split(',').filter(Boolean);
+    const ran = [...list('ran'), name];
+    const then = list('then');
+    if (then.length) { goTo(then[0], then.slice(1), ran); return; }
+    state.chain = {};
+    for (const n of ran) {
+      const r = JSON.parse(localStorage.getItem(`pipo2-dev-${n}`));
+      state.chain[n] = r.error ? 'error' : r.failures.length;
+      say(`${n}: ${r.error ? 'stopped on an error' : r.failures.length ? `${r.failures.length} failed` : 'all passed'}`);
+    }
+  }
   say(state.error ? 'stopped on an error' : state.failures.length ? `DONE: ${state.failures.length} failed` : 'DONE: all passed');
   say('Reload without ?dev= to play.');
 }

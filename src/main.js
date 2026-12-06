@@ -2,14 +2,14 @@ import './style.css';
 import { InputManager } from './input.js';
 import { AudioEngine } from './audio/engine.js';
 import { UIManager } from './ui.js';
-import { Game3D } from './game/game3d.js';
+import { Game } from './game/game.js';
 
 window.addEventListener('DOMContentLoaded', () => {
   const mount = document.getElementById('canvas-mount');
   const input = new InputManager();
   const audio = new AudioEngine();
   const ui = new UIManager();
-  const game = new Game3D(mount, input, audio, ui);
+  const game = new Game(mount, input, audio, ui);
 
   ui.bind(game);
   input.bindTouchControls(
