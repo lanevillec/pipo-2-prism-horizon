@@ -7,11 +7,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Pipo 2" />
+  <meta name="apple-mobile-web-app-title" content="Pipo" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Pipo 2: Prism Horizon</title>
+  <title>Pipo: Prism Horizon</title>
 </head>
 <body>
   <div id="app">
@@ -115,14 +115,9 @@
 
     <!-- Title Screen -->
     <div id="title-screen" class="overlay-screen">
-      <div class="title-card glass-panel">
-        <div class="title-badge">A PIXEL DIORAMA SEQUEL</div>
-        <h1 class="game-title">PIPO <span>2</span></h1>
+      <div class="title-card">
+        <h1 class="game-title">PIPO</h1>
         <div class="game-subtitle">PRISM HORIZON</div>
-        <p class="title-tagline">
-          Leap across six floating realms. Master 64 squishy evolutions across 10 elemental paths.<br />
-          Out-evolve your opposite-element rival <strong>Vex</strong> and restore the Prism Core!
-        </p>
         <div class="title-actions">
           <button id="btn-new-game" class="ui-btn lg primary">Start New Journey</button>
           <button id="btn-continue" class="ui-btn lg accent hidden">Continue Journey</button>
@@ -133,20 +128,23 @@
         <div id="install-card" class="install-card hidden">
           <img src="./icon-192.png" alt="" class="install-card-icon" />
           <div class="install-card-text">
-            <b id="install-card-title">Add Pipo 2 to your Home Screen</b>
+            <b id="install-card-title">Add Pipo to your Home Screen</b>
             <span>Opens fullscreen from its own icon and keeps your save.</span>
           </div>
           <button id="btn-install-app" class="ui-btn sm gold">Add</button>
         </div>
-        <div id="install-steps" class="install-steps hidden" role="dialog" aria-label="Add Pipo 2 to your home screen">
+        <div id="install-steps" class="install-steps hidden" role="dialog" aria-label="Add Pipo to your home screen">
           <img src="./icon-192.png" alt="" class="install-steps-icon" />
           <div class="install-steps-body">
-            <b>Play Pipo 2 like an app</b>
+            <b>Play Pipo like an app</b>
             <ol id="install-steps-list"></ol>
             <span class="install-steps-note">It opens fullscreen from its own icon and keeps your save.</span>
           </div>
           <button id="btn-install-close" class="ui-btn xs" aria-label="Close">✕</button>
         </div>
+      </div>
+      <div class="title-footer">
+        <p class="title-tagline">Leap the realms. Outrun Vex.</p>
         <div class="controls-strip desktop-only">
           <span><b>WASD / Arrows</b> Move</span>
           <span><b>Space</b> Jump &amp; Glide</span>
@@ -154,12 +152,6 @@
           <span><b>K / X / Shift</b> Power</span>
           <span><b>L / C</b> Apex</span>
           <span><b>E</b> Evolve</span>
-        </div>
-        <div class="controls-strip mobile-only">
-          <span><b>Left Thumbstick</b> Move</span>
-          <span><b>JUMP</b> Leap &amp; Glide</span>
-          <span><b>PULSE</b> Bonk &amp; Push</span>
-          <span><b>Evolve</b> 64 Forms</span>
         </div>
       </div>
     </div>

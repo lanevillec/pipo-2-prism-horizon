@@ -77,7 +77,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // cannot (Safari, Firefox, in-app browsers), the button shows how to do it by hand.
     if (isTouchDevice) showCard(true);
     else {
-      document.getElementById('install-card-title').textContent = 'Install Pipo 2 as an app';
+      document.getElementById('install-card-title').textContent = 'Install Pipo as an app';
       btnInstall.textContent = 'Install';
     }
 

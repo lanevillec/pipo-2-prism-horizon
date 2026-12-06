@@ -1,7 +1,7 @@
 {
-  "name": "Pipo 2: Prism Horizon",
-  "short_name": "Pipo 2",
-  "description": "A pixel-diorama blob platformer with puzzles and branching evolutions.",
+  "name": "Pipo: Prism Horizon",
+  "short_name": "Pipo",
+  "description": "A pixel-art platformer: leap the realms, take on their elements, outrun Vex.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
