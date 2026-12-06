@@ -29,24 +29,26 @@ const seenFrom = (cleared) => (key) => realmOpen(key, cleared);
 /** Paints the landscape for the stages cleared so far. */
 function paint(canvas, cleared) {
   const seen = seenFrom(cleared);
+  const place = (stage) => ({ ...stopAt(stage), realm: realmOf(stage) });
   const roads = [];
   const stops = [];
   for (const key of Object.keys(MAP).filter(seen)) {
     const realm = MAP[key];
     realm.stages.forEach((stage, i) => {
-      stops.push({ ...stopAt(stage), realm: key });
-      if (i > 0) roads.push({ from: stopAt(realm.stages.at(i - 1)), to: stopAt(stage), walked: cleared.includes(realm.stages.at(i - 1)) });
+      stops.push(place(stage));
+      if (i > 0) roads.push({ from: place(realm.stages.at(i - 1)), to: place(stage), walked: cleared.includes(realm.stages.at(i - 1)) });
     });
     // From a beaten guardian, a road to each realm it opens; one into the clouds is a promise
     if (cleared.includes(realm.stages.at(-1))) {
       for (const to of realm.exits) {
         const toRealm = MAP[to];
-        const entry = toRealm.stages.length ? stopAt(toRealm.stages.at(0)) : centre(toRealm);
-        roads.push({ from: stopAt(realm.stages.at(-1)), to: entry, walked: seen(to) });
+        const entry = toRealm.stages.length ? place(toRealm.stages.at(0)) : { ...centre(toRealm), realm: to };
+        roads.push({ from: place(realm.stages.at(-1)), to: entry, walked: seen(to) });
       }
     }
   }
-  const realms = Object.keys(MAP).map((key) => ({ key, ...centre(MAP[key]), built: MAP[key].stages.length > 0 }));
+  // The secret realms are not painted at all, not even as clouds: nothing gives them away
+  const realms = Object.keys(MAP).filter((key) => !MAP[key].hidden).map((key) => ({ key, ...centre(MAP[key]) }));
   paintWorldMap(canvas, { realms, seen, stops, roads });
 }
 
@@ -134,7 +136,7 @@ export class MapScreen {
       label.className = 'map-realm-name';
       label.textContent = realm.name;
       label.dataset.x = c.x;
-      label.dataset.y = c.y + 44;
+      label.dataset.y = c.y + 64;
       this.el.marks.appendChild(label);
       realm.stages.forEach((stage, i) => {
         const { hue, boss } = LEVELS[stage];

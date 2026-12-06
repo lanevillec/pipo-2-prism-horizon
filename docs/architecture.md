@@ -62,7 +62,7 @@ src/pixel/            the art
   decor.js              scenery scattered on islands; landmarks
   backdrop.js           skies and horizons
   fx.js                 element effects: bursts, pillars, rings, shots
-  worldMap.js           the world map's painting: each realm as its stages look, blended, clouds
+  worldMap.js           the world map, composed by hand: each realm's land, water and landmarks
 
 src/dev/              checks that run in the browser on the dev server (never shipped)
 scripts/              checks and tools that run in Node
