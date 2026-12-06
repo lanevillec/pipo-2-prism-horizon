@@ -107,7 +107,7 @@ export function runCourse(game, s, lazy = false) {
   inp.joyX = 0;
   const crown = !!g.progress.crowns[s];
   delete g.progress.crowns[s];
-  if (crown) g.progress.skillPoints--;
+  if (crown) g.progress.shards--;
   return { stage: lvl.name, lazy, crown, reached: phase, kicks, notes: log.join(', ') };
 }
 
