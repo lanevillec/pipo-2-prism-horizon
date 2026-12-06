@@ -13,17 +13,15 @@ export const wall = (x, y, z, w, h, d, kind = 'cracked') => ({ x, y: y + h / 2, 
 export const mov = (x, y, z, w, d, dx, dy, dz, speed = 2.4) => ({ x, y: y - 0.35, z, w, h: 0.7, d, kind: 'moving', dx, dy, dz, speed });
 
 /**
- * Enclosed 3D Gate Barrier: builds a tall glowing puzzle gate flanked on both sides by solid
- * biome walls anchored deep into the ground (-0.6) and rising too tall to double-jump over,
- * so players must genuinely solve the 3D puzzle instead of walking or hopping around!
+ * A gate with a wall on each side of it, out to `flankSpan` in depth, so the only way on is
+ * through the gate. `barrier` makes all three impossible to get over, however high Pipo bounces.
  */
 export const gateBarrier = (x, y, z, gateD, kind, flankSpan = 8.5, gateH = 5.0) => {
-  // `barrier` makes the gate and its walls impossible to get over, however high Pipo bounces
   const out = [{ ...wall(x, y, z, 0.9, gateH, gateD, kind), barrier: true }];
-  const baseBot = flankSpan >= 10 ? -0.6 : y;
+  // The walls stand a little taller than the gate
   const wallTop = y + gateH + 0.45;
-  const wallH = Math.max(gateH + 0.45, wallTop - baseBot);
-  const wallCenterY = baseBot + wallH / 2;
+  const wallH = Math.max(gateH + 0.45, wallTop - y);
+  const wallCenterY = y + wallH / 2;
 
   const northStart = z - gateD / 2;
   const northD = Math.max(1.2, northStart - (-flankSpan));

@@ -3,6 +3,9 @@
 // open ground kept past every gate. `finishLevels` runs them over the stages as written.
 import { isl, plat, wall, mov } from './builders.js';
 
+/** Main-route ground: an island or an ice field, not a side route's islet. */
+const isGround = (b) => (b.kind === 'island' || b.kind === 'ice') && !b.route;
+
 // --- Element routes ----------------------------------------------------------------------------
 // Every stage but the last has one optional side route: a sleeping Element Bridge out to an
 // islet holding a Prism Cache. Bridge and islet are only outlines until a form of the right
@@ -14,7 +17,7 @@ const ROUTE_SETS = {
   B: ['holy', 'volt', 'astral', 'terra'],
 };
 // stage index -> [x, ground height, z of the island edge it leaves from, side (-1 back, 1 front), elements]
-const ROUTES = {
+const ELEMENT_ROUTES = {
   0: [36.6, 1.4, -4.75, -1, ROUTE_SETS.A],
   1: [20.4, 2.2, -2.2, -1, ROUTE_SETS.B],
   2: [15.4, 1.0, -4.3, -1, ['water', 'bloom', 'flame', 'holy']],
@@ -110,9 +113,7 @@ function addAirCourse(lvl, [x, T, z]) {
 // line runs straight along x, in the lane of the gate before it if there is one, so it is
 // flown by holding one direction.
 function addSkyLines(lvl) {
-  const isles = lvl.blocks
-    .filter((b) => (b.kind === 'island' || b.kind === 'ice') && !b.route)
-    .sort((a, b) => a.x - b.x);
+  const isles = lvl.blocks.filter(isGround).sort((a, b) => a.x - b.x);
   for (let i = 0; i + 1 < isles.length; i++) {
     const A = isles[i];
     const B = isles[i + 1];
@@ -149,15 +150,14 @@ function addSkyLines(lvl) {
 }
 
 // --- Gate porches ------------------------------------------------------------------------------
-// A gate's walls stand five and a half units tall, and in this view a wall that tall covers the
-// ground for 2.75 past it. A ledge inside that strip cannot be seen from the side Pipo walks in
+// A gate's walls stand about five and a half units tall, and in this view a wall that tall
+// covers the ground for 2.75 past it. A ledge inside that strip cannot be seen from the side Pipo walks in
 // from, so nothing may start there. A small level gap behind a gate is closed. Anything else (a
 // real jump, a ferry, a crumbling plate) is moved out, with everything east of it, until
 // GATE_PORCH of open ground lies between the wall and the ledge: every jump keeps the length it
 // was built with, and it now starts where it can be seen.
 export const GATE_PORCH = 3.0;
 const GATE_WALL_HALF = 0.625;
-const isGround = (b) => (b.kind === 'island' || b.kind === 'ice') && !b.route;
 
 /** How much open ground lies past each gate before the first ledge (the dev check reads this). */
 export function gateLedges(lvl) {
@@ -213,7 +213,7 @@ function addGatePorches(lvl) {
  * move things before the sky lines measure the gaps.
  */
 export function finishLevels(levels) {
-  for (const [index, route] of Object.entries(ROUTES)) addElementRoute(levels[index], route);
+  for (const [index, route] of Object.entries(ELEMENT_ROUTES)) addElementRoute(levels[index], route);
   for (const [index, course] of Object.entries(AIR_COURSES)) addAirCourse(levels[index], course);
   for (const [index, extra] of Object.entries(REALM_EXTRAS)) {
     levels[index].blocks.push(...(extra.blocks || []));

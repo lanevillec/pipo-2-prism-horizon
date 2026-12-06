@@ -10,7 +10,7 @@ Stages live in `src/levels/`, three to a realm file. A stage is a plain object:
 
 ```js
 {
-  id: 4, area: 2, name: '2-2: Vault of Echoes', biome: 'sunken',
+  id: 4, name: '2-2: Vault of Echoes', realm: 'sunken',   // a key of CONST.REALMS
   spawn: [0, 0.2, 0], voidY: -10,
   hint: 'Shown when the stage starts.',
   blocks: [ isl(0, 0, 0, 8.2, 8.0), plat(11.9, 4.4, -2.8, 5.0, 3.0), ...gateBarrier(49, 2.2, 0, 5, 'gate_a') ],
@@ -68,7 +68,7 @@ player can see.
 ### What is generated
 
 `passes.js` adds, after the hand-placed content and in this order: the Element Bridge side route
-of each stage (`ROUTES`), the six air courses (`AIR_COURSES`), each realm's extra pieces
+of each stage (`ELEMENT_ROUTES`), the six air courses (`AIR_COURSES`), each realm's extra pieces
 (`REALM_EXTRAS`), the gate porches, and a line of bounce bubbles over every wide gap on the main
 route. To move or retune one of those, edit its table there, not the stage.
 
@@ -87,7 +87,7 @@ launchers, the portal. Each realm's signature piece is one.
 
    ```js
    spring: {
-     update(g, pr, { p, evo, dx, dz }) {         // every frame; c has p, evo, dt, dx, dy, dz, dist, reach
+     update(g, pr, { p, evo, dx, dz }) {         // every frame; c has p, evo, dt, dx, dy, dz, dist, reach, magDist
        if (Math.hypot(dx, dz) >= 1.1 || p.vy > 2) return;
        p.vy = 14;
        launch(p, evo);                            // marks the throw so jumps come back
@@ -101,7 +101,9 @@ launchers, the portal. Each realm's signature piece is one.
    ```
 
    `pr` is the live piece: the fields from the level data plus `mesh`, `active`, `collected`,
-   `cooldown`. `collect(pr)` takes a pickup out of the stage.
+   `cooldown`. `collect(pr)` takes a pickup out of the stage. `reach` is the distance to Pipo
+   with depth counted for less (pickups are forgiving in z); `magDist` is how far his dew magnet
+   pulls. An `update` that loads another stage returns `STOP`, as the portal does.
 2. **Looks.** Add an entry to `PROP_SPECS` in `src/pixel/sprites.js` (size, anchor, and a draw
    function; states such as `'on'` or `'rumble'` are set with `pr.mesh.userData.setState`), and
    the drawing itself beside the others.
@@ -150,26 +152,44 @@ Afterwards: play it against enemies and a boss, on a phone if it changes movemen
 ## Add or change an evolution
 
 `EVOLUTIONS` in `src/evolutions.js`: one entry per form with its `tier`, `branch` (element),
-`parents`, cost, colours, `abilities` and stat `bonuses`. The body shape comes from the element
+`parents`, colours, `abilities` and stat `bonuses`. The level and shard price of a tier, and the
+ceiling on its bonuses, are in `TIER_PACING` below the list. The body shape comes from the element
 and tier (`src/pixel/blobBody.js`), what it wears from `src/pixel/elementArt.js`. Vex's answer
 to each form is worked out by `getVexForm`. `npm run check:data` checks parents and rival forms;
 `/dev/forms.html` shows the whole family.
 
 ## Add an enemy
 
+- Health and behaviour: one entry in `ENEMIES` in `src/game/enemies.js`:
+
+  ```js
+  hopper: {
+    hp: 5,                       // before stage and difficulty scaling
+    rate: 2.8,                   // optional: how fast its clock `e.phase` runs (1.85 if left out)
+    move(g, e, dt, slow) {       // every frame; slow is 0.55 while it is chilled, else 1
+      patrol(e);                 // back and forth around its home spot, within e.range
+      e.y = e.homeY + Math.abs(Math.sin(e.phase * 2.2)) * 1.45;
+    },
+    // optional: armoured: true (a stomp only chips it), fell(g, e) (what happens where it falls)
+  },
+  ```
+
+  `move` sets `e.x`, `e.y`, `e.z` and `e.faceX`; shots are `g.spawnEnemyProjectile(...)`, and
+  `e.state`, `e.timer` and `e.shootCd` are there for kinds with more than one mood.
 - Size: `ENEMY_SIZE` in `src/pixel/sprites.js`. Drawing: `drawEnemy` in `src/pixel/pixelArt.js`.
-- Health: `ENEMY_HP` in `src/game/stage.js` (5 if not listed), scaled by stage and difficulty.
-- Behaviour: `_updateEnemies` in `src/game/enemies.js`. Every enemy patrols around its home
-  spot within `range`; kinds that do more have a branch there.
 - Place it: `{ type: 'enemy', kind: 'beetle', x, y, z, range: 2.6 }`.
+
+A boss is an entry in `BOSSES` in `src/game/boss.js` (health, size, name, colour) plus its
+attacks in that file; Vex's signature attacks are the `SIGNATURES` table there, one per element.
 
 ## Music and sound
 
 A track is one entry in `SOUNDTRACKS` (`src/audio/songs.js`); the format is described at the top
-of that file. A realm plays the track named in `CONST.BIOMES` (`src/constants.js`).
+of that file. A realm plays the track named in `CONST.REALMS` (`src/constants.js`).
 
 House style, from the feedback so far: **straight rhythms** (no swing, no dotted figures), a
-kick on every beat with the clap dead on two and four, a warm tape sound, and a different song
+steady kick with the clap dead on two and four (the title and Glacier tracks thin the kick
+out), a warm tape sound, and a different song
 for each realm that still belongs to one family. Sunpetal carries the main theme.
 
 To write one: the melody (`lead`) on a grid of eighth notes, `chords` as one name per half bar
@@ -178,14 +198,15 @@ everything fits its bars. `?dev=audio` checks levels; `soloLevels` shows the bal
 parts (see testing.md). Then listen: the measurements cannot tell you whether it is good.
 
 A sound effect is one entry in `SFX` (`src/audio/sfx.js`), played with `audio.play('name')`.
-The effects are liked as they are; add, do not retune.
+The effects are liked as they are; add, do not retune. `?dev=audio` renders every effect and
+compares it, sample for sample, with the recorded one, so an accidental change shows.
 
 ## Colours, art and the look of a realm
 
-- A realm's colours: `ART_BIOMES` in `src/pixel/palette.js`, under the art set its realm maps to
-  (`REALM_TO_ART` in the same file). Skies and horizons: `src/pixel/backdrop.js`.
-- Blocks and the sea: `src/pixel/blocks.js`. Island scenery and landmarks: `src/pixel/decor.js`.
-- Whether a realm stands in water or floats in the sky: `WATER_REALMS` in `src/game/stage.js`.
+- A realm's colours: `REALM_ART` in `src/pixel/palette.js`, under the realm's key. Skies and
+  horizons: `src/pixel/backdrop.js`.
+- Blocks, the tiles they are painted with (`paintTile`) and the sea: `src/pixel/blocks.js`. Island scenery and landmarks: `src/pixel/decor.js`.
+- Whether a realm stands in water or floats in the sky: `water` in `CONST.REALMS`.
 - Pipo's bodies: `src/pixel/blobBody.js`; element dress: `src/pixel/elementArt.js`.
 - Everything is drawn with whole-pixel rectangles (`px(ctx, x, y, w, h, colour)`). Most sprites
   repaint only when their picture changes, 20 times a second at most, because uploading a
@@ -198,7 +219,10 @@ compared after) lists which stages a change to the art actually touched.
 ## The interface
 
 Markup is static in `index.html`; `src/ui.js` fills it in and `src/style.css` styles it. The
-theme's colours and fonts are variables at the top of the stylesheet. Text shown to the player
+theme's colours and fonts are variables at the top of the stylesheet, and each selector has
+one rule: change the look of a thing where it is defined, not by overriding it further down.
+`?dev=ui` (recorded before, compared after) lists every element whose style or position a
+change moved, on every screen; see testing.md for checking it at phone sizes. Text shown to the player
 is written once with keyboard tags (`[J]`, `[K/X]`); `src/hints.js` removes them for touch
 players, so write the tags and let it do that. Dialogue is in `src/story.js`.
 
@@ -207,6 +231,6 @@ Touch layout and readability on a small phone are the bar for anything on screen
 ## Ship it
 
 `main` deploys to Netlify (`npm run build`, publishing `dist/`). The service worker's cache name
-is stamped at build time (`scripts/stamp-sw.mjs`), so a new deploy replaces the old one on
-players' devices. Before pushing: `npm run check`, `npm run build`, and the browser checks that
+is stamped at build time (`scripts/stamp-sw.mjs`, which fails the build if it cannot), so a new
+deploy replaces the old one on players' devices. Before pushing: `npm run check`, `npm run build`, and the browser checks that
 match the change.

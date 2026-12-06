@@ -19,11 +19,12 @@ which, and how to read the results.
 | You changed | Run |
 | --- | --- |
 | Anything | `npm run check`, `npm run build` |
-| A refactor that should change nothing | the fingerprints, before and after |
+| A refactor that should change nothing | the fingerprints, before and after (`?dev=prints`) |
 | A stage's layout | `?dev=gates`, `?dev=routes&stages=N`, `?dev=locks&stages=N` |
 | Physics, collision, a shared stage piece, the generated passes | `?dev=routes` and `?dev=locks` on all stages, `?dev=courses` |
 | An air course or its pieces | `?dev=courses` |
-| Music or the audio engine | `?dev=audio`, then listen |
+| Music, a sound effect or the audio engine | `?dev=audio`, then listen |
+| The interface, its markup or its stylesheet | `?dev=ui`, at the desktop size and the phone sizes |
 | A power or evolution | play it; `?dev=powers` shows which forms changed |
 | Art, palettes, sprites | look at it (`?dev=at`); `?dev=pixels` shows which stages changed |
 | Anything that might cost frame time | `?dev=perf` |
@@ -41,7 +42,8 @@ npm run build        # the production build Netlify runs
 name that is used but never defined throws the first time that line runs, which for a rarely
 used branch can be weeks later. It also lists unused imports and variables, exports nothing
 imports, methods nothing calls, and style rules for classes that appear nowhere. The baseline is
-zero of each, so anything it prints is new.
+zero of each, so anything it prints is new. (In `src/dev` an export nothing imports is not
+reported: those are the functions meant to be called from the console.)
 
 `check:data` (`scripts/check-data.mjs`) imports the level, evolution and song data and checks
 what can be checked without playing: every gate has a trigger, every entity type has a
@@ -61,33 +63,61 @@ results; the same results are in `window.__dev` and in `localStorage` under `pip
 | --- | --- | --- |
 | `?dev=gates` | 3 units of open ground past every gate | instant |
 | `?dev=courses` | every air course can be flown to its crown, with fast and slow thumbs | 10 s |
-| `?dev=routes` | every stage can be finished by the starting form | about an hour |
+| `?dev=routes` | every stage can be finished by the starting form | about an hour (40 min split over two tabs) |
 | `?dev=locks` | no gate can be skipped (a 40 s smoke test per stage; see below) | 6 min |
-| `?dev=audio` | every track's level, peak and clipping | several minutes |
+| `?dev=audio` | every track's level, peak and clipping; every sound effect against its record | several minutes |
+| `?dev=quick` | `gates`, `courses` and `audio` in one go | several minutes |
 | `?dev=perf` | milliseconds per frame in every stage (limits: 4 ms logic, 10 ms a frame, on a desktop) | 20 s |
-| `?dev=trace`, `?dev=powers`, `?dev=pixels` | fingerprints (below) | 10 s each |
+| `?dev=trace`, `?dev=powers`, `?dev=pixels`, `?dev=ui` | fingerprints (below) | 10 to 30 s each |
+| `?dev=prints` | all four fingerprints, one page load each | 90 s |
 | `?dev=at&stage=3&x=40&y=6&z=0` | not a check: puts Pipo at a spot to look at | |
 
 Options: `&stages=3-5` or `&stages=0,6,9` limits `routes`, `locks` and `perf`;
-`&budget=1800` gives each stage that many seconds in `routes` and `locks`.
+`&budget=1800` gives each stage that many seconds in `routes` (900 if not given) and `locks`
+(40 if not given); `&frames=360` sets how long each part of `trace` plays; `?dev=at` also takes
+`&evo=spark` (the form to stand there as) and `&foes=1` (keep the enemies).
 
 The harness is `src/dev/harness.js`. It only exists on the dev server; the production build
 leaves it out.
 
 ### Fingerprints: proving a refactor changed nothing
 
-Three checks play fixed scripts with seeded random numbers and fold everything that happens
-into one number per stage or form. Same code, same numbers.
+Four checks record what the game does and compare it later. Three play fixed scripts with
+seeded random numbers and fold everything that happens into one number per stage or form; the
+fourth reads the interface. Same code, same record.
 
 - `?dev=trace`: each stage, played for about 18 seconds of button mashing from three places,
   with enemies, powers and bosses. Positions, health, shots and experience are folded in.
 - `?dev=powers`: each of the 64 forms casts its Power, Apex Skill and Pulse, on the ground and
   in the air, next to enemies. Button labels are folded in too.
 - `?dev=pixels`: each stage drawn at three places, every pixel folded in.
+- `?dev=ui`: every screen of the interface (title, play, dialogue, the four tabs of the Evolve
+  menu and its all-tiers view, pause, victory, each with touch controls on and off), with every
+  element's position, text and computed style. A difference is listed by screen, element and
+  property. The record is kept per window size.
 
-To use them: open each with `&save=1` before the change (it records the numbers), make the
-change, open them again without `&save=1`. Any stage or form whose number differs is listed.
-Record and compare in the same tab without resizing it, because `pixels` depends on window size.
+To use them: open each with `&save=1` before the change (it records), make the change, then
+open `?dev=prints`, which runs all four one after another and ends with a line for each. Any
+stage, form or element that differs is listed. Record and compare in the same tab without
+resizing it, because `pixels` and `ui` depend on window size. Each fingerprint needs a freshly
+loaded page (what one run leaves behind changes the next), which is why `prints` is a chain of
+page loads and not one script.
+
+The interface has layouts for small screens that a desktop window never shows. To record or
+compare `ui` at a phone size without resizing the window (which would spoil the `pixels`
+record), load the check in a frame of that size from the console of the test tab:
+
+```js
+const f = document.createElement('iframe');
+f.style.cssText = 'position:fixed;left:0;top:0;width:844px;height:390px;border:0;z-index:99999';
+f.src = '/?dev=ui&force=1';          // add &save=1 to record
+document.body.appendChild(f);        // when f.contentWindow.__dev.done, read its panel; f.remove()
+```
+
+The sizes used so far: 844x390 (a phone held sideways), 390x844 (upright) and 700x500.
+
+The sound effects have a record too: `?dev=audio&save=1` stores a fingerprint of every
+effect's samples, and `?dev=audio` compares against it from then on.
 
 They are for refactors. A deliberate change to movement, a stage, a power or the art is supposed
 to change them; then they are still useful for seeing exactly which stages or forms were
@@ -101,8 +131,8 @@ eight directions, steering in mid-air after a launch, kicking off kick walls and
 open only when their real trigger is reached. It plays the starting form (one jump, the Pulse),
 so a pass means no evolution is ever required.
 
-Reading a row: `finish` must be `yes`. `spots` is how many places it stood on, and it is
-reproducible: the audit starts every stage from the same clock and the same random seed, so the
+Reading a row: `finish` must be `yes`. `spots` (in the row's data in `window.__dev`, not in the
+printed line) is how many places it stood on, and it is reproducible: the audit starts every stage from the same clock and the same random seed, so the
 same code and level data always give the same number, in any tab and any order. A changed
 number means reachability changed. `relics` and `shards` say how many it happened to
 collect. A shard it missed is not a failure: the flood only reports what it flew through, and
@@ -159,7 +189,10 @@ each wall like a slow thumb. All 12 runs must end with the crown.
 
 `?dev=audio` renders 18 seconds of every track offline through the real mixer
 (`src/dev/audioCheck.js`) and measures it. It passes when nothing clips, the peak is under
--12 dB and the level is between -36 and -29 dB RMS. As of December 2026 the nine tracks sit
+-12 dB and the level is between -36 and -29 dB RMS. It then renders each of the 24 sound
+effects the same way: each must be audible (a peak between -60 and -3 dB) and, once recorded,
+identical to its record. That second half exists because the effects once went silent for a
+whole round of music work: their output was left unconnected and the error was swallowed. As of December 2026 the nine tracks sit
 between -31.3 and -33.3 dB RMS with peaks under -16.5 dB.
 
 For mixing, from the console on the test port:

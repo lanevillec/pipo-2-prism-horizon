@@ -20,7 +20,7 @@ npm run build       # what Netlify runs
 
 Browser checks are addresses on the test port: `?dev=gates`, `?dev=courses`, `?dev=routes`,
 `?dev=locks`, `?dev=audio`, `?dev=perf`, and the fingerprints `?dev=trace`, `?dev=powers`,
-`?dev=pixels`. See docs/testing.md.
+`?dev=pixels`, `?dev=ui` (all four at once: `?dev=prints`). See docs/testing.md.
 
 ## Rules
 
@@ -33,8 +33,14 @@ Browser checks are addresses on the test port: `?dev=gates`, `?dev=courses`, `?d
 - **Every gate keeps 3 units of open ground past it** (`GATE_PORCH`). No hidden jumps.
 - **Nothing on a required route may need an evolution.** The route audit plays the base form.
 - **A refactor is proven with the fingerprints** (record before, compare after), not by eye.
+  Data files are proven by comparing what they export before and after.
 - **Music stays straight-time** (no swing or dotted rhythms), warm, one song per realm. The
-  sound effects are liked as they are.
+  sound effects are liked as they are; `?dev=audio` checks they still sound, sample for sample.
+- **One word per idea.** A realm is a `realm` everywhere (`CONST.REALMS`, `REALM_ART`, a
+  stage's `realm`); things that come in kinds are tables with one entry each (`POWERS`,
+  `PROPS`, `ENEMIES`, `BOSSES`, `SFX`). Add to the table; do not add a branch on the kind.
+- **No guards for what cannot happen.** A fallback for a value every caller supplies hides the
+  real shape of the data (and once hid a bug). If a value can be missing, say when.
 - **The bar for anything in play is a phone**: readable landings, forgiving edges, thumb-sized
   controls. Prefer platforming over crate puzzles.
 - Do not recreate another game's characters, levels, art or music.

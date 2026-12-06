@@ -94,13 +94,14 @@ export async function renderEffect(name) {
   const ctx = new OfflineAudioContext(1, rate * 3, rate);
   // The engine only plays into a running context; an offline one is 'suspended' until rendered
   Object.defineProperty(ctx, 'state', { value: 'running' });
+  // Seeded through the effect itself: the two dialogue blips pick their pitch at random
   const realRandom = Math.random;
   Math.random = seeded(7);
   const eng = new AudioEngine();
   eng.ctx = ctx;
   eng._build();
-  Math.random = realRandom;
   SFX[name](eng);
+  Math.random = realRandom;
   const data = (await ctx.startRendering()).getChannelData(0);
   let peak = 0;
   let hash = 0x811c9dc5;

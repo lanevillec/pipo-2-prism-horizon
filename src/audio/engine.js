@@ -332,9 +332,8 @@ export class AudioEngine {
     // kick, clap and bass drop out and the tone filter closes, opening again as the beat
     // comes back. Each eight bars end with the song's fill.
     const full = pass % 2 === 1;
-    const long = song.len >= 64;
     const dropLen = song.len >> 2;
-    const drop = long && pass % 4 === 2 && i < dropLen;
+    const drop = pass % 4 === 2 && i < dropLen;
     if (drop && i === 0) {
       const cut = tr.tone.frequency;
       cut.setValueAtTime(song.tape, t);
@@ -414,8 +413,8 @@ export class AudioEngine {
       }
     }
     if (fill === 'drop' && beat === 2) this._riser(tr, t, 6 * S);
-    if (long && pass % 4 === 2 && i === dropLen - 8) this._riser(tr, t, 8 * S);
-    if (long && pass % 4 === 2 && i === dropLen) this._noiseAt(tr.perc, t, 0.8, 0.06, 3200, 'bandpass', 0.5);
+    if (pass % 4 === 2 && i === dropLen - 8) this._riser(tr, t, 8 * S);
+    if (pass % 4 === 2 && i === dropLen) this._noiseAt(tr.perc, t, 0.8, 0.06, 3200, 'bandpass', 0.5);
 
     if (song.hats) {
       const soft = drop ? 0.6 : 1;
@@ -426,8 +425,8 @@ export class AudioEngine {
 
   /**
    * One oscillator with a shaped level. 'hold': struck, then sustained to the end of the note.
-   * 'pluck': struck, then dying away over the note. 'swell': faded in and out. 'soft': eased
-   * in and let go slowly, so notes run into each other. 'wash': a slow rise and a slow fall.
+   * 'pluck': struck, then dying away over the note. 'soft': eased in and let go slowly, so
+   * notes run into each other. 'wash': a slow rise and a slow fall.
    */
   _osc(dest, type, freq, t, dur, vol, shape = 'hold', detune = 0, vib = null) {
     const ctx = this.ctx;
@@ -444,11 +443,6 @@ export class AudioEngine {
       gain.linearRampToValueAtTime(vol, t + 0.004);
       gain.exponentialRampToValueAtTime(vol * 0.03, end);
       end += 0.03;
-      gain.linearRampToValueAtTime(0.0001, end);
-    } else if (shape === 'swell') {
-      gain.linearRampToValueAtTime(vol, t + Math.min(0.09, dur * 0.3));
-      gain.setValueAtTime(vol, end);
-      end += 0.22;
       gain.linearRampToValueAtTime(0.0001, end);
     } else if (shape === 'soft' || shape === 'wash') {
       const rise = t + (shape === 'wash' ? Math.min(0.35, dur * 0.4) : Math.min(0.03, dur * 0.3));
@@ -665,7 +659,7 @@ export class AudioEngine {
   }
 
   /** One note of a sound effect: an oscillator with a fast attack that dies away, optionally sliding in pitch. */
-  tone(freq, dur, type = 'sine', vol = 0.14, slideTo = null, dest = 'sfx', delay = 0) {
+  tone(freq, dur, type = 'sine', vol = 0.14, slideTo = null, delay = 0) {
     if (this.muted || !this.ctx || this.ctx.state !== 'running' || freq <= 0) return;
     try {
       const t0 = this.ctx.currentTime + delay;
@@ -678,28 +672,28 @@ export class AudioEngine {
       gain.gain.linearRampToValueAtTime(vol, t0 + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       osc.connect(gain);
-      gain.connect(dest === 'music' ? this.musicGain : this.sfxGain);
+      gain.connect(this.sfxGain);
       osc.start(t0);
       osc.stop(t0 + dur + 0.025);
     } catch {}
   }
 
   /** A burst of filtered noise for a sound effect. */
-  noise(dur, vol = 0.14, delay = 0, freq = 1400, dest = 'sfx', filterType = 'bandpass') {
+  noise(dur, vol = 0.14, delay = 0, freq = 1400) {
     if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.noiseBuf) return;
     try {
       const t0 = this.ctx.currentTime + delay;
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuf;
       const filter = this.ctx.createBiquadFilter();
-      filter.type = filterType;
+      filter.type = 'bandpass';
       filter.frequency.value = freq;
       const gain = this.ctx.createGain();
       gain.gain.setValueAtTime(vol, t0);
       gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(dest === 'music' ? this.musicGain : this.sfxGain);
+      gain.connect(this.sfxGain);
       src.start(t0);
       src.stop(t0 + dur + 0.015);
     } catch {}

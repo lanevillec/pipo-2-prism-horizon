@@ -13,6 +13,9 @@
 // The engine colours the chords with sevenths and ninths that suit the melody. Other settings:
 //   bpm       beats a minute (two steps to a beat)
 //   voice     the melody's instrument: soft, mallet, bell, flute, keys, warm or chip
+//   leadVol, leadCut   the melody's level, and where its filter rolls off in Hz (3000 if not given)
+//   bassVol, bassSaw   the bass's level, and how much of a sawtooth edge it has (none if not given)
+//   keysEcho  how much of the electric piano goes to the echo (0.25 if not given)
 //   keys, pad, seq, hats, kick   levels of the electric piano, the held wash, the synth line,
 //             the closed hats that tick on every sixteenth, and the kick
 //   seqWave, seqBase, seqCut     the synth line's wave, lowest note (MIDI) and filter
