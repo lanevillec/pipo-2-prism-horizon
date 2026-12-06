@@ -109,14 +109,17 @@ collect. A shard it missed is not a failure: the flood only reports what it flew
 some shards are meant for evolved forms. It skips enemies and bosses, and it assumes a crate can be pushed onto a plate once both have been
 reached at the same height.
 
-`?dev=locks` runs the same flood with every gate held shut and the crates frozen. It passes when
-the exit is **not** reached in any stage that has a gate. A failure names the gate that was
+`?dev=locks` runs the same flood with the puzzles left unsolved: Pipo never pulses, the crates
+are frozen and relics never count. (A lever he can walk into still flips, as it does in play.)
+It passes when the exit is **not** reached in any stage that has a gate. A failure names the gate that was
 skipped and the two spots the route passed between. By default it gives each stage 40 seconds,
 which on the slow stages ends before the flood has even reached the first gate (the row says
 how far it got). That is a smoke test. After changing a stage's layout run
-`?dev=locks&stages=N&budget=900`: the flood then runs until it has nowhere left to go, and the
-row should say so, with its furthest point short of the first gate. That proves the first
-gate; test a later gate by hand (stand past the earlier ones with `?dev=at` and try to get by).
+`?dev=locks&stages=N&budget=1800`: the flood then runs until it has nowhere left to go, and the
+row should say so, with its furthest point about a unit short of the first unsolved gate. That
+proves that gate; test a later one by hand (stand past the earlier ones with `?dev=at` and try
+to get by). The thorough pass over all twelve gated stages takes about 40 minutes in two tabs;
+the slowest stage (5-2) needs 11 minutes.
 
 Practical notes, learned the slow way:
 
@@ -202,8 +205,8 @@ one sheet, for art work.
 
 5 December 2026, after the code was reorganised: `check` clean; all three fingerprints identical
 before and after; level data identical byte for byte; 12 of 12 air courses; gates clean; all
-nine tracks in range; every stage `yes` in the route audit; the lock pass (at its default 40
-seconds) clean on the 12 stages with gates.
+nine tracks in range; every stage `yes` in the route audit; the lock pass clean on the 12
+stages with gates, both at its default 40 seconds and run to exhaustion.
 
 Seconds and shards collected per stage in that audit, for comparison next time (the seconds
 are what to expect; `spots` became reproducible only afterwards, so there is no baseline for
@@ -217,6 +220,24 @@ it yet):
 | Realm 4 | 414 s, 3/4 | 250 s, 2/3 | 14 s, 2/3 |
 | Realm 5 | 64 s, 4/4 | 263 s, 2/3 | 20 s, 2/3 |
 | Realm 6 | 438 s, 2/3 | 168 s, 3/4 | boss arena |
+
+The thorough lock pass, with the reproducible audit (so these `spots` are a baseline): where
+the flood ran out of places, the gate that stopped it, and the spots it stood on.
+
+| Stage | Stopped at x | Gate | Spots | Seconds |
+| --- | --- | --- | --- | --- |
+| 1-1 | 43.9 | A at 44.8 | 504 | 393 |
+| 1-2 | 61.3 | relic gate at 62.2 | 403 | 453 |
+| 1-3 | 23.1 | A at 24.0 | 186 | 54 |
+| 2-1 | 27.9 | A at 28.8 | 325 | 461 |
+| 2-2 | 65.8 | relic gate at 66.8 (A opens from its lever) | 589 | 286 |
+| 3-1 | 47.4 | A at 48.4 | 469 | 228 |
+| 3-2 | 47.4 | relic gate at 48.4 | 399 | 476 |
+| 4-1 | 50.9 | A at 51.8 | 407 | 367 |
+| 4-2 | 25.1 | relic gate at 26.0 | 219 | 423 |
+| 5-1 | 45.5 | A at 46.4 | 360 | 44 |
+| 5-2 | 46.9 | relic gate at 47.8 | 475 | 663 |
+| 6-1 | 24.8 | A at 25.8 | 248 | 298 |
 
 One thing that run taught: before the audit was made reproducible, the page's own frame loop
 nudged the world between its steps, and the same code could collect 3 of 3 shards in 2-1 on
