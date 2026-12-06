@@ -353,14 +353,8 @@ export const depthAidsMethods = {
   },
 
   _updateDropShadow(shadow, x, y, z) {
-    let bestY = this.seaY != null ? this.seaY : -999;
-    for (const b of this.blocks) {
-      if (!this._isBlockSolid(b, false)) continue;
-      const top = b.curY + b.h / 2;
-      if (top <= y + 0.15 && Math.abs(x - b.curX) <= b.w / 2 + 0.1 && Math.abs(z - b.curZ) <= b.d / 2 + 0.1) {
-        if (top > bestY) bestY = top;
-      }
-    }
+    // The shadow falls on the ground below, or on the water where that is higher
+    const bestY = Math.max(this._groundBelow(x, y, z) ?? -999, this.seaY ?? -999);
     if (bestY > -500 && y >= bestY - 0.2) {
       shadow.visible = true;
       shadow.position.set(x, bestY + 0.03, z);

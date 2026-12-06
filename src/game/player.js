@@ -191,6 +191,106 @@ export const playerMethods = {
     // recharge keep real time
     const dt = realDt * CONST.PLAYER_PACE;
 
+    this._tickPlayerClocks(realDt, dt);
+
+    // The view is fixed, so stick directions map straight onto the world: right is +x, up is away
+    const mv = this.input.getMoveVector();
+    if (Math.abs(mv.x) > 0.2) p.facing = mv.x > 0 ? 1 : -1;
+
+    const maxSpd = this.getMoveSpeed();
+    this._steer(mv, maxSpd, dt);
+    this._tryJump(evo, maxSpd);
+
+    // Variable jump height & Feather Glide
+    const canGlide = ab.glide || this.hasPerk('feather_glide');
+    let grav = CONST.GRAVITY;
+    if (p.vy <= 0 || p.onGround) p.launched = false;
+    if (p.vy > 0 && !this.input.isHeld('jump') && !p.slamActive && !p.launched) {
+      grav *= 1.55;
+    }
+    if (p.vy < 0 && canGlide && this.input.isHeld('jump') && !p.slamActive) {
+      grav *= 0.28;
+      p.vy = Math.max(p.vy, -3.4);
+    }
+
+    if (p.dashTimer <= 0 && !p.slamActive) {
+      p.vy = Math.max(-CONST.MAX_FALL, p.vy - grav * dt);
+    }
+
+    // The three action buttons
+    const cdMult = this.progress.upgrades.aether >= 4 ? 0.85 : 1;
+    if (this.input.consumeAction('pulse') && p.pulseCd <= 0) {
+      p.pulseCd = 0.42 * cdMult;
+      this._doPulse(false);
+    }
+    if (this.input.consumeAction('power') && p.powerCd <= 0 && this.hasEvoPower()) {
+      this._doEvoPower(cdMult);
+    }
+    if (this.input.consumeAction('apex') && p.apexCd <= 0 && this.hasApexSkill()) {
+      this._doApexSkill(cdMult);
+    }
+
+    // Move, one axis at a time, stopping at whatever is solid
+    const ignorePhantom = p.phaseTimer > 0;
+    const prevY = p.y;
+    this._easeOntoLedge(mv, dt, ignorePhantom);
+    const startX = p.x;
+    const startZ = p.z;
+    this._moveSideways(dt, ignorePhantom, startX, startZ);
+    this._pushCrates();
+    this._stayBehindBarriers(ignorePhantom, startX);
+    this._holdAtEdge(dt, startX, startZ);
+    this._touchKickWalls(dt);
+    const standingBlock = this._moveVertically(evo, dt, prevY, ignorePhantom);
+    this._rememberSafeSpot(standingBlock);
+
+    // Carry Pipo with moving platforms!
+    if (standingBlock && standingBlock.kind === 'moving') {
+      p.x += standingBlock.curX - standingBlock.prevX;
+      p.y += standingBlock.curY - standingBlock.prevY;
+      p.z += standingBlock.curZ - standingBlock.prevZ;
+    }
+
+    // Missing a jump: a splash (or a long fall) costs one heart
+    if (p.y < this.killY) {
+      p.slamActive = false;
+      if (this.seaY != null) {
+        this.spawnBurst(p.x, this.seaY + 0.2, p.z, '#d8fcff', 14);
+        this.audio.play('hurt');
+      }
+      p.invuln = 0;
+      // A knockout sends Pipo back to the checkpoint (with a full heal); otherwise the fall
+      // costs its heart and he is set down where he last stood on firm ground
+      if (!this.damagePlayer(1)) this._returnToSafeSpot();
+    }
+
+    // Relax squash & stretch
+    p.squashX += (1 - p.squashX) * Math.min(1, dt * 11);
+    p.squashY += (1 - p.squashY) * Math.min(1, dt * 11);
+
+    this.playerRig.root.position.set(p.x, p.y, p.z);
+    this._drawPlayerSprite();
+
+    this._leaveFootsteps(evo, dt);
+
+    if (this._hint) {
+      this._hint.t += realDt;
+      if (this._hint.t > 3) this._hint = null;
+      else if (this._hint.t > 1.1 && Math.hypot(p.x - this._hint.x, p.z - this._hint.z) > 2.5) {
+        this.ui.hideToast(this._hint.text);
+        this._hint = null;
+      }
+    }
+
+    this._updateDropShadow(this.playerShadow, p.x, p.y, p.z);
+    this._updateDepthAids(dt);
+    this._updateWallFade(dt);
+  },
+
+  /** Cooldowns, shields and recharge run on real time; jump timing on Pipo's own clock. */
+  _tickPlayerClocks(realDt, dt) {
+    const p = this.player;
+    const ab = this.getEvo().abilities;
     p.invuln = Math.max(0, p.invuln - realDt);
     p.flash = Math.max(0, p.flash - realDt);
     p.pulseCd = Math.max(0, p.pulseCd - realDt);
@@ -214,15 +314,11 @@ export const playerMethods = {
 
     // Gentle passive energy recharge
     p.energy = Math.min(this.getMaxEnergy(), p.energy + realDt * 5.2);
+  },
 
-    // The view is fixed, so stick directions map straight onto the world: right is +x, up is away
-    const mv = this.input.getMoveVector();
-    const moveX = mv.x;
-    const moveZ = mv.z;
-    if (Math.abs(moveX) > 0.2) p.facing = moveX > 0 ? 1 : -1;
-
-    const maxSpd = this.getMoveSpeed();
-
+  /** Sideways speed: a dash, a slam and a fresh wall kick carry Pipo; otherwise the stick does. */
+  _steer(mv, maxSpd, dt) {
+    const p = this.player;
     if (p.dashTimer > 0) {
       p.dashTimer -= dt;
       if (p.dashTimer <= 0) this.fx.burst(this.getElement(), p.x, p.y + 0.5, p.z, { size: 48, life: 0.3 });
@@ -243,8 +339,8 @@ export const playerMethods = {
       if (mv.mag > 0.05) {
         // Ease toward the stick's speed, but never slower than a firm push, so a start or a
         // turn-around is felt at once instead of building up (ice stays slippery)
-        const gapX = moveX * maxSpd - p.vx;
-        const gapZ = moveZ * maxSpd - p.vz;
+        const gapX = mv.x * maxSpd - p.vx;
+        const gapZ = mv.z * maxSpd - p.vz;
         const gap = Math.hypot(gapX, gapZ);
         if (gap > 1e-4) {
           const push = p.onGround ? (p.onIce ? 0 : accel * 1.5) : accel;
@@ -252,7 +348,7 @@ export const playerMethods = {
           p.vx += (gapX / gap) * step;
           p.vz += (gapZ / gap) * step;
         }
-        const targetYaw = Math.atan2(moveX, moveZ);
+        const targetYaw = Math.atan2(mv.x, mv.z);
         let dYaw = targetYaw - p.yaw;
         while (dYaw > Math.PI) dYaw -= Math.PI * 2;
         while (dYaw < -Math.PI) dYaw += Math.PI * 2;
@@ -266,20 +362,21 @@ export const playerMethods = {
         }
       }
     }
+  },
 
-    // Jump buffering & Multi-Jump & Float Glide!
+  /** A jump pressed a moment early still counts; it is a ground jump, a wall kick or an air jump. */
+  _tryJump(evo, maxSpd) {
+    const p = this.player;
     if (this.input.consumeAction('jump')) {
       p.jumpBuf = CONST.JUMP_BUFFER;
     }
-
-    const maxJumps = ab.maxJumps;
     if (p.jumpBuf > 0) {
       if (p.coyote > 0) {
         p.vy = this.getJumpVel();
         p.onGround = false;
         p.coyote = 0;
         p.jumpBuf = 0;
-        p.jumpsLeft = maxJumps - 1;
+        p.jumpsLeft = evo.abilities.maxJumps - 1;
         p.squashX = 0.74;
         p.squashY = 1.32;
         this.audio.play('jump');
@@ -309,43 +406,15 @@ export const playerMethods = {
         this.spawnBurst(p.x, p.y + 0.1, p.z, evo.accent || '#8cf2ff', 9);
       }
     }
+  },
 
-    // Variable jump height & Feather Glide
-    const canGlide = ab.glide || this.hasPerk('feather_glide');
-    let grav = CONST.GRAVITY;
-    if (p.vy <= 0 || p.onGround) p.launched = false;
-    if (p.vy > 0 && !this.input.isHeld('jump') && !p.slamActive && !p.launched) {
-      grav *= 1.55;
-    }
-    if (p.vy < 0 && canGlide && this.input.isHeld('jump') && !p.slamActive) {
-      grav *= 0.28;
-      p.vy = Math.max(p.vy, -3.4);
-    }
-
-    if (p.dashTimer <= 0 && !p.slamActive) {
-      p.vy = Math.max(-CONST.MAX_FALL, p.vy - grav * dt);
-    }
-
-    // Actions: Squish Pulse, Evo Power, Apex Skill!
-    const cdMult = this.progress.upgrades.aether >= 4 ? 0.85 : 1;
-    if (this.input.consumeAction('pulse') && p.pulseCd <= 0) {
-      p.pulseCd = 0.42 * cdMult;
-      this._doPulse(false);
-    }
-    if (this.input.consumeAction('power') && p.powerCd <= 0 && this.hasEvoPower()) {
-      this._doEvoPower(cdMult);
-    }
-    if (this.input.consumeAction('apex') && p.apexCd <= 0 && this.hasApexSkill()) {
-      this._doApexSkill(cdMult);
-    }
-
-    // Move & Collide in 3D!
-    const ignorePhantom = p.phaseTimer > 0;
-    const prevY = p.y;
+  /**
+   * Depth is the hard axis to judge in this view: a fall that would miss a ledge by a whisker in
+   * depth is eased onto it, unless the stick is steering away from it.
+   */
+  _easeOntoLedge(mv, dt, ignorePhantom) {
+    const p = this.player;
     const r = CONST.PLAYER_RADIUS;
-
-    // Depth is the hard axis to judge in this view: a fall that would miss a ledge by a whisker
-    // in depth is eased onto it, unless the stick is steering away from it
     if (!p.onGround && p.vy < 0 && !p.slamActive && p.dashTimer <= 0) {
       for (const b of this.blocks) {
         if (b.barrier || b.kind === 'hazard' || !this._isBlockSolid(b, ignorePhantom)) continue;
@@ -361,9 +430,12 @@ export const playerMethods = {
         break;
       }
     }
+  },
 
-    // Horizontal X + Z
-    const startX = p.x;
+  /** Moves along x, then along z, stopping at walls and stepping up small ledges. */
+  _moveSideways(dt, ignorePhantom, startX, startZ) {
+    const p = this.player;
+    const r = CONST.PLAYER_RADIUS;
     p.x += p.vx * dt;
     for (const b of this.blocks) {
       if (!this._isBlockSolid(b, ignorePhantom)) continue;
@@ -392,7 +464,6 @@ export const playerMethods = {
       }
     }
 
-    const startZ = p.z;
     p.z += p.vz * dt;
     for (const b of this.blocks) {
       if (!this._isBlockSolid(b, ignorePhantom)) continue;
@@ -414,8 +485,12 @@ export const playerMethods = {
         }
       }
     }
+  },
 
-    // Locked crates stay snapped firmly onto their pressure plates!
+  /** Walking into a crate shoves it (one locked onto its plate stays put). */
+  _pushCrates() {
+    const p = this.player;
+    const r = CONST.PLAYER_RADIUS;
     for (const c of this.crates) {
       if (c.locked) continue;
       const dx = p.x - c.x;
@@ -433,9 +508,15 @@ export const playerMethods = {
         }
       }
     }
+  },
 
-    // Gate barriers are absolute: whatever shoved Pipo this frame (a crate, a knock, a gate
-    // closing on him), he ends it on the side of the wall he started on
+  /**
+   * Gate barriers are absolute: whatever shoved Pipo this frame (a crate, a knock, a gate
+   * closing on him), he ends it on the side of the wall he started on.
+   */
+  _stayBehindBarriers(ignorePhantom, startX) {
+    const p = this.player;
+    const r = CONST.PLAYER_RADIUS;
     for (const b of this.blocks) {
       if (!b.barrier || !this._isBlockSolid(b, ignorePhantom)) continue;
       if (this._overlapsBlock(p.x, p.y, p.z, r, b)) {
@@ -444,10 +525,16 @@ export const playerMethods = {
         if (p.vx * side < 0) p.vx = 0;
       }
     }
+  },
 
-    // Edge hold: about to run off a ledge with only a long fall beyond it, Pipo teeters on the
-    // brink for a moment instead. A stick still held after that walks him off, and a jump from
-    // the brink leaves at full speed, so nothing deliberate is taken away.
+  /**
+   * Edge hold: about to run off a ledge with only a long fall beyond it, Pipo teeters on the
+   * brink for a moment instead. A stick still held after that walks him off, and a jump from the
+   * brink leaves at full speed, so nothing deliberate is taken away.
+   */
+  _holdAtEdge(dt, startX, startZ) {
+    const p = this.player;
+    const r = CONST.PLAYER_RADIUS;
     if (p.onGround && p.vy <= 0 && p.dashTimer <= 0 && !p.slamActive && (p.x !== startX || p.z !== startZ)
       && !this._hasFooting(p.x, p.y, p.z, r) && this._overLongDrop(p.x, p.y, p.z, p.x - startX, p.z - startZ)) {
       if (p.edgeT < CONST.EDGE_HOLD) {
@@ -470,9 +557,15 @@ export const playerMethods = {
     } else if (p.edgeT > 0) {
       p.edgeT = Math.max(0, p.edgeT - dt);
     }
+  },
 
-    // Kick walls: in the air against one, Pipo slides down it slowly and a jump springs him
-    // off it (handled with the other jumps above)
+  /**
+   * Kick walls: in the air against one, Pipo slides down it slowly and a jump springs him off it
+   * (see _tryJump).
+   */
+  _touchKickWalls(dt) {
+    const p = this.player;
+    const r = CONST.PLAYER_RADIUS;
     p.wallT = Math.max(0, p.wallT - dt);
     if (!p.onGround && p.dashTimer <= 0 && !p.slamActive) {
       for (const b of this.blocks) {
@@ -491,8 +584,15 @@ export const playerMethods = {
         }
       }
     }
+  },
 
-    // Vertical Y
+  /**
+   * Rises or falls, landing on tops and bumping undersides. Returns the block Pipo ends up
+   * standing on, if any.
+   */
+  _moveVertically(evo, dt, prevY, ignorePhantom) {
+    const p = this.player;
+    const r = CONST.PLAYER_RADIUS;
     p.y += p.vy * dt;
     const wasOnGround = p.onGround;
     p.onGround = false;
@@ -527,7 +627,7 @@ export const playerMethods = {
           p.vy = 0;
           p.onGround = true;
           p.coyote = CONST.COYOTE_TIME;
-          p.jumpsLeft = maxJumps;
+          p.jumpsLeft = evo.abilities.maxJumps;
           standingBlock = b;
           if (b.kind === 'ice') p.onIce = true;
           if (b.kind === 'crumble' && b.crumbleState === 'solid') {
@@ -540,9 +640,15 @@ export const playerMethods = {
         }
       }
     }
+    return standingBlock;
+  },
 
-    // Remember firm ground (not a lift, a crumbling log or a blinking petal), a step in from
-    // its edge: this is where a fall puts Pipo back
+  /**
+   * Remembers firm ground (not a lift, a crumbling log or a blinking petal), a step in from its
+   * edge: this is where a fall puts Pipo back.
+   */
+  _rememberSafeSpot(standingBlock) {
+    const p = this.player;
     if (standingBlock && !standingBlock.blink && (standingBlock.kind !== 'moving' && standingBlock.kind !== 'crumble' && standingBlock.kind !== 'cracked')) {
       const b = standingBlock;
       const inX = Math.max(0, b.w / 2 - 0.8);
@@ -555,36 +661,11 @@ export const playerMethods = {
       s.y = b.curY + b.h / 2;
       s.block = b;
     }
+  },
 
-    // Carry Pipo with moving platforms!
-    if (standingBlock && standingBlock.kind === 'moving') {
-      p.x += standingBlock.curX - standingBlock.prevX;
-      p.y += standingBlock.curY - standingBlock.prevY;
-      p.z += standingBlock.curZ - standingBlock.prevZ;
-    }
-
-    // Missing a jump: a splash (or a long fall) costs one heart
-    if (p.y < this.killY) {
-      p.slamActive = false;
-      if (this.seaY != null) {
-        this.spawnBurst(p.x, this.seaY + 0.2, p.z, '#d8fcff', 14);
-        this.audio.play('hurt');
-      }
-      p.invuln = 0;
-      // A knockout sends Pipo back to the checkpoint (with a full heal); otherwise the fall
-      // costs its heart and he is set down where he last stood on firm ground
-      if (!this.damagePlayer(1)) this._returnToSafeSpot();
-    }
-
-    // Relax squash & stretch
-    p.squashX += (1 - p.squashX) * Math.min(1, dt * 11);
-    p.squashY += (1 - p.squashY) * Math.min(1, dt * 11);
-
-    // Update sprite & drop shadow
-    this.playerRig.root.position.set(p.x, p.y, p.z);
-    this._drawPlayerSprite();
-
-    // Elemental Footstep Dust & Sparkle Trails as Pipo runs or dashes!
+  /** Dust underfoot; the evolved forms leave their element, and a dash leaves afterimages. */
+  _leaveFootsteps(evo, dt) {
+    const p = this.player;
     this.footstepCd = Math.max(0, this.footstepCd - dt);
     const moveSpd = Math.hypot(p.vx, p.vz);
     if ((p.onGround && moveSpd > 3.2 && this.footstepCd <= 0) || (p.dashTimer > 0 && this.footstepCd <= 0)) {
@@ -600,19 +681,6 @@ export const playerMethods = {
         this.spawnBurst(p.x, p.y + 0.12, p.z, evo.hi || '#e8fcff', 2);
       }
     }
-
-    if (this._hint) {
-      this._hint.t += realDt;
-      if (this._hint.t > 3) this._hint = null;
-      else if (this._hint.t > 1.1 && Math.hypot(p.x - this._hint.x, p.z - this._hint.z) > 2.5) {
-        this.ui.hideToast(this._hint.text);
-        this._hint = null;
-      }
-    }
-
-    this._updateDropShadow(this.playerShadow, p.x, p.y, p.z);
-    this._updateDepthAids(dt);
-    this._updateWallFade(dt);
   },
 
   /** Whether something solid is under Pipo's feet at (x, y, z), by the same reach a landing uses. */
