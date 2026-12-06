@@ -276,7 +276,7 @@ export const playerMethods = {
     if (this._hint) {
       this._hint.t += realDt;
       if (this._hint.t > 3) this._hint = null;
-      else if (this._hint.t > 1.1 && Math.hypot(p.x - this._hint.x, p.z - this._hint.z) > 2.5) {
+      else if (this._hint.t > 0.8 && Math.hypot(p.x - this._hint.x, p.z - this._hint.z) > 1.5) {
         this.ui.hideToast(this._hint.text);
         this._hint = null;
       }

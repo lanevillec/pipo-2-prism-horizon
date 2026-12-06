@@ -149,6 +149,7 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   font-size: 13px;
   letter-spacing: 0.02em;
   padding: 8px 14px;
+  pointer-events: auto;
   cursor: pointer;
   --lip: #1b2062;
   background: #3b4698;
@@ -514,7 +515,6 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
 /* Toast Banner */
 #toast-banner {
   position: absolute;
-  bottom: calc(18px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
   max-width: min(520px, 86vw);
@@ -524,7 +524,8 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   font-weight: 800;
   text-align: center;
   z-index: 30;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
   background: rgba(28, 32, 92, 0.94);
   border: 2px solid rgba(255, 255, 255, 0.5);
   color: #ffffff;
@@ -549,6 +550,7 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   display: flex;
   gap: 14px;
   padding: 14px 16px;
+  pointer-events: auto;
   cursor: pointer;
 }
 

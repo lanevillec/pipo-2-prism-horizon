@@ -165,6 +165,9 @@ export class UIManager {
     this.el.btnMute.addEventListener('click', () => this.toggleMute());
     this.el.btnToggleMutePause.addEventListener('click', () => this.toggleMute());
 
+    // A message can be tapped away
+    this.el.toast.addEventListener('pointerdown', () => this.hideToast());
+
     this.el.btnHudToggle.addEventListener('click', () => {
       this.hudCollapsed = !this.hudCollapsed;
       this.el.hud.classList.toggle('hud-collapsed', this.hudCollapsed);
@@ -284,6 +287,8 @@ export class UIManager {
 
   showToast(text, durationMs = 3400) {
     this.el.toast.textContent = hintText(text);
+    // Just under the HUD, whatever its height: clear of Pipo, the ground ahead and both thumbs
+    this.el.toast.style.top = `${Math.round(this.el.hud.getBoundingClientRect().bottom) + 8}px`;
     this.el.toast.classList.remove('hidden');
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => this.el.toast.classList.add('hidden'), durationMs);
