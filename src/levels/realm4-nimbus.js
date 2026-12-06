@@ -46,7 +46,7 @@ export const REALM_4 = [
     hint: 'Ascend the floating Observatory tiers, unlock the Dual Gates, and reach the Grand Tier 4 Altar!',
     blocks: [
       isl(0, 0, 0, 9.0, 8.0),
-      mov(8.8, 0.4, 0, 4.2, 4.2, 6.0, 2.4, 0, 2.6),
+      mov(8.8, 0.4, 0, 4.2, 4.2, 4.35, 2.4, 0, 2.6),
       isl(20.8, 2.8, 0, 11.2, 10.0),
       // Upper balcony with Relic!
       plat(20.8, 6.2, -6.6, 6.0, 4.6),

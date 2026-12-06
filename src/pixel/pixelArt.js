@@ -150,9 +150,6 @@ function drawVex(ctx, x, y, w, h, vexForm, opts, time) {
   const kitTier = Math.min(5, Math.max(1, vexForm.tier || 1) + (phase - 1));
 
   ctx.save();
-  if (opts && opts.flash > 0) {
-    ctx.filter = 'brightness(2.4)';
-  }
 
   // Telegraph charge warning ring before signature opposite-element attack!
   if (opts && opts.telegraph > 0) {
@@ -324,7 +321,6 @@ function drawEnemy(ctx, e, time) {
   const x = Math.round(e.x);
   const y = Math.round(e.y);
   ctx.save();
-  if (e.flash > 0) ctx.filter = 'brightness(2.5)';
 
   if (e.kind === 'slime') {
     const squish = Math.round(Math.sin(time * 7 + e.x * 0.05) * 1.2);
@@ -439,7 +435,6 @@ function drawGuardian(ctx, x, y, w, h, kind, state, time) {
   const rx = Math.round(x);
   const ry = Math.round(y);
   ctx.save();
-  if (state.flash > 0) ctx.filter = 'brightness(2.4)';
 
   // Telegraph aura ring before signature attack!
   if (state.telegraph > 0) {

@@ -1,7 +1,7 @@
 // Building a stage from its level data (blocks, entities, scenery, the title diorama) and moving its blocks each frame.
 // These are methods of Game (see game.js): `this` is the game.
 import { CONST } from '../constants.js';
-import { LEVELS } from '../levels/index.js';
+import { LEVELS, moverOffset } from '../levels/index.js';
 import { disposeGroup } from '../gpuPool.js';
 import { Boss } from './boss.js';
 import { ENEMIES } from './enemies.js';
@@ -410,16 +410,10 @@ export const stageMethods = {
 
   /** Where a moving platform is at point `t` of its cycle. */
   _placeMover(b, t) {
-    if (b.orbit) {
-      // Wheel platform: round and round in one depth lane
-      b.curX = b.baseX + Math.cos(t) * b.orbit[0];
-      b.curY = b.baseY + Math.sin(t) * b.orbit[1];
-    } else {
-      const s = (Math.sin(t) + 1) * 0.5;
-      b.curX = b.baseX + (b.dx || 0) * s;
-      b.curY = b.baseY + (b.dy || 0) * s;
-      b.curZ = b.baseZ + (b.dz || 0) * s;
-    }
+    const [ox, oy, oz] = moverOffset(b, t);
+    b.curX = b.baseX + ox;
+    b.curY = b.baseY + oy;
+    b.curZ = b.baseZ + oz;
   },
 
   _isBlockSolid(b, ignorePhantom = false) {

@@ -8,6 +8,7 @@ import { REALM_5 } from './realm5-moonbloom.js';
 import { REALM_6 } from './realm6-citadel.js';
 import { finishLevels } from './passes.js';
 
+export { moverOffset } from './builders.js';
 export { GATE_PORCH, gateLedges } from './passes.js';
 
 /** Every stage in play order; a stage's `id` is its index here. */

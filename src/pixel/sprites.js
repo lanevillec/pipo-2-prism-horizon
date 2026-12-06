@@ -142,6 +142,17 @@ const RIG_H = 72;
 const RIG_AX = 36;
 const RIG_AY = 61;
 
+/**
+ * The white flash of a hit: washes what is already drawn towards white. (A canvas `filter`
+ * does the same but costs several milliseconds a frame, which showed as a stutter on phones.)
+ */
+function whiten(ctx, w, h) {
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
 function makeRig(drawFn, withGhost = false) {
   const { ctx, tex } = makeCanvasTex(RIG_W, RIG_H);
   const mat = spriteMaterial(tex);
@@ -175,6 +186,7 @@ function makeRig(drawFn, withGhost = false) {
       if (changes) Object.assign(state, changes);
       ctx.clearRect(0, 0, RIG_W, RIG_H);
       drawFn(ctx, state, time);
+      if (state.flash > 0) whiten(ctx, RIG_W, RIG_H);
       tex.needsUpdate = true;
     },
     dispose() {
@@ -196,9 +208,7 @@ export function buildBlobSprite(form, isVex = false, scaleMult = 1) {
   const rig = makeRig((ctx, state, time) => {
     const evo = EVOLUTIONS[state.evoId] || form;
     const [w, h] = pipoSize(evo.tier, evo.branch);
-    if (state.flash > 0) ctx.filter = 'brightness(2.2)';
     drawPipo(ctx, RIG_AX - w / 2, RIG_AY - h, w, h, state, time);
-    ctx.filter = 'none';
   }, true);
   rig.state.evoId = form.id;
   return rig;
@@ -257,6 +267,7 @@ export function buildEnemySprite(kind) {
     ent.vy = vyPx;
     ctx.clearRect(0, 0, W, H);
     drawEnemy(ctx, ent, time + phase);
+    if (e.flash > 0) whiten(ctx, W, H);
     tex.needsUpdate = true;
   };
   root.userData.update(0, { flash: 0, shootCd: 9, hp: 1, maxHp: 1, chill: 0 });

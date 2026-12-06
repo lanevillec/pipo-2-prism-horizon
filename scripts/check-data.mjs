@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LEVELS, GATE_PORCH, gateLedges } from '../src/levels/index.js';
+import { LEVELS, GATE_PORCH, gateLedges, moverOffset } from '../src/levels/index.js';
 import { PROPS } from '../src/game/props.js';
 import { CONST } from '../src/constants.js';
 import { EVOLUTIONS, TIER_PERKS, UPGRADES, getVexForm } from '../src/evolutions.js';
@@ -45,6 +45,38 @@ LEVELS.forEach((lvl, i) => {
   rows.push(`${tag} ${lvl.name.slice(5).padEnd(24)} ${lvl.realm.padEnd(9)} blocks ${String(lvl.blocks.length).padStart(2)}  shards ${count('shard')}  relics ${count('relic')}  crates ${count('crate')}`
     + `  gates ${gates.size}  enemies ${String(count('enemy')).padStart(2)}  moving ${kind('moving')}  crumble ${kind('crumble')}${lvl.course ? '  air course' : ''}${lvl.boss ? `  boss ${lvl.boss.kind}` : ''}`);
 });
+
+// --- Moving platforms ----------------------------------------------------------------------------
+// A platform's run must stop at the edge of the island it docks with. One that carries on
+// slides inside it, which reads as a collision bug. (Up to 0.1 is allowed: it hides the seam.)
+const STEPS = 64;
+const placeAt = (b, i) => {
+  if (b.kind !== 'moving') return b;
+  const [ox, oy, oz] = moverOffset(b, (i / STEPS) * Math.PI * 2);
+  return { x: b.x + ox, y: b.y + oy, z: b.z + oz };
+};
+for (const lvl of LEVELS) {
+  lvl.blocks.forEach((m, mi) => {
+    if (m.kind !== 'moving') return;
+    lvl.blocks.forEach((o, oi) => {
+      // Two movers are tried at every pair of points in their cycles, and reported once
+      if (oi === mi || (o.kind === 'moving' && oi < mi)) return;
+      let deepest = 0;
+      for (let i = 0; i < STEPS; i++) {
+        const pm = placeAt(m, i);
+        for (let j = 0; j < (o.kind === 'moving' ? STEPS : 1); j++) {
+          const po = placeAt(o, j);
+          deepest = Math.max(deepest, Math.min(
+            (m.w + o.w) / 2 - Math.abs(pm.x - po.x),
+            (m.h + o.h) / 2 - Math.abs(pm.y - po.y),
+            (m.d + o.d) / 2 - Math.abs(pm.z - po.z),
+          ));
+        }
+      }
+      if (deepest > 0.1) bad(`${lvl.name.slice(0, 3)}: the moving platform at x ${m.x} slides ${deepest.toFixed(2)} into the ${o.kind} at x ${o.x.toFixed(1)}: shorten its run`);
+    });
+  });
+}
 
 // --- Shard positions -----------------------------------------------------------------------------
 // A found shard is saved as "<stage>:<its index in the stage's entities>". Moving a shard to a

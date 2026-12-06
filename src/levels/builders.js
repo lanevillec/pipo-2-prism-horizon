@@ -13,6 +13,18 @@ export const wall = (x, y, z, w, h, d, kind = 'cracked') => ({ x, y: y + h / 2, 
 export const mov = (x, y, z, w, d, dx, dy, dz, speed = 2.4) => ({ x, y: y - 0.35, z, w, h: 0.7, d, kind: 'moving', dx, dy, dz, speed });
 
 /**
+ * How far a moving block is from where it was placed, at point `t` of its cycle: `[x, y, z]`.
+ * A wheel platform (`orbit`) goes round in one depth lane; the others slide out by
+ * (dx, dy, dz) and back. A run must end at the edge of what it docks with, not inside it
+ * (`npm run check:data` measures every run).
+ */
+export const moverOffset = (b, t) => {
+  if (b.orbit) return [Math.cos(t) * b.orbit[0], Math.sin(t) * b.orbit[1], 0];
+  const s = (Math.sin(t) + 1) * 0.5;
+  return [(b.dx || 0) * s, (b.dy || 0) * s, (b.dz || 0) * s];
+};
+
+/**
  * A gate with a wall on each side of it, out to `flankSpan` in depth, so the only way on is
  * through the gate. `barrier` makes all three impossible to get over, however high Pipo bounces.
  */
