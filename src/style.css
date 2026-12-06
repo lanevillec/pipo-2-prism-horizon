@@ -998,7 +998,7 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   position: absolute;
   inset: 0;
   z-index: 38;
-  background: #3b2a7a;
+  background: #20184a;
 }
 
 .map-scroll {
@@ -1038,11 +1038,6 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   background: rgba(20, 22, 60, 0.78);
   border: 2px solid rgba(255, 255, 255, 0.35);
   pointer-events: none;
-}
-
-.map-realm-name.uncharted {
-  color: #b9c2dc;
-  border-style: dashed;
 }
 
 .map-stop {
@@ -1179,6 +1174,15 @@ h1, h2, h3, .game-title, .pill, .ui-btn, .evo-name, .evo-tier-heading, #dialogue
   font-family: var(--font-display);
   font-size: 15px;
   color: #ffffff;
+}
+
+/* A phone held sideways: the card and the bar take less of the map */
+@media (max-height: 460px) {
+  .map-card { padding: 6px 8px 6px 12px; gap: 8px; width: min(520px, 80vw); }
+  .map-card-text b { font-size: 13px; }
+  .map-card-text { font-size: 11px; }
+  .map-card .ui-btn.lg { padding: 8px 16px; font-size: 14px; }
+  .map-world { margin: 52px 0 72px; }
 }
 
 .map-banner {

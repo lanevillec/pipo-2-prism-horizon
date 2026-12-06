@@ -1,25 +1,19 @@
-// The world map: realms as islands climbing from Sunpetal Forest to the Prism Citadel, each stage
-// a stop on a dotted path. Pipo stands on one stop; the arrows or a tap move him, and Play (or
-// Enter) goes in. The islands are painted once in pixel art on a canvas; the stops and names are
-// page elements laid over it, so they stay sharp and can be tapped.
+// The world map: one painted landscape climbing from Sunpetal Forest to the Prism Citadel, every
+// realm not yet reached hidden under cloud. Each stage is a stop on a road; Pipo stands on one, the
+// arrows or a tap move him, and Play (or Enter) goes in. The landscape is painted in pixel art
+// (src/pixel/worldMap.js); the stops and names are page elements laid over it, so they stay sharp
+// and can be tapped.
 import { LEVELS } from './levels/index.js';
 import { ELEMENTS } from './evolutions.js';
 import { MAP, realmOf, realmOpen, stageOpen, hueCounts } from './world.js';
-import { REALM_ART } from './pixel/palette.js';
+import { paintWorldMap, MAP_W as W, MAP_H as H } from './pixel/worldMap.js';
 import { BOSSES } from './game/boss.js';
 import { drawBlobAvatar } from './avatars.js';
 
-// The map in its own pixels; it is scaled up whole to the screen
-const W = 320;
-const H = 640;
-// Where a realm's three stages sit around its centre: up the island toward its guardian
-const STOPS = [[-28, 12], [0, 2], [28, -10]];
-// The sea darkens from a bright lagoon at the start to violet dusk at the summit
-const SEA = ['#3b2a7a', '#3a3f9a', '#2d5bb8', '#2474c4', '#1f8acb', '#2a9cd8'];
-const UNCHARTED = { tileTop: '#6c7896', tileTopHi: '#8f9bb8', tileMain: '#46506a', tileDark: '#323a50' };
+// Where a realm's three stages sit around its centre: up the realm toward its guardian
+const STOPS = [[-38, 16], [0, 2], [38, -14]];
 
-const centre = (realm) => ({ x: Math.round(24 + (realm.x / 100) * 272), y: Math.round(H - 64 - (realm.layer - 1) * 126) });
-const shown = (key) => !MAP[key].hidden;
+const centre = (realm) => ({ x: Math.round(30 + (realm.x / 100) * 340), y: Math.round(H - 92 - (realm.layer - 1) * 158) });
 
 /** Where a stage's stop is on the map. */
 function stopAt(stage) {
@@ -29,112 +23,31 @@ function stopAt(stage) {
   return { x: c.x + dx, y: c.y + dy };
 }
 
-/** A realm with no stages yet is drawn where it will be, as an uncharted island; its centre stands in for its first stop. */
-const entryOf = (key) => (MAP[key].stages.length ? stopAt(MAP[key].stages.at(0)) : centre(MAP[key]));
-const exitOf = (key) => (MAP[key].stages.length ? stopAt(MAP[key].stages.at(-1)) : centre(MAP[key]));
+/** A realm Pipo can reach is out of the clouds; the others stay hidden, built or not. */
+const seenFrom = (cleared) => (key) => realmOpen(key, cleared);
 
-/** A little seeded noise, so the islands' coasts are ragged but the same every time. */
-const noise = (n) => {
-  const s = Math.sin(n * 127.1) * 43758.5453;
-  return s - Math.floor(s);
-};
-
-const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-
+/** Paints the landscape for the stages cleared so far. */
 function paint(canvas, cleared) {
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  const img = ctx.createImageData(W, H);
-  const put = (x, y, rgb) => {
-    if (x < 0 || y < 0 || x >= W || y >= H) return;
-    const i = (y * W + x) * 4;
-    img.data[i] = rgb[0];
-    img.data[i + 1] = rgb[1];
-    img.data[i + 2] = rgb[2];
-    img.data[i + 3] = 255;
-  };
-
-  // The sea, in dithered bands, with a scatter of glints
-  const sea = SEA.map(hex);
-  for (let y = 0; y < H; y++) {
-    const f = (y / H) * (sea.length - 1);
-    const band = Math.floor(f);
-    const frac = f - band;
-    for (let x = 0; x < W; x++) {
-      const next = frac > 0.66 || (frac > 0.33 && (x + y) % 2 === 0);
-      put(x, y, sea.at(Math.min(sea.length - 1, band + (next ? 1 : 0))));
-    }
-  }
-  for (let i = 0; i < 260; i++) {
-    const x = Math.floor(noise(i) * W);
-    const y = Math.floor(noise(i + 900) * H);
-    put(x, y, [214, 236, 255]);
-    if (i % 3 === 0) put(x + 1, y, [140, 190, 240]);
-  }
-
-  // The islands: an earth rim under a turf top, coloured as the realm, grey while uncharted
-  Object.keys(MAP).filter(shown).forEach((key, n) => {
+  const seen = seenFrom(cleared);
+  const roads = [];
+  const stops = [];
+  for (const key of Object.keys(MAP).filter(seen)) {
     const realm = MAP[key];
-    const art = realm.stages.length ? REALM_ART[key] : UNCHARTED;
-    const { x: cx, y: cy } = centre(realm);
-    const rx = 44;
-    const ry = 26;
-    const inside = (dx, dy) => {
-      const a = Math.atan2(dy, dx);
-      const wobble = 1 + 0.1 * Math.sin(a * 3 + n * 1.7) + 0.06 * Math.sin(a * 7 + n);
-      return (dx / rx) ** 2 + (dy / ry) ** 2 < wobble * wobble;
-    };
-    const [main, dark, top, topHi] = [art.tileMain, art.tileDark, art.tileTop, art.tileTopHi].map(hex);
-    for (let dy = -ry - 4; dy <= ry + 12; dy++) {
-      for (let dx = -rx - 6; dx <= rx + 6; dx++) {
-        const x = cx + dx;
-        const y = cy + dy;
-        if (inside(dx, dy)) {
-          // Lit from the top left
-          const lit = dx / rx + dy / ry < -0.9 && (x + y) % 2 === 0;
-          put(x, y, lit ? topHi : top);
-        } else if (inside(dx, dy - 7)) {
-          put(x, y, dy > ry + 2 || (x + y) % 3 === 0 ? dark : main);
-        }
-      }
-    }
-    // Tufts on the turf
-    for (let i = 0; i < 14; i++) {
-      const dx = Math.round((noise(n * 31 + i) - 0.5) * rx * 1.6);
-      const dy = Math.round((noise(n * 57 + i) - 0.5) * ry * 1.4);
-      if (inside(dx, dy) && inside(dx, dy + 3)) {
-        put(cx + dx, cy + dy, topHi);
-        put(cx + dx + 1, cy + dy - 1, topHi);
-      }
-    }
-  });
-
-  // The paths: from stop to stop in a realm, and from a guardian to the realms it opens
-  const dots = (a, b, rgb) => {
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    for (let d = 6; d < len - 5; d += 5) {
-      const x = Math.round(a.x + ((b.x - a.x) * d) / len);
-      const y = Math.round(a.y + ((b.y - a.y) * d) / len);
-      put(x, y, rgb);
-      put(x + 1, y, rgb);
-      put(x, y + 1, rgb);
-      put(x + 1, y + 1, rgb);
-    }
-  };
-  const bright = [255, 240, 176];
-  const dim = [150, 160, 196];
-  for (const key of Object.keys(MAP).filter(shown)) {
-    const realm = MAP[key];
-    realm.stages.slice(1).forEach((stage, i) => {
-      dots(stopAt(realm.stages.at(i)), stopAt(stage), cleared.includes(realm.stages.at(i)) ? bright : dim);
+    realm.stages.forEach((stage, i) => {
+      stops.push({ ...stopAt(stage), realm: key });
+      if (i > 0) roads.push({ from: stopAt(realm.stages.at(i - 1)), to: stopAt(stage), walked: cleared.includes(realm.stages.at(i - 1)) });
     });
-    // An exit is lit once its guardian is beaten and the realm it leads to is built
-    const beaten = realm.stages.length > 0 && cleared.includes(realm.stages.at(-1));
-    for (const to of realm.exits.filter(shown)) dots(exitOf(key), entryOf(to), beaten && realmOpen(to, cleared) ? bright : dim);
+    // From a beaten guardian, a road to each realm it opens; one into the clouds is a promise
+    if (cleared.includes(realm.stages.at(-1))) {
+      for (const to of realm.exits) {
+        const toRealm = MAP[to];
+        const entry = toRealm.stages.length ? stopAt(toRealm.stages.at(0)) : centre(toRealm);
+        roads.push({ from: stopAt(realm.stages.at(-1)), to: entry, walked: seen(to) });
+      }
+    }
   }
-
-  ctx.putImageData(img, 0, 0);
+  const realms = Object.keys(MAP).map((key) => ({ key, ...centre(MAP[key]), built: MAP[key].stages.length > 0 }));
+  paintWorldMap(canvas, { realms, seen, stops, roads });
 }
 
 export class MapScreen {
@@ -179,7 +92,12 @@ export class MapScreen {
     const p = this.game.progress;
     this.visible = true;
     this.el.screen.classList.remove('hidden');
-    paint(this.el.canvas, p.cleared);
+    // The landscape only changes when a stage is cleared
+    const key = p.cleared.join();
+    if (this.paintedFor !== key) {
+      paint(this.el.canvas, p.cleared);
+      this.paintedFor = key;
+    }
     this._buildMarks();
     this._layout();
     this._select(this._reachable(p.currentStage) ? p.currentStage : 0);
@@ -209,15 +127,14 @@ export class MapScreen {
   _buildMarks() {
     const { cleared } = this.game.progress;
     this.el.marks.innerHTML = '';
-    for (const key of Object.keys(MAP).filter(shown)) {
+    for (const key of Object.keys(MAP).filter(seenFrom(cleared))) {
       const realm = MAP[key];
       const c = centre(realm);
       const label = document.createElement('div');
-      label.className = `map-realm-name ${realm.stages.length ? '' : 'uncharted'}`;
+      label.className = 'map-realm-name';
       label.textContent = realm.name;
-      if (!realm.stages.length) label.title = 'Uncharted: still to come';
       label.dataset.x = c.x;
-      label.dataset.y = c.y + 34;
+      label.dataset.y = c.y + 44;
       this.el.marks.appendChild(label);
       realm.stages.forEach((stage, i) => {
         const { hue, boss } = LEVELS[stage];
@@ -245,7 +162,7 @@ export class MapScreen {
   _layout() {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    let s = vh / 250;
+    let s = vh / 300;
     if (W * s > vw - 16) s = (vw - 16) / W;
     this.scale = s;
     // The stops, names and Pipo grow with the map (see --s in style.css)

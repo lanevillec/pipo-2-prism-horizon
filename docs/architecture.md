@@ -15,7 +15,7 @@ src/main.js           start-up: builds input, audio, UI and the game, runs the f
 src/constants.js      physics numbers, timings, the realm list
 src/world.js          the map (realms, their stages and exits) and the rules: what is open, which form
                       the hues of the stages cleared make (pure functions, tested by `npm test`)
-src/mapScreen.js      the world map screen: islands painted in pixel art, stops to tap, Play
+src/mapScreen.js      the world map screen: the stops to tap, the names, Pipo, Play
 src/evolutions.js     Pipo's forms (a line of five per element), hybrid names, upgrades, perks, Vex's forms
 src/story.js          all dialogue
 src/input.js          keyboard + touch stick and buttons -> one move vector and four actions
@@ -62,6 +62,7 @@ src/pixel/            the art
   decor.js              scenery scattered on islands; landmarks
   backdrop.js           skies and horizons
   fx.js                 element effects: bursts, pillars, rings, shots
+  worldMap.js           the world map's painting: each realm as its stages look, blended, clouds
 
 src/dev/              checks that run in the browser on the dev server (never shipped)
 scripts/              checks and tools that run in Node
