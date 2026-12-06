@@ -725,21 +725,13 @@ export function createPlumbDot() {
   return wrapSnapped(new THREE.Mesh(uprightGeo(2, 2, 1, 1), s.mat));
 }
 
-export function buildProjectileSprite(color, hostile) {
-  const s = sharedSprite(`proj|${hostile ? 'e' : 'p'}|${color}`, 12, 12, (ctx, time) => {
-    if (hostile) {
-      px(ctx, 3, 1, 6, 10, '#1a0b1e');
-      px(ctx, 1, 3, 10, 6, '#1a0b1e');
-      px(ctx, 3, 2, 6, 8, color);
-      px(ctx, 2, 3, 8, 6, color);
-      px(ctx, 4, 4, 3, 3, '#ffffff');
-    } else {
-      const big = Math.floor(time * 12) % 2;
-      px(ctx, 2 - big, 5, 8 + big * 2, 2, color);
-      px(ctx, 5, 2 - big, 2, 8 + big * 2, color);
-      px(ctx, 4, 4, 4, 4, color);
-      px(ctx, 5, 5, 2, 2, '#ffffff');
-    }
+export function buildProjectileSprite(color) {
+  const s = sharedSprite(`proj|${color}`, 12, 12, (ctx) => {
+    px(ctx, 3, 1, 6, 10, '#1a0b1e');
+    px(ctx, 1, 3, 10, 6, '#1a0b1e');
+    px(ctx, 3, 2, 6, 8, color);
+    px(ctx, 2, 3, 8, 6, color);
+    px(ctx, 4, 4, 3, 3, '#ffffff');
   });
   return wrapSnapped(new THREE.Mesh(uprightGeo(12, 12, 6, 6), s.mat));
 }

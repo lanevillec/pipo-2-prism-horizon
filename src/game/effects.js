@@ -100,7 +100,7 @@ export const effectsMethods = {
   },
 
   spawnEnemyProjectile(x, y, z, vx, vy, vz, color, radius = 0.34, el = null) {
-    const mesh = el ? buildElementShot(el, color, true) : buildProjectileSprite(color, true);
+    const mesh = el ? buildElementShot(el, color, true) : buildProjectileSprite(color);
     mesh.position.set(x, y, z);
     this.vfxGroup.add(mesh);
     // A shot's shadow shows which depth lane it is flying down

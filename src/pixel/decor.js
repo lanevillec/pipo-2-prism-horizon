@@ -152,19 +152,6 @@ function drawButterfly(ctx, time, col) {
   }
 }
 
-// Stand-ins for the realms the meadow art does not suit; these get their own pass later.
-function drawCrystal(ctx, v, P) {
-  px(ctx, 3, 4, 6, 14, P.out);
-  px(ctx, 5, 1, 2, 4, P.out);
-  px(ctx, 4, 5, 4, 12, P.leaf);
-  px(ctx, 4, 5, 2, 12, P.leafHi);
-  px(ctx, 5, 2, 1, 3, '#ffffff');
-  if (v % 2 === 0) {
-    px(ctx, 8, 10, 4, 8, P.out);
-    px(ctx, 9, 11, 2, 6, P.leaf);
-  }
-}
-
 function drawPillar(ctx, v, P) {
   const h = v % 2 === 0 ? 24 : 16;
   const top = 26 - h;
@@ -383,7 +370,6 @@ const DECOR = {
   bush: { w: 18, h: 11, ax: 9, ay: 11, draw: drawBush, variants: 2 },
   flowers: { w: 8, h: 8, ax: 4, ay: 8, draw: drawFlowers, variants: 4 },
   tuft: { w: 8, h: 6, ax: 4, ay: 6, draw: drawTuft, variants: 2 },
-  crystal: { w: 12, h: 18, ax: 6, ay: 18, draw: drawCrystal, variants: 2 },
   pillar: { w: 14, h: 26, ax: 7, ay: 26, draw: drawPillar, variants: 2 },
   glowshroom: { w: 14, h: 16, ax: 7, ay: 16, draw: drawGlowShroom, variants: 2 },
   rubble: { w: 14, h: 8, ax: 7, ay: 8, draw: drawRubble, variants: 2 },

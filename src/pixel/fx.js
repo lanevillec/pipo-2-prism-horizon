@@ -638,7 +638,7 @@ export class FxLayer {
     root.position.set(x, y, z);
     root.visible = delay <= 0;
     this.group.add(root);
-    const item = { root, mesh, w, h, ctx: c.ctx, tex: c.tex, life, maxLife: life, delay, draw, follow: null };
+    const item = { root, mesh, w, h, ctx: c.ctx, tex: c.tex, life, maxLife: life, delay, draw };
     this.items.push(item);
     return item;
   }
@@ -690,9 +690,11 @@ export class FxLayer {
   }
 
   /** A fading silhouette left behind by a dash. */
-  ghost(x, y, z, color, w = 16, h = 14) {
+  ghost(x, y, z, color) {
     const W = 24;
     const H = 20;
+    const w = 16;
+    const h = 14;
     const c = makeCanvasTex(W, H);
     const mat = spriteMaterial(c.tex, { depthWrite: false });
     const mesh = new THREE.Mesh(uprightGeo(W, H, W / 2, H - 1), mat);
@@ -720,7 +722,6 @@ export class FxLayer {
         this.items.splice(i, 1);
         continue;
       }
-      if (it.follow) it.root.position.set(it.follow.x, it.follow.y + (it.followY || 0), it.follow.z);
       it.ctx.clearRect(0, 0, it.w, it.h);
       it.draw(it.ctx, 1 - it.life / it.maxLife, time);
       it.tex.needsUpdate = true;

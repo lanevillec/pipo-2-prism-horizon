@@ -1,5 +1,5 @@
-import { px, drawBackground } from './pixelArt.js';
-import { ART_BIOMES, BG_HEIGHT, ditherGradient, mixHex } from './palette.js';
+import { px } from './pixelArt.js';
+import { ART_BIOMES, ditherGradient, mixHex } from './palette.js';
 
 // Backdrop for realms whose islands stand in water. The 3D water plane ends at a horizon line
 // part-way up the screen; the sky, sun, clouds and parallax hills are painted to sit on it.
@@ -498,27 +498,12 @@ function sanctum(ctx, b, camX, time, W, H) {
 
 const OPEN_PAINTERS = { sky: nimbus, citadel, sanctum };
 
-/** Full-view backdrop for a realm with no water. Returns false if it has no painter of its own. */
+/** Full-view backdrop for a realm with no water. */
 export function drawOpenBackdrop(ctx, artKey, camX, time, W, H) {
-  const paint = OPEN_PAINTERS[artKey];
-  if (!paint) return false;
-  paint(ctx, ART_BIOMES[artKey], camX, time, W, H);
-  return true;
+  OPEN_PAINTERS[artKey](ctx, ART_BIOMES[artKey], camX, time, W, H);
 }
 
-/**
- * Realms that have not had their own diorama backdrop painted yet reuse the original
- * full-height one, sunk so its lower hills sit on the horizon.
- */
-function fallback(ctx, artKey, camX, time, W, horizon) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, W, horizon);
-  ctx.clip();
-  ctx.translate(0, horizon + 36 - BG_HEIGHT);
-  drawBackground(ctx, artKey, camX, 0, time, W);
-  ctx.restore();
-}
+/** Backdrop for a realm that stands in water: sky and far shore down to the horizon row. */
 
 export function drawHorizonBackdrop(ctx, artKey, camX, time, W, H, horizon) {
   const b = ART_BIOMES[artKey] || ART_BIOMES.meadow;
@@ -526,9 +511,7 @@ export function drawHorizonBackdrop(ctx, artKey, camX, time, W, H, horizon) {
   if (hz > 0) {
     drawSkyCached(ctx, b, W, hz, artKey);
     const drift = Math.round((hz - H * 0.36) * SKY_DRIFT);
-    const paint = PAINTERS[artKey];
-    if (paint) paint(ctx, b, camX, time, W, hz, drift);
-    else fallback(ctx, artKey, camX, time, W, hz);
+    PAINTERS[artKey](ctx, b, camX, time, W, hz, drift);
   }
   // Anything below the horizon is covered by the water plane; fill it so no gap can ever show
   if (b.water && hz < H) px(ctx, 0, hz, W, H - hz, b.water.deep);

@@ -3,8 +3,6 @@ import { CONST } from '../constants.js';
 import { hintText } from '../hints.js';
 import { FxLayer } from '../pixel/fx.js';
 import { PPU, computeInternalSize, applyOblique, aimCamera, snapTarget, screenY } from '../pixel/view.js';
-import { ART_BIOMES, BG_HEIGHT } from '../pixel/palette.js';
-import { drawBackground } from '../pixel/pixelArt.js';
 import {
   createPixelShadow, createLandingMarker, createPlumbDot, createArcDot, createLockCorner, applySnap,
   tickSharedSprites,
@@ -354,18 +352,8 @@ export class Game3D {
     const key = `${this.artKey}|${Math.round(camPx * 0.5)}|${horizon}|${Math.floor(this.time * 15)}`;
     if (key === this._bgKey) return;
     this._bgKey = key;
-    if (this.seaY != null) {
-      drawHorizonBackdrop(ctx, this.artKey, camPx, this.time, W, H, horizon);
-    } else if (!drawOpenBackdrop(ctx, this.artKey, camPx, this.time, W, H)) {
-      // No painter of its own: the original full-height backdrop, pinned to the bottom of the view
-      const b = ART_BIOMES[this.artKey] || ART_BIOMES.meadow;
-      ctx.fillStyle = b.skyTop;
-      ctx.fillRect(0, 0, W, H);
-      ctx.save();
-      ctx.translate(0, H - BG_HEIGHT);
-      drawBackground(ctx, this.artKey, camPx, 0, this.time, W);
-      ctx.restore();
-    }
+    if (this.seaY != null) drawHorizonBackdrop(ctx, this.artKey, camPx, this.time, W, H, horizon);
+    else drawOpenBackdrop(ctx, this.artKey, camPx, this.time, W, H);
   }
 
   _updateCamera(dt) {

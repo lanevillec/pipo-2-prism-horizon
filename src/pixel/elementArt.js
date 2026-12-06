@@ -701,7 +701,7 @@ export function drawElementFront(ctx, el, g, tier, time, opts = {}) {
   const T = tierOf(tier);
   const e = ELEMENTS[el];
   let ty = g.top;
-  if (T >= 5 && !opts.noApex) {
+  if (T >= 5) {
     const gem = opts.accent || e.c;
     px(ctx, g.cx - 6, ty - 3, 12, 3, GOLD);
     px(ctx, g.cx - 6, ty - 5, 2, 2, '#fff5cc');

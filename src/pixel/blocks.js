@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PPU, TOP_PPU, SIDE_PPU } from './view.js';
-import { px, drawTile, drawEntity } from './pixelArt.js';
-import { ART_BIOMES, TILES, shade, hash2, mixHex, ditherGradient } from './palette.js';
+import { px, drawEntity } from './pixelArt.js';
+import { ART_BIOMES, shade, hash2, mixHex, ditherGradient } from './palette.js';
 import { makeCanvasTex, wrapSnapped } from './sprites.js';
 
 const HEADROOM = 5; // transparent rows above a grassy front face, for sprouts poking over the lip
@@ -79,11 +79,151 @@ function paintBricks(ctx, w, h, st, brickW, shadeF) {
   }
 }
 
+/** One 16px square of a block face: soil with the realm's texture, turf, ice, cracked rock or phantom. */
+function paintTile(ctx, kind, tx, ty, artKey) {
+  const b = ART_BIOMES[artKey];
+  const x = tx * 16;
+  const y = ty * 16;
+
+  if (kind === 'soil' || kind === 'turf') {
+    px(ctx, x, y, 16, 16, b.tileMain);
+    // Bespoke pixel block texture per Area!
+    if (artKey === 'ruins') {
+      // Carved ancient temple stone masonry with recessed mortar!
+      px(ctx, x, y + 7, 16, 1, b.tileDark);
+      px(ctx, x, y + 15, 16, 1, b.tileDark);
+      px(ctx, x + (ty % 2 === 0 ? 7 : 3), y, 1, 8, b.tileDark);
+      px(ctx, x + (ty % 2 === 0 ? 12 : 10), y + 8, 1, 8, b.tileDark);
+      if ((tx + ty) % 5 === 0) px(ctx, x + 2, y + 9, 4, 2, '#ffd45244'); // faded gold carving
+    } else if (artKey === 'caverns') {
+      // Faceted dark basalt + sparkling gem flecks!
+      px(ctx, x, y + 16 - 2, 16, 2, b.tileDark);
+      px(ctx, x + 16 - 2, y, 2, 16, b.tileDark);
+      px(ctx, x + 2, y + 5, 5, 4, '#212d52');
+      if ((tx * 7 + ty * 3) % 4 === 0) {
+        px(ctx, x + 9, y + 7, 3, 2, '#78f5ff99');
+        px(ctx, x + 10, y + 7, 1, 1, '#ffffff');
+      } else if ((tx + ty) % 5 === 0) {
+        px(ctx, x + 4, y + 10, 2, 2, '#c57dff88');
+      }
+    } else if (artKey === 'sky') {
+      // Gleaming fluted marble temple blocks with soft pillars!
+      px(ctx, x + 3, y, 2, 16, '#998da8');
+      px(ctx, x + 10, y, 2, 16, '#998da8');
+      px(ctx, x, y + 16 - 2, 16, 2, b.tileDark);
+      px(ctx, x + 1, y + 1, 1, 16 - 3, '#c4b8d6');
+    } else if (artKey === 'starbloom') {
+      // Twisted dark forest bark + glowing neon mint/rose mycelium veins!
+      px(ctx, x, y + 16 - 2, 16, 2, b.tileDark);
+      px(ctx, x + 4, y + 2, 2, 12, b.tileDark);
+      px(ctx, x + 11, y + 4, 2, 10, b.tileDark);
+      if ((tx + ty) % 3 === 0) {
+        px(ctx, x + 6, y + 6, 4, 1, '#5effc888');
+        px(ctx, x + 9, y + 7, 1, 4, '#5effc888');
+      }
+    } else if (artKey === 'citadel' || artKey === 'sanctum') {
+      // Forged obsidian plates + pulsing molten lava/gold seams!
+      px(ctx, x, y + 16 - 1, 16, 1, b.tileDark);
+      px(ctx, x + 16 - 1, y, 1, 16, b.tileDark);
+      px(ctx, x + 2, y + 2, 16 - 4, 16 - 4, '#2c1e33');
+      if ((tx * 5 + ty * 3) % 4 === 0) {
+        const lavaCol = artKey === 'sanctum' ? '#ffd45277' : '#ff4d4d77';
+        px(ctx, x + 4, y + 7, 8, 1, lavaCol);
+        px(ctx, x + 8, y + 4, 1, 6, lavaCol);
+      }
+    } else {
+      // Meadow: soft earthen soil with speckled pebbles!
+      px(ctx, x, y + 16 - 2, 16, 2, b.tileDark);
+      px(ctx, x + 16 - 2, y, 2, 16, b.tileDark);
+      if ((tx + ty) % 2 === 0) {
+        px(ctx, x + 3, y + 6, 4, 3, b.tileDark);
+        px(ctx, x + 10, y + 10, 3, 2, '#a8704c');
+        px(ctx, x + 10, y + 10, 2, 1, '#c48a60');
+      } else {
+        px(ctx, x + 8, y + 6, 4, 3, b.tileDark);
+        px(ctx, x + 2, y + 11, 3, 2, '#a8704c');
+        px(ctx, x + 2, y + 11, 2, 1, '#c48a60');
+      }
+    }
+
+    if (kind === 'turf') {
+      px(ctx, x, y, 16, 4, b.tileTop);
+      px(ctx, x, y, 16, 2, b.tileTopHi);
+      if (artKey === 'sky' || artKey === 'sanctum') {
+        // Ornate golden balustrade notches along top trim!
+        px(ctx, x + 3, y + 4, 3, 2, '#d99e26');
+        px(ctx, x + 10, y + 4, 3, 2, '#d99e26');
+      } else {
+        px(ctx, x + 2, y + 4, 3, 2, b.tileTop);
+        px(ctx, x + 10, y + 4, 4, 2, b.tileTop);
+      }
+
+      // Animated tiny pixel surface foliage / crystal shoots / embers!
+      const hash = (tx * 31 + ty * 17) % 11;
+      if (hash < 4) {
+        const sway = Math.round(Math.sin(tx * 0.7) * 0.6);
+        const gx = x + 3 + hash * 3;
+        if (artKey === 'meadow') {
+          px(ctx, gx + sway, y - 2, 1, 2, b.tileTopHi);
+          px(ctx, gx + 2, y - 3, 1, 3, b.tileTop);
+          if (hash === 1) px(ctx, gx + 2, y - 4, 2, 1, '#ffd452');
+          if (hash === 3) px(ctx, gx + 1, y - 4, 2, 1, '#ff96c5');
+        } else if (artKey === 'caverns') {
+          px(ctx, gx, y - 3, 2, 3, '#78f5ffaa');
+          px(ctx, gx, y - 4, 1, 1, '#ffffff');
+        } else if (artKey === 'starbloom') {
+          px(ctx, gx + 1, y - 2, 1, 2, '#ffc2ea');
+          px(ctx, gx, y - 4, 3, 2, hash % 2 === 0 ? '#5effc8' : '#ff70c8');
+        } else if (artKey === 'citadel' || artKey === 'sanctum') {
+          px(ctx, gx, y - 2, 2, 2, hash === 0 ? '#ffd452aa' : '#ff5775aa');
+        } else {
+          px(ctx, gx + sway, y - 2, 2, 2, b.tileTopHi);
+        }
+      }
+    }
+    return;
+  }
+
+  if (kind === 'cracked') {
+    px(ctx, x, y, 16, 16, '#7a6354');
+    px(ctx, x + 1, y + 1, 16 - 2, 16 - 2, '#997c68');
+    // Crack lines
+    px(ctx, x + 4, y + 2, 2, 5, '#2b1e18');
+    px(ctx, x + 6, y + 6, 4, 2, '#2b1e18');
+    px(ctx, x + 9, y + 8, 2, 5, '#2b1e18');
+    px(ctx, x + 3, y + 10, 5, 2, '#ffe14d');
+    return;
+  }
+
+  if (kind === 'phantom') {
+    const pulse = Math.sin(ty) * 0.25 + 0.65;
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    px(ctx, x + 1, y, 16 - 2, 16, '#8c4dff');
+    px(ctx, x + 4, y, 16 - 8, 16, '#d8b8ff');
+    px(ctx, x + 6, y + ((ty * 5) % 12), 4, 3, '#ffffff');
+    ctx.restore();
+    return;
+  }
+
+  if (kind === 'ice') {
+    // Shimmering Glacier Ice Floor (Crystal Caverns!)
+    px(ctx, x, y, 16, 16, '#2b6cb8');
+    px(ctx, x, y, 16, 4, '#a6f4ff');
+    px(ctx, x, y + 4, 16, 3, '#5cc8ff');
+    px(ctx, x + 2, y + 1, 5, 1, '#ffffff');
+    px(ctx, x + 10, y + 2, 4, 1, '#ffffff');
+    px(ctx, x + 3, y + 8, 4, 2, '#78e6ff88');
+    px(ctx, x + 10, y + 11, 3, 2, '#1a3f7a');
+    return;
+  }
+}
+
 function tileRows(ctx, wPx, totalPx, artKey, pick) {
   const cols = Math.ceil(wPx / 16);
   const rows = Math.ceil(totalPx / 16);
   for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) drawTile(ctx, pick(r), c, r, artKey, 0, {}, false);
+    for (let c = 0; c < cols; c++) paintTile(ctx, pick(r), c, r, artKey);
   }
 }
 
@@ -103,9 +243,9 @@ function paintFront(kind, wPx, hPx, ext, artKey, cfg, seaRow) {
   ctx.translate(0, head);
 
   if (kind === 'island') {
-    tileRows(ctx, wPx, total, artKey, (r) => (r === 0 ? TILES.TOP_GRASS : TILES.SOLID));
+    tileRows(ctx, wPx, total, artKey, (r) => (r === 0 ? 'turf' : 'soil'));
   } else if (kind === 'ice') {
-    tileRows(ctx, wPx, total, artKey, (r) => (r === 0 ? TILES.ICE : TILES.SOLID));
+    tileRows(ctx, wPx, total, artKey, (r) => (r === 0 ? 'ice' : 'soil'));
   } else if (kind === 'solid_wall') {
     const st = stoneOf(artKey);
     paintBricks(ctx, wPx, total, st, 16, 1);
@@ -126,14 +266,14 @@ function paintFront(kind, wPx, hPx, ext, artKey, cfg, seaRow) {
     px(ctx, 0, 0, 1, total, '#3fe0c5');
     px(ctx, wPx - 1, 0, 1, total, '#0d2430');
   } else if (kind === 'cracked') {
-    tileRows(ctx, wPx, total, artKey, () => TILES.CRACKED);
+    tileRows(ctx, wPx, total, artKey, () => 'cracked');
   } else if (kind === 'crumble') {
     px(ctx, 0, 0, wPx, hPx, '#85705d');
     px(ctx, 1, 1, wPx - 2, 4, '#b59b82');
     for (let x = 4; x < wPx - 2; x += 9) px(ctx, x, 4, 2, hPx - 5, '#3b2e24');
     px(ctx, 0, hPx - 1, wPx, 1, '#3b2e24');
   } else if (kind === 'phantom') {
-    tileRows(ctx, wPx, total, artKey, () => TILES.PHANTOM_WALL);
+    tileRows(ctx, wPx, total, artKey, () => 'phantom');
   } else if (kind === 'hazard') {
     const lava = artKey === 'citadel' || artKey === 'sanctum';
     px(ctx, 0, 0, wPx, total, lava ? '#e63946' : '#8f2de2');

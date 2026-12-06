@@ -1,32 +1,7 @@
-// Palettes and tile legend for the pixel-art layer. The tile legend is carried over from Pipo:
-// Primordial Evolution; the colours are Pipo 2's own: brighter and more saturated, with shadows
-// that lean cool and highlights that lean warm.
+// Palettes for the pixel-art layer: bright and saturated, with shadows that lean cool and
+// highlights that lean warm.
 //   sky    top-to-horizon colour stops for realms that stand in water ([fraction, colour])
 //   water  deep (near the camera) > mid > far (at the horizon), shallow (the shelf round an island)
-export const TILE = 16;
-export const BG_WIDTH = 480;
-export const BG_HEIGHT = 270;
-
-export const TILES = {
-  EMPTY: '.',
-  SOLID: '#',
-  TOP_GRASS: '=',
-  PLATFORM: '-',
-  SPIKE: '^',
-  CEILING_SPIKE: 'v',
-  BOUNCE: 'B',
-  CRACKED: 'X',
-  HARD_ROCK: 'O',
-  PHANTOM_WALL: 'P',
-  GATE_A: '1',
-  GATE_B: '2',
-  GATE_C: '3',
-  GATE_KEY: 'G',
-  CRUMBLE: 'C',
-  WATER_HAZARD: '~',
-  ICE: 'I',
-};
-
 // Each Pipo 2 realm reuses the art set of its Pipo 1 counterpart.
 const REALM_TO_ART = {
   sunpetal: 'meadow',
