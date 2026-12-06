@@ -36,7 +36,14 @@ export const progressMethods = {
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed.level !== 'number') return null;
-      return Object.assign(this._createFreshProgress(), parsed);
+      // A save from before a field existed gets that field's default, one level down too
+      const fresh = this._createFreshProgress();
+      return {
+        ...fresh,
+        ...parsed,
+        upgrades: { ...fresh.upgrades, ...parsed.upgrades },
+        tierPerks: { ...fresh.tierPerks, ...parsed.tierPerks },
+      };
     } catch {
       return null;
     }
@@ -67,33 +74,33 @@ export const progressMethods = {
   },
 
   hasPerk(perkId) {
-    return Object.values(this.progress.tierPerks || {}).includes(perkId);
+    return Object.values(this.progress.tierPerks).includes(perkId);
   },
 
   getMaxHp() {
     const evo = this.getEvo();
-    return 5 + (evo.bonuses.hp || 0) + (this.progress.upgrades.vitality || 0);
+    return 5 + (evo.bonuses.hp || 0) + this.progress.upgrades.vitality;
   },
 
   getMaxEnergy() {
-    return 100 + (this.progress.upgrades.aether || 0) * 15;
+    return 100 + this.progress.upgrades.aether * 15;
   },
 
   getBaseDamage() {
     const evo = this.getEvo();
-    return 3 + (evo.bonuses.dmg || 0) + Math.ceil((this.progress.upgrades.power || 0) * 0.75);
+    return 3 + (evo.bonuses.dmg || 0) + Math.ceil(this.progress.upgrades.power * 0.75);
   },
 
   getMoveSpeed() {
     const evo = this.getEvo();
-    const spr = 1 + (this.progress.upgrades.spring || 0) * 0.03;
+    const spr = 1 + this.progress.upgrades.spring * 0.03;
     const perk = this.hasPerk('swift_dew') ? 1.12 : 1;
     return (CONST.MOVE_SPEED + (evo.bonuses.speed || 0) * 0.14) * spr * perk;
   },
 
   getJumpVel() {
     const evo = this.getEvo();
-    const spr = 1 + (this.progress.upgrades.spring || 0) * 0.025;
+    const spr = 1 + this.progress.upgrades.spring * 0.025;
     const perk = this.hasPerk('sticky_grip') ? 1.1 : 1;
     return (CONST.JUMP_VEL + (evo.bonuses.jump || 0) * 0.14) * spr * perk;
   },
@@ -144,17 +151,17 @@ export const progressMethods = {
 
   /** Skill Points the next rank of a skill costs: 1, 2, 3, then 4, so a skill takes ten to max. */
   getUpgradeCost(upgId) {
-    return (this.progress.upgrades[upgId] || 0) + 1;
+    return this.progress.upgrades[upgId] + 1;
   },
 
   hasAffordableUpgrade() {
-    return UPGRADES.some((u) => (this.progress.upgrades[u.id] || 0) < u.maxRank && this.getUpgradeCost(u.id) <= this.progress.skillPoints);
+    return UPGRADES.some((u) => this.progress.upgrades[u.id] < u.maxRank && this.getUpgradeCost(u.id) <= this.progress.skillPoints);
   },
 
   buyUpgrade(upgId) {
     const u = UPGRADES.find((x) => x.id === upgId);
     if (!u) return false;
-    const rank = this.progress.upgrades[upgId] || 0;
+    const rank = this.progress.upgrades[upgId];
     const cost = this.getUpgradeCost(upgId);
     if (rank >= u.maxRank || this.progress.skillPoints < cost) return false;
     this.progress.skillPoints -= cost;
@@ -173,7 +180,7 @@ export const progressMethods = {
 
   gainXp(amount) {
     const hadEvo = this.hasAvailableEvolution();
-    const mult = 1 + (this.progress.upgrades.fortune || 0) * 0.12;
+    const mult = 1 + this.progress.upgrades.fortune * 0.12;
     this.progress.xp += Math.round(amount * mult);
     let leveled = false;
     while (this.progress.xp >= xpForLevel(this.progress.level)) {
@@ -198,14 +205,14 @@ export const progressMethods = {
   },
 
   gainEnergy(amount) {
-    const aethMult = 1 + (this.progress.upgrades.aether || 0) * 0.15 + (this.hasPerk('harmonic_flow') ? 0.35 : 0);
+    const aethMult = 1 + this.progress.upgrades.aether * 0.15 + (this.hasPerk('harmonic_flow') ? 0.35 : 0);
     this.player.energy = Math.min(this.getMaxEnergy(), this.player.energy + amount * aethMult);
   },
 
   spendEnergy(baseCost) {
     this.player.castCount++;
     if (this.hasPerk('starlight_surge') && this.player.castCount % 3 === 0) return true;
-    const cost = Math.max(4, Math.round(baseCost * (1 - (this.progress.upgrades.ward || 0) * 0.1)));
+    const cost = Math.max(4, Math.round(baseCost * (1 - this.progress.upgrades.ward * 0.1)));
     if (this.player.energy < cost) return false;
     this.player.energy -= cost;
     return true;
@@ -214,7 +221,7 @@ export const progressMethods = {
   rollDamage(mult = 1, isBoss = false) {
     let d = Math.round(this.getBaseDamage() * mult);
     if (isBoss && this.hasPerk('crown_radiance')) d = Math.round(d * 1.3);
-    if ((this.progress.upgrades.power || 0) >= 4 && Math.random() < 0.2) d *= 2;
+    if (this.progress.upgrades.power >= 4 && Math.random() < 0.2) d *= 2;
     return Math.max(1, d);
   },
 };

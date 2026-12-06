@@ -326,7 +326,7 @@ export const powersMethods = {
   _doPulse(isFree = false) {
     const p = this.player;
     const evo = this.getEvo();
-    const radius = 3.1 * ((this.progress.upgrades.power || 0) >= 2 ? 1.25 : 1) * (this.hasPerk('twin_pulse') ? 1.25 : 1);
+    const radius = 3.1 * (this.progress.upgrades.power >= 2 ? 1.25 : 1) * (this.hasPerk('twin_pulse') ? 1.25 : 1);
     // A higher form's Pulse is a bigger blast: it reaches further against enemies (switches,
     // crates and cracked blocks keep the plain radius, so no puzzle can be pulsed from afar)
     const tier = evo.tier || 0;

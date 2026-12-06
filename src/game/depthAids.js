@@ -120,7 +120,7 @@ export const depthAidsMethods = {
   _updateDepthAids(dt) {
     const p = this.player;
     const air = !p.onGround && this.mode === 'playing';
-    p.airT = air ? (p.airT || 0) + dt : 0;
+    p.airT = air ? p.airT + dt : 0;
     // (over open water the line runs down to his shadow on the sea)
     const ground = air ? this._groundBelow(p.x, p.y, p.z) ?? this.seaY ?? null : null;
     const height = ground == null ? 0 : p.y - ground;
@@ -208,8 +208,8 @@ export const depthAidsMethods = {
     const out = this._land;
     const dt = 1 / 60;
     let { x, y, z, vx, vy, vz } = p;
-    let launched = !!p.launched;
-    let kickLock = p.kickLock || 0;
+    let launched = p.launched;
+    let kickLock = p.kickLock;
     let found = false;
     out.danger = false;
     out.block = null;

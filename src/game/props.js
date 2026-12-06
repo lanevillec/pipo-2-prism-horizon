@@ -28,7 +28,7 @@ function collect(pr) {
 function launch(p, evo) {
   p.launched = true;
   p.onGround = false;
-  p.jumpsLeft = evo.abilities.maxJumps || 1;
+  p.jumpsLeft = evo.abilities.maxJumps;
 }
 
 export const PROPS = {
@@ -47,7 +47,7 @@ export const PROPS = {
       g.progress.dewdrops++;
       g.dewStreak++;
       g.gainXp(20);
-      g.gainEnergy(8 + ((g.progress.upgrades.aether || 0) >= 2 ? 8 : 0));
+      g.gainEnergy(8 + (g.progress.upgrades.aether >= 2 ? 8 : 0));
       if (g.hasPerk('bloom_mend') && g.dewStreak % 5 === 0) {
         p.hp = Math.min(g.getMaxHp(), p.hp + 1);
       }
@@ -334,7 +334,7 @@ export const PROPS = {
         p.vy = Math.min(8.5, p.vy + 75 * dt);
         p.launched = true;
         if (p.vy > 0) p.onGround = false;
-        p.jumpsLeft = evo.abilities.maxJumps || 1;
+        p.jumpsLeft = evo.abilities.maxJumps;
       }
     },
   },
@@ -562,7 +562,7 @@ export const propsMethods = {
     const evo = this.getEvo();
     const c = {
       p, evo, dt,
-      magDist: 1.4 + (evo.abilities.dewMagnet ? 2.4 : 0) + ((this.progress.upgrades.fortune || 0) >= 2 ? 1.5 : 0),
+      magDist: 1.4 + (evo.abilities.dewMagnet ? 2.4 : 0) + (this.progress.upgrades.fortune >= 2 ? 1.5 : 0),
       dx: 0, dy: 0, dz: 0, dist: 0, reach: 0,
     };
 

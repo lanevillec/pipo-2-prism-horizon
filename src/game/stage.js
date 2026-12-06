@@ -4,6 +4,7 @@ import { CONST } from '../constants.js';
 import { LEVELS } from '../levels/index.js';
 import { disposeGroup } from '../gpuPool.js';
 import { Boss } from './boss.js';
+import { ENEMIES } from './enemies.js';
 import { getStageIntroDialogue } from '../story.js';
 import { PPU } from '../pixel/view.js';
 import {
@@ -13,9 +14,6 @@ import { buildPixelBlock, buildPixelCrate, buildWater } from '../pixel/blocks.js
 import { scatterIslandDecor, buildLandmark } from '../pixel/decor.js';
 
 const SEA_Y = -1.5; // the water's surface, in the realms that stand in water
-
-// Health of the tougher and frailer enemies before stage scaling; the rest have 5
-const ENEMY_HP = { beetle: 10, popper: 6, golem_mini: 12, crystal_crab: 7, wisp_foe: 3 };
 
 // Pickups that hang in the air cast a small shadow, so it is clear which depth lane they are over
 const FLOATING = new Set(['dew', 'shard', 'relic', 'berry', 'bubble', 'crown']);
@@ -267,8 +265,7 @@ export const stageMethods = {
     shadow.position.set(cfg.x, cfg.y + 0.03, cfg.z);
     this.worldGroup.add(mesh);
     this.worldGroup.add(shadow);
-    const hpBase = ENEMY_HP[cfg.kind] || 5;
-    const hp = Math.round((hpBase + Math.floor(this.stageIndex * 0.45)) * (this.isHeroic() ? 1.3 : 1));
+    const hp = Math.round((ENEMIES[cfg.kind].hp + Math.floor(this.stageIndex * 0.45)) * (this.isHeroic() ? 1.3 : 1));
     this.enemies.push({
       kind: cfg.kind,
       mesh, shadow,
@@ -355,8 +352,6 @@ export const stageMethods = {
   },
 
   _updateBlocks(dt) {
-    const featherfoot = (this.progress.upgrades.spring || 0) >= 4 ? 1.5 : 1.0;
-
     for (const b of this.blocks) {
       b.prevX = b.curX;
       b.prevY = b.curY;
@@ -408,10 +403,6 @@ export const stageMethods = {
         b.curY += (targetY - b.curY) * Math.min(1, dt * 6);
         b.mesh.position.y = b.curY;
         b.mesh.visible = !b.open || Math.abs(b.curY - targetY) > 0.1;
-      }
-
-      if (b.kind === 'crumble' && b.crumbleState === 'solid') {
-        b.featherMult = featherfoot;
       }
     }
     this._updateDeckShadows(false);

@@ -147,84 +147,61 @@ export const effectsMethods = {
   },
 
   _updateProjectiles(dt) {
+    this._updatePlayerShots(dt);
+    this._updateEnemyShots(dt);
+  },
+
+  _updatePlayerShots(dt) {
     const p = this.player;
-
-    // Player projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const pr = this.projectiles[i];
-      pr.life -= dt;
-      if (pr.gravity) pr.vy -= pr.gravity * dt;
+      const shot = this.projectiles[i];
+      shot.life -= dt;
+      if (shot.gravity) shot.vy -= shot.gravity * dt;
 
-      if (pr.homing) {
-        let tx = null;
-        let ty = null;
-        let tz = null;
-        let bestD = 14;
-        if (this.boss?.active) {
-          const d = Math.hypot(this.boss.x - pr.x, this.boss.z - pr.z);
-          if (d < bestD) { bestD = d; tx = this.boss.x; ty = this.boss.y + 0.9; tz = this.boss.z; }
-        }
-        for (const e of this.enemies) {
-          if (e.dead) continue;
-          const d = Math.hypot(e.x - pr.x, e.z - pr.z);
-          if (d < bestD) { bestD = d; tx = e.x; ty = e.y + 0.6; tz = e.z; }
-        }
-        if (tx !== null) {
-          const spd = Math.hypot(pr.vx, pr.vz) || 12;
-          const dx = tx - pr.x;
-          const dy = ty - pr.y;
-          const dz = tz - pr.z;
-          const len = Math.hypot(dx, dy, dz) || 1;
-          pr.vx += ((dx / len) * spd - pr.vx) * Math.min(1, dt * 6);
-          pr.vy += ((dy / len) * spd - pr.vy) * Math.min(1, dt * 6);
-          pr.vz += ((dz / len) * spd - pr.vz) * Math.min(1, dt * 6);
-        }
-      }
+      if (shot.homing) this._steerHoming(shot, dt);
 
-      if (pr.orbit) {
-        const o = pr.orbit;
-        const pl = this.player;
+      if (shot.orbit) {
+        const o = shot.orbit;
         o.t += dt;
         o.a += o.spin * dt;
         // Out fast, then breathing between 1.7 and 3.5 so the ring sweeps the ground around him
         const rad = Math.min(1, o.t / 0.25) * (2.6 - Math.sin(o.t * 3.1) * 0.9);
-        pr.x = pl.x + Math.sin(o.a) * rad;
-        pr.y = pl.y + 0.7;
-        pr.z = pl.z + Math.cos(o.a) * rad;
+        shot.x = p.x + Math.sin(o.a) * rad;
+        shot.y = p.y + 0.7;
+        shot.z = p.z + Math.cos(o.a) * rad;
         for (const ep of this.enemyProjectiles) {
-          if (Math.hypot(ep.x - pr.x, ep.z - pr.z) < 1.0 && Math.abs(ep.y - pr.y) < 1.6) ep.life = 0;
+          if (Math.hypot(ep.x - shot.x, ep.z - shot.z) < 1.0 && Math.abs(ep.y - shot.y) < 1.6) ep.life = 0;
         }
       } else {
-        pr.x += pr.vx * dt;
-        pr.y += pr.vy * dt;
-        pr.z += pr.vz * dt;
+        shot.x += shot.vx * dt;
+        shot.y += shot.vy * dt;
+        shot.z += shot.vz * dt;
       }
-      pr.mesh.position.set(pr.x, pr.y, pr.z);
-      pr.trail -= dt;
-      if (pr.trail <= 0) {
-        pr.trail = 0.045;
-        this.spawnBurst(pr.x, pr.y, pr.z, pr.color, 1, pr.el);
+      shot.mesh.position.set(shot.x, shot.y, shot.z);
+      shot.trail -= dt;
+      if (shot.trail <= 0) {
+        shot.trail = 0.045;
+        this.spawnBurst(shot.x, shot.y, shot.z, shot.color, 1, shot.el);
       }
 
       let hit = false;
-      // Trigger switches / conduits / pylons!
-      for (const wp of this.props) {
-        if (pr.orbit) break;
-        if (Math.hypot(wp.x - pr.x, wp.z - pr.z) < 1.2 && Math.abs(wp.y + 0.8 - pr.y) < 1.5) {
-          const piece = PROPS[wp.type];
-          if (piece && piece.shot && piece.shot(this, wp, pr)) hit = true;
+      // Stage pieces that react to being shot (levers, conduits, pylons)
+      if (!shot.orbit) for (const pr of this.props) {
+        if (Math.hypot(pr.x - shot.x, pr.z - shot.z) < 1.2 && Math.abs(pr.y + 0.8 - shot.y) < 1.5) {
+          const piece = PROPS[pr.type];
+          if (piece && piece.shot && piece.shot(this, pr, shot)) hit = true;
         }
       }
 
       // Hit enemies
       for (const e of this.enemies) {
         if (e.dead) continue;
-        if (Math.hypot(e.x - pr.x, e.z - pr.z) < pr.radius + 0.7 && Math.abs(e.y + 0.5 - pr.y) < (pr.orbit ? 2.4 : 1.2)) {
-          if (pr.pierce && !this._pierceHit(pr, e)) continue;
-          if (pr.chill) e.chill = 3.0;
-          else if (pr.slow) e.chill = Math.max(e.chill, pr.slow);
-          this._hitEnemy(e, pr.dmg);
-          if (pr.pierce) continue;
+        if (Math.hypot(e.x - shot.x, e.z - shot.z) < shot.radius + 0.7 && Math.abs(e.y + 0.5 - shot.y) < (shot.orbit ? 2.4 : 1.2)) {
+          if (shot.pierce && !this._pierceHit(shot, e)) continue;
+          if (shot.chill) e.chill = 3.0;
+          else if (shot.slow) e.chill = Math.max(e.chill, shot.slow);
+          this._hitEnemy(e, shot.dmg);
+          if (shot.pierce) continue;
           hit = true;
           break;
         }
@@ -232,30 +209,28 @@ export const effectsMethods = {
 
       // Hit boss
       if (!hit && this.boss?.active) {
-        if (Math.hypot(this.boss.x - pr.x, this.boss.z - pr.z) < pr.radius + this.boss.radius && Math.abs(this.boss.y + 0.9 - pr.y) < (pr.orbit ? 2.6 : 1.8)) {
-          if (!pr.pierce) {
-            this.boss.takeDamage(pr.dmg, this);
-            hit = true;
-          } else if (this._pierceHit(pr, this.boss)) {
-            this.boss.takeDamage(pr.dmg, this);
-          }
+        if (Math.hypot(this.boss.x - shot.x, this.boss.z - shot.z) < shot.radius + this.boss.radius && Math.abs(this.boss.y + 0.9 - shot.y) < (shot.orbit ? 2.6 : 1.8)) {
+          if (!shot.pierce || this._pierceHit(shot, this.boss)) this.boss.takeDamage(shot.dmg, this);
+          if (!shot.pierce) hit = true;
         }
       }
 
-      if (hit || pr.life <= 0) {
-        this.fx.burst(pr.el, pr.x, pr.y, pr.z, { size: hit ? 64 : 48, life: hit ? 0.32 : 0.22 });
-        if (hit && pr.splits) {
+      if (hit || shot.life <= 0) {
+        this.fx.burst(shot.el, shot.x, shot.y, shot.z, { size: hit ? 64 : 48, life: hit ? 0.32 : 0.22 });
+        if (hit && shot.splits) {
           for (const s of [-0.5, 0.5]) {
-            const a = Math.atan2(pr.vx, pr.vz) + s;
-            this.spawnPlayerProjectile(pr.x, pr.y, pr.z, Math.sin(a) * 11, 0, Math.cos(a) * 11, pr.color, Math.ceil(pr.dmg * 0.6), { life: 0.6 });
+            const a = Math.atan2(shot.vx, shot.vz) + s;
+            this.spawnPlayerProjectile(shot.x, shot.y, shot.z, Math.sin(a) * 11, 0, Math.cos(a) * 11, shot.color, Math.ceil(shot.dmg * 0.6), { life: 0.6 });
           }
         }
-        this.vfxGroup.remove(pr.mesh);
+        this.vfxGroup.remove(shot.mesh);
         this.projectiles.splice(i, 1);
       }
     }
+  },
 
-    // Enemy projectiles
+  _updateEnemyShots(dt) {
+    const p = this.player;
     for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
       const ep = this.enemyProjectiles[i];
       ep.life -= dt;
@@ -263,7 +238,7 @@ export const effectsMethods = {
       ep.y += ep.vy * dt;
       ep.z += ep.vz * dt;
       ep.mesh.position.set(ep.x, ep.y, ep.z);
-      if (ep.shadow) this._updateDropShadow(ep.shadow, ep.x, ep.y, ep.z);
+      this._updateDropShadow(ep.shadow, ep.x, ep.y, ep.z);
       if (ep.el) {
         ep.trail -= dt;
         if (ep.trail <= 0) {
@@ -285,9 +260,36 @@ export const effectsMethods = {
 
       if (ep.life <= 0) {
         this.vfxGroup.remove(ep.mesh);
-        if (ep.shadow) this.vfxGroup.remove(ep.shadow);
+        this.vfxGroup.remove(ep.shadow);
         this.enemyProjectiles.splice(i, 1);
       }
+    }
+  },
+
+  /** Turns a homing shot toward the nearest enemy (or the boss) within 14 units. */
+  _steerHoming(shot, dt) {
+    let tx = null;
+    let ty = null;
+    let tz = null;
+    let bestD = 14;
+    if (this.boss?.active) {
+      const d = Math.hypot(this.boss.x - shot.x, this.boss.z - shot.z);
+      if (d < bestD) { bestD = d; tx = this.boss.x; ty = this.boss.y + 0.9; tz = this.boss.z; }
+    }
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const d = Math.hypot(e.x - shot.x, e.z - shot.z);
+      if (d < bestD) { bestD = d; tx = e.x; ty = e.y + 0.6; tz = e.z; }
+    }
+    if (tx !== null) {
+      const spd = Math.hypot(shot.vx, shot.vz) || 12;
+      const dx = tx - shot.x;
+      const dy = ty - shot.y;
+      const dz = tz - shot.z;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      shot.vx += ((dx / len) * spd - shot.vx) * Math.min(1, dt * 6);
+      shot.vy += ((dy / len) * spd - shot.vy) * Math.min(1, dt * 6);
+      shot.vz += ((dz / len) * spd - shot.vz) * Math.min(1, dt * 6);
     }
   },
 

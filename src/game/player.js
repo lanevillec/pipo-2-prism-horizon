@@ -33,6 +33,19 @@ export const playerMethods = {
       poiseCd: 0,
       regenTimer: 0,
       castCount: 0,
+      // Jump feel: time left to kick off a wall (and which side and block it is), steering lock
+      // after a kick, time spent held at a ledge's edge, and whether a spring or kick launched
+      // this rise (a launch is not cut short by letting go of jump)
+      wallT: 0,
+      wallSide: 0,
+      wallBlock: null,
+      kickLock: 0,
+      edgeT: 0,
+      launched: false,
+      airT: 0, // time in the air, for the landing marker
+      airChain: 0, // wall kicks and bubble bounces since last standing
+      safe: null, // the last firm ground stood on: { x, y, z, rawX, rawZ, block }
+      // (`facing` is set by the first sideways step: until then the sprite code picks its default)
     };
   },
 
@@ -47,9 +60,10 @@ export const playerMethods = {
     this.scene.add(this.playerRig.root);
   },
 
+  /** Returns true if the hit knocked Pipo out and sent him back to the checkpoint. */
   damagePlayer(amount = 1, knockX = 0, knockZ = 0) {
     const p = this.player;
-    if (p.invuln > 0 || p.aegisTimer > 0 || p.phaseTimer > 0) return;
+    if (p.invuln > 0 || p.aegisTimer > 0 || p.phaseTimer > 0) return false;
 
     // Titan Poise auto-barrier!
     if (this.hasPerk('titan_poise') && p.poiseCd <= 0) {
@@ -58,12 +72,12 @@ export const playerMethods = {
       this.spawnShockwave(p.x, p.y + 0.5, p.z, '#78f5ff', 3.2, false);
       this.audio.play('switch');
       this.showToast('Titan Poise absorbed the hit!');
-      return;
+      return false;
     }
 
     p.hp = Math.max(0, p.hp - amount);
-    const invBonus = (this.progress.upgrades.ward || 0) * 0.15
-      + ((this.progress.upgrades.vitality || 0) >= 2 ? 0.35 : 0)
+    const invBonus = this.progress.upgrades.ward * 0.15
+      + (this.progress.upgrades.vitality >= 2 ? 0.35 : 0)
       + (this.hasPerk('phase_step') ? 0.6 : 0);
     p.invuln = 1.05 + invBonus;
     p.flash = 0.28;
@@ -74,12 +88,12 @@ export const playerMethods = {
     this.audio.play('hurt');
     this.spawnBurst(p.x, p.y + 0.6, p.z, '#ff5285', 14);
 
-    if ((this.progress.upgrades.ward || 0) >= 4) {
+    if (this.progress.upgrades.ward >= 4) {
       this._doPulse(true);
     }
 
     if (p.hp <= 0) {
-      if ((this.progress.upgrades.vitality || 0) >= 4 && !this.reviveUsed) {
+      if (this.progress.upgrades.vitality >= 4 && !this.reviveUsed) {
         this.reviveUsed = true;
         p.hp = Math.max(2, Math.ceil(this.getMaxHp() * 0.5));
         p.invuln = 2.0;
@@ -87,8 +101,10 @@ export const playerMethods = {
         this.showToast('★ Dew Revival saved Pipo!');
       } else {
         this._respawnAtCheckpoint(true);
+        return true;
       }
     }
+    return false;
   },
 
   /**
@@ -98,7 +114,7 @@ export const playerMethods = {
    */
   _payAirChain(piece, x, y, z, color) {
     const p = this.player;
-    p.airChain = (p.airChain || 0) + 1;
+    p.airChain++;
     if (p.airChain < 2) return;
     this.gainEnergy(5);
     let bonus = '';
@@ -119,41 +135,37 @@ export const playerMethods = {
       this._respawnAtCheckpoint(false);
       return;
     }
-    this._respawned = true;
     // The step in from the edge must not put him inside something that stands there
     const blocked = this.blocks.some((b) => b !== s.block && !isDeck(b) && this._isBlockSolid(b, false)
       && this._overlapsBlock(s.x, s.y + 0.3, s.z, CONST.PLAYER_RADIUS, b));
-    p.x = blocked ? s.rawX : s.x;
-    p.y = s.y + 0.6;
-    p.z = blocked ? s.rawZ : s.z;
-    p.vx = 0;
-    p.vy = 0;
-    p.vz = 0;
-    p.dashTimer = 0;
-    p.slamActive = false;
-    p.invuln = 1.6;
+    this._setDown(blocked ? s.rawX : s.x, s.y + 0.6, blocked ? s.rawZ : s.z, 1.6);
     this.spawnBurst(p.x, p.y + 0.4, p.z, '#d8fcff', 12);
   },
 
   /** `revive` refills HP and energy (used after a knockout); a plain fall keeps what Pipo had. */
   _respawnAtCheckpoint(revive = false) {
-    const cp = this.checkpointPos || { x: 0, y: 1, z: 0 };
+    const cp = this.checkpointPos;
     const p = this.player;
-    this._respawned = true;
-    p.x = cp.x;
-    p.y = cp.y + 0.8;
-    p.z = cp.z;
+    this._setDown(cp.x, cp.y + 0.8, cp.z, 1.5);
+    if (revive) {
+      p.hp = this.getMaxHp();
+      p.energy = this.getMaxEnergy();
+    }
+    this.showToast(revive ? 'Respawned at Checkpoint!' : 'Back to the Checkpoint!');
+  },
+
+  /** Puts Pipo somewhere at rest, briefly untouchable. */
+  _setDown(x, y, z, invuln) {
+    const p = this.player;
+    p.x = x;
+    p.y = y;
+    p.z = z;
     p.vx = 0;
     p.vy = 0;
     p.vz = 0;
     p.dashTimer = 0;
     p.slamActive = false;
-    if (revive) {
-      p.hp = this.getMaxHp();
-      p.energy = this.getMaxEnergy();
-    }
-    p.invuln = 1.5;
-    this.showToast(revive ? 'Respawned at Checkpoint!' : 'Back to the Checkpoint!');
+    p.invuln = invuln;
   },
 
   _drawPlayerSprite() {
@@ -260,7 +272,7 @@ export const playerMethods = {
       p.jumpBuf = CONST.JUMP_BUFFER;
     }
 
-    const maxJumps = ab.maxJumps || 1;
+    const maxJumps = ab.maxJumps;
     if (p.jumpBuf > 0) {
       if (p.coyote > 0) {
         p.vy = this.getJumpVel();
@@ -315,7 +327,7 @@ export const playerMethods = {
     }
 
     // Actions: Squish Pulse, Evo Power, Apex Skill!
-    const cdMult = (this.progress.upgrades.aether || 0) >= 4 ? 0.85 : 1;
+    const cdMult = this.progress.upgrades.aether >= 4 ? 0.85 : 1;
     if (this.input.consumeAction('pulse') && p.pulseCd <= 0) {
       p.pulseCd = 0.42 * cdMult;
       this._doPulse(false);
@@ -438,13 +450,13 @@ export const playerMethods = {
     // the brink leaves at full speed, so nothing deliberate is taken away.
     if (p.onGround && p.vy <= 0 && p.dashTimer <= 0 && !p.slamActive && (p.x !== startX || p.z !== startZ)
       && !this._hasFooting(p.x, p.y, p.z, r) && this._overLongDrop(p.x, p.y, p.z, p.x - startX, p.z - startZ)) {
-      if ((p.edgeT || 0) < CONST.EDGE_HOLD) {
+      if (p.edgeT < CONST.EDGE_HOLD) {
         if (!p.edgeT) {
           p.squashX = 1.14;
           p.squashY = 0.9;
           this.spawnBurst(p.x, p.y + 0.1, p.z, '#ffffff', 3);
         }
-        p.edgeT = (p.edgeT || 0) + dt;
+        p.edgeT += dt;
         // Slide along the brink if one axis on its own keeps him on it
         if (this._hasFooting(startX, p.y, p.z, r)) p.x = startX;
         else if (this._hasFooting(p.x, p.y, startZ, r)) p.z = startZ;
@@ -461,7 +473,7 @@ export const playerMethods = {
 
     // Kick walls: in the air against one, Pipo slides down it slowly and a jump springs him
     // off it (handled with the other jumps above)
-    p.wallT = Math.max(0, (p.wallT || 0) - dt);
+    p.wallT = Math.max(0, p.wallT - dt);
     if (!p.onGround && p.dashTimer <= 0 && !p.slamActive) {
       for (const b of this.blocks) {
         if (b.kind !== 'kick') continue;
@@ -520,7 +532,7 @@ export const playerMethods = {
           if (b.kind === 'ice') p.onIce = true;
           if (b.kind === 'crumble' && b.crumbleState === 'solid') {
             b.crumbleState = 'shaking';
-            b.crumbleTimer = 0.75 * (b.featherMult || 1);
+            b.crumbleTimer = 0.75 * (this.progress.upgrades.spring >= 4 ? 1.5 : 1); // Featherfoot
           }
         } else if (!isDeck(b) && p.vy > 0 && prevY + CONST.PLAYER_HEIGHT <= bot + 0.35) {
           p.y = bot - CONST.PLAYER_HEIGHT;
@@ -559,11 +571,9 @@ export const playerMethods = {
         this.audio.play('hurt');
       }
       p.invuln = 0;
-      this._respawned = false;
-      this.damagePlayer(1);
-      // A knockout has already sent Pipo back to the checkpoint (with a full heal); otherwise
-      // the fall costs its heart and he is set down where he last stood on firm ground
-      if (!this._respawned) this._returnToSafeSpot();
+      // A knockout sends Pipo back to the checkpoint (with a full heal); otherwise the fall
+      // costs its heart and he is set down where he last stood on firm ground
+      if (!this.damagePlayer(1)) this._returnToSafeSpot();
     }
 
     // Relax squash & stretch

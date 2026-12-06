@@ -681,7 +681,7 @@ export class UIManager {
     `;
     let upHtml = '';
     for (const u of UPGRADES) {
-      const rank = prog.upgrades[u.id] || 0;
+      const rank = prog.upgrades[u.id];
       const maxed = rank >= u.maxRank;
       const cost = g.getUpgradeCost(u.id);
       const canBuy = !maxed && prog.skillPoints >= cost;

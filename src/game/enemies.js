@@ -4,6 +4,187 @@ import { CONST } from '../constants.js';
 import { getBossDialogue, getFinalPhaseDialogue } from '../story.js';
 import { PPU } from '../pixel/view.js';
 
+// Every kind of enemy: its health before stage scaling, and how it moves and attacks each frame.
+// `move(g, e, dt, slow)` gets the game, the enemy, the frame time and 1 (or 0.55 while chilled);
+// `e.phase` is the enemy's own clock, which it may read to place itself around its home spot.
+// Optional: `rate` (how fast that clock runs), `armoured` (a stomp only chips it), `fell` (what
+// happens where it is defeated). To add a kind see docs/how-to.md.
+const PHASE_RATE = 1.85;
+
+/** Back and forth around home in a flattened loop: slimes, beetles, and hoppers between hops. */
+function patrol(e) {
+  e.x = e.homeX + Math.sin(e.phase) * e.range;
+  e.z = e.homeZ + Math.cos(e.phase * 0.7) * (e.range * 0.5);
+  e.faceX = Math.cos(e.phase) >= 0 ? 1 : -1;
+}
+
+export const ENEMIES = {
+  slime: { hp: 5, move: (g, e) => patrol(e) },
+  beetle: { hp: 10, armoured: true, move: (g, e) => patrol(e) },
+  hopper: {
+    hp: 5,
+    rate: 2.8,
+    move(g, e) {
+      patrol(e);
+      e.y = e.homeY + Math.abs(Math.sin(e.phase * 2.2)) * 1.45;
+    },
+  },
+  jelly: {
+    hp: 5,
+    move(g, e, dt, slow) {
+      e.x = e.homeX + Math.cos(e.phase) * e.range;
+      e.y = e.homeY + Math.sin(e.phase * 1.8) * 0.75;
+      e.z = e.homeZ + Math.sin(e.phase) * (e.range * 0.65);
+      e.faceX = -Math.sin(e.phase) >= 0 ? 1 : -1;
+    },
+  },
+  popper: {
+    hp: 6,
+    move(g, e, dt, slow) {
+      const p = g.player;
+      e.faceX = p.x >= e.x ? 1 : -1;
+      e.shootCd -= dt * slow;
+      const dP = Math.hypot(p.x - e.x, p.z - e.z);
+      if (e.shootCd <= 0 && dP < 15.5) {
+        e.shootCd = g.isHeroic() ? 1.5 : 2.05;
+        const a = Math.atan2(p.x - e.x, p.z - e.z);
+        g.spawnEnemyProjectile(e.x, e.y + 0.65, e.z, Math.sin(a) * 8.4, 0, Math.cos(a) * 8.4, '#c57dff', 0.3);
+        g.audio.play('shoot');
+      }
+    },
+  },
+  bumble: {
+    hp: 5,
+    move(g, e, dt, slow) {
+      // Sunpetal: bumbles after Pipo while he is near, slowly enough to walk away from
+      g._drift(e, dt * slow, 6, e.range + 0.5, 2.4);
+      e.y = e.homeY + 0.35 + Math.sin(e.phase * 3) * 0.15;
+    },
+  },
+  wisp_foe: {
+    hp: 3,
+    // An ember wisp goes out with a bang: get clear of where it fell
+    fell: (g, e) => g.spawnStrike(e.x, e.homeY, e.z, 1.3, 0.65, 'flame', '#ff7a45'),
+    move(g, e, dt, slow) {
+      // Citadel: a fast ember that hunts Pipo, and bursts where it is put out
+      g._drift(e, dt * slow, e.range + 5, e.range + 2, 4.2);
+      e.y = e.homeY + 0.3 + Math.sin(e.phase * 4) * 0.12;
+    },
+  },
+  crystal_crab: {
+    hp: 7,
+    move(g, e, dt, slow) {
+      const p = g.player;
+      // Glacier: scuttles across the lane in quick bursts, pausing at each end
+      e.x = e.homeX;
+      e.z = e.homeZ + Math.max(-1, Math.min(1, Math.sin(e.phase * 1.3) * 2.6)) * e.range;
+      e.faceX = p.x >= e.x ? 1 : -1;
+    },
+  },
+  golem_mini: {
+    hp: 12,
+    move(g, e, dt, slow) {
+      const p = g.player;
+      // Ruins: plods along, then stamps out a ring that has to be jumped
+      e.shootCd -= dt * slow;
+      if (e.state === 'windup') {
+        e.timer -= dt;
+        e.y = e.homeY + Math.sin((1 - Math.max(0, e.timer) / 0.55) * Math.PI) * 0.7;
+        if (e.timer <= 0) {
+          e.state = 'idle';
+          e.y = e.homeY;
+          g.audio.play('slam');
+          g.screenShake = Math.max(g.screenShake, 0.18);
+          g.spawnShockwave(e.x, e.homeY + 0.12, e.z, '#ffd452', 3.6, true, 'terra');
+        }
+      } else {
+        e.walk += dt * 0.8 * slow;
+        e.x = e.homeX + Math.sin(e.walk) * e.range;
+        e.z = e.homeZ + Math.cos(e.walk * 0.7) * (e.range * 0.4);
+        e.faceX = Math.cos(e.walk) >= 0 ? 1 : -1;
+        if (e.shootCd <= 0 && Math.hypot(p.x - e.x, p.z - e.z) < 7 && Math.abs(p.y - e.homeY) < 3) {
+          e.shootCd = g.isHeroic() ? 2.6 : 3.4;
+          e.state = 'windup';
+          e.timer = 0.55;
+          g.spawnPopup(e.x, e.y + 1.5, e.z, '!', '#ffd452');
+        }
+      }
+    },
+  },
+  drone: {
+    hp: 5,
+    move(g, e, dt, slow) {
+      const p = g.player;
+      // Nimbus: hovers out of reach, then dives at the spot Pipo was standing on
+      const hoverY = e.homeY + 2.3;
+      e.timer -= dt * slow;
+      if (e.state === 'lock') {
+        e.x = e.sx + (Math.random() - 0.5) * 0.1;
+        if (e.timer <= 0) { e.state = 'dive'; e.timer = 0.32; }
+      } else if (e.state === 'dive') {
+        const k = 1 - Math.max(0, e.timer) / 0.32;
+        e.x = e.sx + (e.tx - e.sx) * k;
+        e.z = e.sz + (e.tz - e.sz) * k;
+        e.y = hoverY + (e.homeY - hoverY) * k;
+        if (e.timer <= 0) {
+          e.state = 'grounded';
+          e.timer = 0.9;
+          g.spawnBurst(e.x, e.homeY + 0.2, e.z, '#ffd452', 6);
+        }
+      } else if (e.state === 'grounded') {
+        e.y = e.homeY;
+        if (e.timer <= 0) { e.state = 'rise'; e.timer = 0.8; e.sx = e.x; e.sz = e.z; }
+      } else if (e.state === 'rise') {
+        const k = 1 - Math.max(0, e.timer) / 0.8;
+        e.x = e.sx + (e.homeX - e.sx) * k;
+        e.z = e.sz + (e.homeZ - e.sz) * k;
+        e.y = e.homeY + (hoverY - e.homeY) * k;
+        if (e.timer <= 0) { e.state = 'idle'; e.shootCd = 1.4; e.walk = 0; }
+      } else {
+        e.walk += dt * 1.5 * slow;
+        e.x = e.homeX + Math.sin(e.walk) * e.range * 0.6;
+        e.z = e.homeZ;
+        e.y = hoverY + Math.sin(e.walk * 2.3) * 0.2;
+        e.shootCd -= dt * slow;
+        const ddx = p.x - e.homeX;
+        const ddz = p.z - e.homeZ;
+        const dl = Math.hypot(ddx, ddz);
+        if (e.shootCd <= 0 && dl < e.range + 2.5 && Math.abs(p.y - e.homeY) < 2.5) {
+          const cl = dl > e.range + 1 ? (e.range + 1) / dl : 1;
+          e.state = 'lock';
+          e.timer = 0.5;
+          e.sx = e.x;
+          e.sz = e.z;
+          e.tx = e.homeX + ddx * cl;
+          e.tz = e.homeZ + ddz * cl;
+          g.fx.warn(null, e.tx, e.homeY + 0.06, e.tz, 0.9, { color: '#ffd452', life: 0.82 });
+        }
+      }
+      e.faceX = p.x >= e.x ? 1 : -1;
+    },
+  },
+  moth: {
+    hp: 5,
+    move(g, e, dt, slow) {
+      const p = g.player;
+      // Moonbloom: flutters a figure of eight, shedding slow spores to weave between
+      e.x = e.homeX + Math.sin(e.phase) * e.range;
+      e.z = e.homeZ + Math.sin(e.phase * 2) * (e.range * 0.5);
+      e.y = e.homeY + 1.0 + Math.sin(e.phase * 2.6) * 0.3;
+      e.faceX = Math.cos(e.phase) >= 0 ? 1 : -1;
+      e.shootCd -= dt * slow;
+      if (e.shootCd <= 0 && Math.hypot(p.x - e.x, p.z - e.z) < 10) {
+        e.shootCd = g.isHeroic() ? 2.4 : 3.2;
+        for (let i = 0; i < 4; i++) {
+          const a = e.phase + (i * Math.PI) / 2;
+          g.spawnEnemyProjectile(e.x, e.homeY + 0.6, e.z, Math.sin(a) * 3.4, 0, Math.cos(a) * 3.4, '#5effc8', 0.28);
+        }
+        g.audio.play('shoot');
+      }
+    },
+  },
+};
+
 export const enemiesMethods = {
   _hitEnemy(e, dmg) {
     if (e.dead) return;
@@ -21,12 +202,11 @@ export const enemiesMethods = {
       e.shadow.visible = false;
       this.gainXp(45);
       this.gainEnergy(14);
-      if ((this.progress.upgrades.fortune || 0) >= 4) {
+      if (this.progress.upgrades.fortune >= 4) {
         this.progress.dewdrops += 2;
       }
       this.spawnBurst(e.x, e.y + 0.6, e.z, '#ff85d4', 16);
-      // An ember wisp goes out with a bang: get clear of where it fell
-      if (e.kind === 'wisp_foe') this.spawnStrike(e.x, e.homeY, e.z, 1.3, 0.65, 'flame', '#ff7a45');
+      ENEMIES[e.kind].fell?.(this, e);
 
       // Volt Chain perk arcs to nearest living foe!
       if (this.hasPerk('volt_chain')) {
@@ -67,170 +247,53 @@ export const enemiesMethods = {
   },
 
   _updateEnemies(dt) {
-    const p = this.player;
     for (const e of this.enemies) {
       if (e.dead) continue;
       e.flash = Math.max(0, e.flash - dt);
       e.chill = Math.max(0, e.chill - dt);
       const slow = e.chill > 0 ? 0.55 : 1.0;
 
-      e.phase += dt * (e.kind === 'hopper' ? 2.8 : 1.85) * slow;
-      if (e.kind === 'jelly') {
-        e.x = e.homeX + Math.cos(e.phase) * e.range;
-        e.y = e.homeY + Math.sin(e.phase * 1.8) * 0.75;
-        e.z = e.homeZ + Math.sin(e.phase) * (e.range * 0.65);
-      } else if (e.kind === 'popper') {
-        e.faceX = p.x >= e.x ? 1 : -1;
-        e.shootCd -= dt * slow;
-        const dP = Math.hypot(p.x - e.x, p.z - e.z);
-        if (e.shootCd <= 0 && dP < 15.5) {
-          e.shootCd = this.isHeroic() ? 1.5 : 2.05;
-          const a = Math.atan2(p.x - e.x, p.z - e.z);
-          this.spawnEnemyProjectile(e.x, e.y + 0.65, e.z, Math.sin(a) * 8.4, 0, Math.cos(a) * 8.4, '#c57dff', 0.3);
-          this.audio.play('shoot');
-        }
-      } else if (e.kind === 'bumble') {
-        // Sunpetal: bumbles after Pipo while he is near, slowly enough to walk away from
-        this._drift(e, dt * slow, 6, e.range + 0.5, 2.4);
-        e.y = e.homeY + 0.35 + Math.sin(e.phase * 3) * 0.15;
-      } else if (e.kind === 'wisp_foe') {
-        // Citadel: a fast ember that hunts Pipo, and bursts where it is put out
-        this._drift(e, dt * slow, e.range + 5, e.range + 2, 4.2);
-        e.y = e.homeY + 0.3 + Math.sin(e.phase * 4) * 0.12;
-      } else if (e.kind === 'crystal_crab') {
-        // Glacier: scuttles across the lane in quick bursts, pausing at each end
-        e.x = e.homeX;
-        e.z = e.homeZ + Math.max(-1, Math.min(1, Math.sin(e.phase * 1.3) * 2.6)) * e.range;
-        e.faceX = p.x >= e.x ? 1 : -1;
-      } else if (e.kind === 'golem_mini') {
-        // Ruins: plods along, then stamps out a ring that has to be jumped
-        e.shootCd -= dt * slow;
-        if (e.state === 'windup') {
-          e.timer -= dt;
-          e.y = e.homeY + Math.sin((1 - Math.max(0, e.timer) / 0.55) * Math.PI) * 0.7;
-          if (e.timer <= 0) {
-            e.state = 'idle';
-            e.y = e.homeY;
-            this.audio.play('slam');
-            this.screenShake = Math.max(this.screenShake, 0.18);
-            this.spawnShockwave(e.x, e.homeY + 0.12, e.z, '#ffd452', 3.6, true, 'terra');
-          }
-        } else {
-          e.walk += dt * 0.8 * slow;
-          e.x = e.homeX + Math.sin(e.walk) * e.range;
-          e.z = e.homeZ + Math.cos(e.walk * 0.7) * (e.range * 0.4);
-          e.faceX = Math.cos(e.walk) >= 0 ? 1 : -1;
-          if (e.shootCd <= 0 && Math.hypot(p.x - e.x, p.z - e.z) < 7 && Math.abs(p.y - e.homeY) < 3) {
-            e.shootCd = this.isHeroic() ? 2.6 : 3.4;
-            e.state = 'windup';
-            e.timer = 0.55;
-            this.spawnPopup(e.x, e.y + 1.5, e.z, '!', '#ffd452');
-          }
-        }
-      } else if (e.kind === 'drone') {
-        // Nimbus: hovers out of reach, then dives at the spot Pipo was standing on
-        const hoverY = e.homeY + 2.3;
-        e.timer -= dt * slow;
-        if (e.state === 'lock') {
-          e.x = e.sx + (Math.random() - 0.5) * 0.1;
-          if (e.timer <= 0) { e.state = 'dive'; e.timer = 0.32; }
-        } else if (e.state === 'dive') {
-          const k = 1 - Math.max(0, e.timer) / 0.32;
-          e.x = e.sx + (e.tx - e.sx) * k;
-          e.z = e.sz + (e.tz - e.sz) * k;
-          e.y = hoverY + (e.homeY - hoverY) * k;
-          if (e.timer <= 0) {
-            e.state = 'grounded';
-            e.timer = 0.9;
-            this.spawnBurst(e.x, e.homeY + 0.2, e.z, '#ffd452', 6);
-          }
-        } else if (e.state === 'grounded') {
-          e.y = e.homeY;
-          if (e.timer <= 0) { e.state = 'rise'; e.timer = 0.8; e.sx = e.x; e.sz = e.z; }
-        } else if (e.state === 'rise') {
-          const k = 1 - Math.max(0, e.timer) / 0.8;
-          e.x = e.sx + (e.homeX - e.sx) * k;
-          e.z = e.sz + (e.homeZ - e.sz) * k;
-          e.y = e.homeY + (hoverY - e.homeY) * k;
-          if (e.timer <= 0) { e.state = 'idle'; e.shootCd = 1.4; e.walk = 0; }
-        } else {
-          e.walk += dt * 1.5 * slow;
-          e.x = e.homeX + Math.sin(e.walk) * e.range * 0.6;
-          e.z = e.homeZ;
-          e.y = hoverY + Math.sin(e.walk * 2.3) * 0.2;
-          e.shootCd -= dt * slow;
-          const ddx = p.x - e.homeX;
-          const ddz = p.z - e.homeZ;
-          const dl = Math.hypot(ddx, ddz);
-          if (e.shootCd <= 0 && dl < e.range + 2.5 && Math.abs(p.y - e.homeY) < 2.5) {
-            const cl = dl > e.range + 1 ? (e.range + 1) / dl : 1;
-            e.state = 'lock';
-            e.timer = 0.5;
-            e.sx = e.x;
-            e.sz = e.z;
-            e.tx = e.homeX + ddx * cl;
-            e.tz = e.homeZ + ddz * cl;
-            this.fx.warn(null, e.tx, e.homeY + 0.06, e.tz, 0.9, { color: '#ffd452', life: 0.82 });
-          }
-        }
-        e.faceX = p.x >= e.x ? 1 : -1;
-      } else if (e.kind === 'moth') {
-        // Moonbloom: flutters a figure of eight, shedding slow spores to weave between
-        e.x = e.homeX + Math.sin(e.phase) * e.range;
-        e.z = e.homeZ + Math.sin(e.phase * 2) * (e.range * 0.5);
-        e.y = e.homeY + 1.0 + Math.sin(e.phase * 2.6) * 0.3;
-        e.faceX = Math.cos(e.phase) >= 0 ? 1 : -1;
-        e.shootCd -= dt * slow;
-        if (e.shootCd <= 0 && Math.hypot(p.x - e.x, p.z - e.z) < 10) {
-          e.shootCd = this.isHeroic() ? 2.4 : 3.2;
-          for (let i = 0; i < 4; i++) {
-            const a = e.phase + (i * Math.PI) / 2;
-            this.spawnEnemyProjectile(e.x, e.homeY + 0.6, e.z, Math.sin(a) * 3.4, 0, Math.cos(a) * 3.4, '#5effc8', 0.28);
-          }
-          this.audio.play('shoot');
-        }
-      } else {
-        e.x = e.homeX + Math.sin(e.phase) * e.range;
-        e.z = e.homeZ + Math.cos(e.phase * 0.7) * (e.range * 0.5);
-        if (e.kind === 'hopper') {
-          e.y = e.homeY + Math.abs(Math.sin(e.phase * 2.2)) * 1.45;
-        }
-        e.faceX = Math.cos(e.phase) >= 0 ? 1 : -1;
-      }
-      if (e.kind === 'jelly') e.faceX = -Math.sin(e.phase) >= 0 ? 1 : -1;
+      const kind = ENEMIES[e.kind];
+      e.phase += dt * (kind.rate || PHASE_RATE) * slow;
+      kind.move(this, e, dt, slow);
 
       const riseSpeed = (e.y - e.mesh.position.y) / Math.max(dt, 0.001);
       e.mesh.position.set(e.x, e.y, e.z);
       e.shadow.position.set(e.x, e.homeY + 0.03, e.z);
       e.mesh.userData.update(this.time, e, -riseSpeed * PPU);
 
-      // Player vs Enemy collision (Stomp, Armored Beetle check, Dash hit, or Damage!)
-      const dx = p.x - e.x;
-      const dz = p.z - e.z;
-      const hd = Math.hypot(dx, dz);
-      if (hd < 1.05 && Math.abs(p.y - e.y) < 1.1) {
-        if (p.vy < -1.0 && p.y > e.y + 0.35) {
-          const bounceBoost = this.hasPerk('bouncy_stomp') ? 1.18 : 1.0;
-          p.vy = this.getJumpVel() * 0.92 * bounceBoost;
-          p.jumpsLeft = this.getEvo().abilities.maxJumps || 1;
-          if (e.kind === 'beetle') {
-            this.audio.play('switch');
-            this.spawnPopup(e.x, e.y + 1.2, e.z, 'ARMORED!', '#a6bce0');
-            this._hitEnemy(e, 1);
-          } else {
-            this._hitEnemy(e, this.rollDamage(1.15));
-          }
-          if (this.hasPerk('siphon_spark')) this.gainEnergy(6);
-          if ((this.progress.upgrades.spring || 0) >= 2 || this.hasPerk('bouncy_stomp')) {
-            this.spawnShockwave(e.x, e.y + 0.2, e.z, '#ffd452', 2.8, false);
-          }
-        } else if (p.dashTimer > 0) {
-          this._hitEnemy(e, this.rollDamage(1.4));
+      this._touchEnemy(e);
+    }
+  },
+
+  /** Pipo against one enemy: a stomp from above, a dash through it, or a hit taken. */
+  _touchEnemy(e) {
+    const p = this.player;
+    const dx = p.x - e.x;
+    const dz = p.z - e.z;
+    const hd = Math.hypot(dx, dz);
+    if (hd < 1.05 && Math.abs(p.y - e.y) < 1.1) {
+      if (p.vy < -1.0 && p.y > e.y + 0.35) {
+        const bounceBoost = this.hasPerk('bouncy_stomp') ? 1.18 : 1.0;
+        p.vy = this.getJumpVel() * 0.92 * bounceBoost;
+        p.jumpsLeft = this.getEvo().abilities.maxJumps;
+        if (ENEMIES[e.kind].armoured) {
+          this.audio.play('switch');
+          this.spawnPopup(e.x, e.y + 1.2, e.z, 'ARMORED!', '#a6bce0');
+          this._hitEnemy(e, 1);
         } else {
-          const nx = hd > 0.01 ? dx / hd : 1;
-          const nz = hd > 0.01 ? dz / hd : 0;
-          this.damagePlayer(1, nx * 8, nz * 8);
+          this._hitEnemy(e, this.rollDamage(1.15));
         }
+        if (this.hasPerk('siphon_spark')) this.gainEnergy(6);
+        if (this.progress.upgrades.spring >= 2 || this.hasPerk('bouncy_stomp')) {
+          this.spawnShockwave(e.x, e.y + 0.2, e.z, '#ffd452', 2.8, false);
+        }
+      } else if (p.dashTimer > 0) {
+        this._hitEnemy(e, this.rollDamage(1.4));
+      } else {
+        const nx = hd > 0.01 ? dx / hd : 1;
+        const nz = hd > 0.01 ? dz / hd : 0;
+        this.damagePlayer(1, nx * 8, nz * 8);
       }
     }
   },
@@ -260,7 +323,7 @@ export const enemiesMethods = {
       if (hd < hitR && Math.abs(p.y - this.boss.y) < 1.65) {
         if (p.vy < -1.0 && p.y > this.boss.y + 0.6) {
           p.vy = this.getJumpVel() * 0.95;
-          p.jumpsLeft = this.getEvo().abilities.maxJumps || 1;
+          p.jumpsLeft = this.getEvo().abilities.maxJumps;
           this.boss.takeDamage(this.rollDamage(1.2, true), this);
           if (this.hasPerk('siphon_spark')) this.gainEnergy(6);
         } else if (p.dashTimer > 0) {
