@@ -12,7 +12,7 @@ import { LEVELS } from '../levels/index.js';
 import { EVOLUTIONS } from '../evolutions.js';
 
 /** A small seeded generator (mulberry32). */
-function seeded(seed) {
+export function seeded(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;

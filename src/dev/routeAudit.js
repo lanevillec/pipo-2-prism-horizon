@@ -14,6 +14,7 @@
 // did not happen to fly through it.
 import { LEVELS } from '../levels/index.js';
 import { CONST } from '../constants.js';
+import { seeded } from './trace.js';
 
 const { GEYSER_ERUPT } = CONST;
 
@@ -39,7 +40,8 @@ export async function auditStage(game, index, { budgetMs = 45000, lockGates = fa
   // Swap out everything cosmetic or persistent; all of it is put back at the end
   const keep = {
     progress: g.progress, stageIndex: g.stageIndex, mode: g.mode,
-    render: g._renderFrame, save: g.saveGame, toast: g.showToast, burst: g.spawnBurst,
+    time: g.time, random: Math.random,
+    update: g.update, render: g._renderFrame, save: g.saveGame, toast: g.showToast, burst: g.spawnBurst,
     wave: g.spawnShockwave, popup: g.spawnPopup, shot: g.spawnEnemyProjectile,
     respawn: g._respawnAtCheckpoint, load: g.loadStage, hurt: g.damagePlayer,
     sprite: g._drawPlayerSprite, shadow: g._updateDropShadow,
@@ -53,9 +55,16 @@ export async function auditStage(game, index, { budgetMs = 45000, lockGates = fa
   g.ui.startDialogue = noop;
   g.progress = g._createFreshProgress();
   g._rebuildPlayerRig();
+  g.time = 0;
+  Math.random = seeded(5000 + index);
   keep.load.call(g, index, false);
   g.mode = 'playing';
 
+  // A run is reproducible: the same code and stage always visit the same number of spots.
+  // For that the clock and the dice start from the same place every time (set above, before
+  // the stage loads), and the page's own frame loop, which keeps calling update() whenever the
+  // audit pauses for breath, is ignored: the world only moves when the audit steps it.
+  g.update = noop;
   g._renderFrame = noop;
   g.showToast = noop;
   g.spawnBurst = noop;
@@ -96,7 +105,7 @@ export async function auditStage(game, index, { budgetMs = 45000, lockGates = fa
   const shardsTotal = g.props.filter((q) => q.type === 'shard').length;
 
   const setDir = (d) => { input.joyX = d[0]; input.joyZ = d[1]; };
-  const stepWorld = () => { g.update(DT); };
+  const stepWorld = () => { keep.update.call(g, DT); };
 
   function standingOn() {
     for (let i = 0; i < g.blocks.length; i++) {
@@ -291,7 +300,7 @@ export async function auditStage(game, index, { budgetMs = 45000, lockGates = fa
   }
 
   const closed = g.blocks.filter((b) => b.kind.startsWith('gate_') && !b.open);
-  const closedGates = closed.map((b) => `${b.kind}@x${b.baseX}`);
+  const closedGates = closed.map((b) => `${b.kind}@x${+b.baseX.toFixed(1)}`);
   // If the exit was reached with a gate still shut, say where the route slipped past it
   const bypass = [];
   if (reached && closed.length) {
@@ -320,7 +329,8 @@ export async function auditStage(game, index, { budgetMs = 45000, lockGates = fa
   };
 
   // Put the game back exactly as it was
-  g._renderFrame = keep.render; g.saveGame = keep.save; g.showToast = keep.toast;
+  g.time = keep.time; Math.random = keep.random;
+  g.update = keep.update; g._renderFrame = keep.render; g.saveGame = keep.save; g.showToast = keep.toast;
   g.spawnBurst = keep.burst; g.spawnShockwave = keep.wave; g.spawnPopup = keep.popup;
   g.spawnEnemyProjectile = keep.shot; g._respawnAtCheckpoint = keep.respawn; g.loadStage = keep.load;
   g.damagePlayer = keep.hurt; g._drawPlayerSprite = keep.sprite; g._updateDropShadow = keep.shadow;

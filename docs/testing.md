@@ -62,14 +62,14 @@ results; the same results are in `window.__dev` and in `localStorage` under `pip
 | `?dev=gates` | 3 units of open ground past every gate | instant |
 | `?dev=courses` | every air course can be flown to its crown, with fast and slow thumbs | 10 s |
 | `?dev=routes` | every stage can be finished by the starting form | about an hour |
-| `?dev=locks` | no gate can be skipped | 5 min |
+| `?dev=locks` | no gate can be skipped (a 40 s smoke test per stage; see below) | 6 min |
 | `?dev=audio` | every track's level, peak and clipping | several minutes |
 | `?dev=perf` | milliseconds per frame in every stage (limits: 4 ms logic, 10 ms a frame, on a desktop) | 20 s |
 | `?dev=trace`, `?dev=powers`, `?dev=pixels` | fingerprints (below) | 10 s each |
 | `?dev=at&stage=3&x=40&y=6&z=0` | not a check: puts Pipo at a spot to look at | |
 
 Options: `&stages=3-5` or `&stages=0,6,9` limits `routes`, `locks` and `perf`;
-`&budget=1800` gives each stage that many seconds in `routes`.
+`&budget=1800` gives each stage that many seconds in `routes` and `locks`.
 
 The harness is `src/dev/harness.js`. It only exists on the dev server; the production build
 leaves it out.
@@ -101,14 +101,22 @@ eight directions, steering in mid-air after a launch, kicking off kick walls and
 open only when their real trigger is reached. It plays the starting form (one jump, the Pulse),
 so a pass means no evolution is ever required.
 
-Reading a row: `finish` must be `yes`. `relics` and `shards` say how many it happened to
+Reading a row: `finish` must be `yes`. `spots` is how many places it stood on, and it is
+reproducible: the audit starts every stage from the same clock and the same random seed, so the
+same code and level data always give the same number, in any tab and any order. A changed
+number means reachability changed. `relics` and `shards` say how many it happened to
 collect. A shard it missed is not a failure: the flood only reports what it flew through, and
 some shards are meant for evolved forms. It skips enemies and bosses, and it assumes a crate can be pushed onto a plate once both have been
 reached at the same height.
 
 `?dev=locks` runs the same flood with every gate held shut and the crates frozen. It passes when
 the exit is **not** reached in any stage that has a gate. A failure names the gate that was
-skipped and the two spots the route passed between.
+skipped and the two spots the route passed between. By default it gives each stage 40 seconds,
+which on the slow stages ends before the flood has even reached the first gate (the row says
+how far it got). That is a smoke test. After changing a stage's layout run
+`?dev=locks&stages=N&budget=900`: the flood then runs until it has nowhere left to go, and the
+row should say so, with its furthest point short of the first gate. That proves the first
+gate; test a later gate by hand (stand past the earlier ones with `?dev=at` and try to get by).
 
 Practical notes, learned the slow way:
 
@@ -192,7 +200,25 @@ one sheet, for art work.
 
 ## The last full run
 
-December 2026, after the code was reorganised (results recorded in the commit message):
-`check` clean; all three fingerprints identical before and after; level data identical byte for
-byte; 12 of 12 air courses; gates clean; all nine tracks in range; and the full route audit and
-lock pass on all 18 stages.
+5 December 2026, after the code was reorganised: `check` clean; all three fingerprints identical
+before and after; level data identical byte for byte; 12 of 12 air courses; gates clean; all
+nine tracks in range; every stage `yes` in the route audit; the lock pass (at its default 40
+seconds) clean on the 12 stages with gates.
+
+Seconds and shards collected per stage in that audit, for comparison next time (the seconds
+are what to expect; `spots` became reproducible only afterwards, so there is no baseline for
+it yet):
+
+| | -1 | -2 | -3 |
+| --- | --- | --- | --- |
+| Realm 1 | 560 s, 2/2 | 208 s, 2/2 | 102 s, 2/2 |
+| Realm 2 | 569 s, 2/3 | 136 s, 3/3 | 50 s, 2/2 |
+| Realm 3 | 309 s, 4/4 | 208 s, 2/3 | 19 s, 3/3 |
+| Realm 4 | 414 s, 3/4 | 250 s, 2/3 | 14 s, 2/3 |
+| Realm 5 | 64 s, 4/4 | 263 s, 2/3 | 20 s, 2/3 |
+| Realm 6 | 438 s, 2/3 | 168 s, 3/4 | boss arena |
+
+One thing that run taught: before the audit was made reproducible, the page's own frame loop
+nudged the world between its steps, and the same code could collect 3 of 3 shards in 2-1 on
+one run and 2 of 3 on the next. Old and new code were compared with the frame loop held off
+and gave identical results.

@@ -13,7 +13,7 @@
 //   http://127.0.0.1:4175/?dev=powers            what every evolution's buttons do
 //   http://127.0.0.1:4175/?dev=pixels            what each stage looks like
 //   http://127.0.0.1:4175/?dev=prints            all three
-// Options: &budget=900 (seconds per stage for routes), &frames=360 (per part for trace).
+// Options: &budget=900 (seconds per stage for routes and locks), &frames=360 (per part for trace).
 // And for a look at one place:  ?dev=at&stage=3&x=40&y=6&z=0  (&evo=spark, &foes=1)
 // Results appear in the panel, in `window.__dev`, and in localStorage under `pipo2-dev-<name>`
 // (so another tab on the same port can read them). See docs/testing.md.
@@ -80,13 +80,14 @@ const CHECKS = {
       row(`route ${tag(i)}`, r.finish === 'yes', `${r.finish} in ${r.seconds}s, relics ${r.relics}, shards ${r.shards}${r.notes === '-' ? '' : ', ' + r.notes}`, r);
     }
   },
-  // With every gate held shut, the exit must be out of reach wherever the stage has a gate
+  // With every gate held shut, the exit must be out of reach wherever the stage has a gate.
+  // 40 seconds a stage is a smoke test; &budget=900 lets the flood run until it has nowhere left to go.
   async locks(game, q) {
     const { auditStage } = await import('./routeAudit.js');
     for (const i of stageList(q.get('stages'))) {
       if (!hasGates(i)) continue;
-      const r = await auditStage(game, i, { budgetMs: 40000, lockGates: true });
-      row(`lock ${tag(i)}`, r.finish !== 'yes', r.finish === 'yes' ? `exit reached past ${r.closedGates}: ${r.bypass}` : `stopped at x ${r.furthestX}, before ${r.closedGates}`, r);
+      const r = await auditStage(game, i, { budgetMs: (Number(q.get('budget')) || 40) * 1000, lockGates: true });
+      row(`lock ${tag(i)}`, r.finish !== 'yes', r.finish === 'yes' ? `exit reached past ${r.closedGates}: ${r.bypass}` : `${r.finish === 'NO' ? 'nowhere left to go' : 'out of time'} at x ${r.furthestX}, before ${r.closedGates}`, r);
     }
   },
   async courses(game) {
