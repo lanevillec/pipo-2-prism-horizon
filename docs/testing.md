@@ -1,0 +1,198 @@
+# Testing
+
+There are no unit tests. The game is checked by tools that drive the real thing: the same
+physics, collision, gates and audio graph the player gets. This page lists them, when to run
+which, and how to read the results.
+
+## Two rules first
+
+1. **Never test on the port someone is playing on.** `npm run dev` serves port 4174, and a save
+   game lives in that address's browser storage. Checks reload stages and start new games, so
+   they run on their own port: `npm run dev:test` serves `http://127.0.0.1:4175`. Browser
+   storage is separate per port, so nothing a check does there can touch a real save. The dev
+   harness refuses to run on an address that holds a save unless `&force=1` is added.
+2. **A level or physics change is checked on every stage, not just the one edited.** A change to
+   jump height, a collision rule or a shared piece moves things in all 18.
+
+## What to run when
+
+| You changed | Run |
+| --- | --- |
+| Anything | `npm run check`, `npm run build` |
+| A refactor that should change nothing | the fingerprints, before and after |
+| A stage's layout | `?dev=gates`, `?dev=routes&stages=N`, `?dev=locks&stages=N` |
+| Physics, collision, a shared stage piece, the generated passes | `?dev=routes` and `?dev=locks` on all stages, `?dev=courses` |
+| An air course or its pieces | `?dev=courses` |
+| Music or the audio engine | `?dev=audio`, then listen |
+| A power or evolution | play it; `?dev=powers` shows which forms changed |
+| Art, palettes, sprites | look at it (`?dev=at`); `?dev=pixels` shows which stages changed |
+| Anything that might cost frame time | `?dev=perf` |
+
+## Checks that run in Node
+
+```bash
+npm run check        # both of the below
+npm run check:code   # undefined names, imports of things that do not exist, unused code and styles
+npm run check:data   # stages, gate porches, shard positions, evolutions, songs, sound names
+npm run build        # the production build Netlify runs
+```
+
+`check:code` (`scripts/check-code.mjs`) parses every file in `src/`. Its errors are real bugs: a
+name that is used but never defined throws the first time that line runs, which for a rarely
+used branch can be weeks later. It also lists unused imports and variables, exports nothing
+imports, methods nothing calls, and style rules for classes that appear nowhere. The baseline is
+zero of each, so anything it prints is new.
+
+`check:data` (`scripts/check-data.mjs`) imports the level, evolution and song data and checks
+what can be checked without playing: every gate has a trigger, every entity type has a
+behaviour, every gate has its open ground, every song's patterns fit its bars, every sound name
+that is played exists. `npm run check:data -- --table` prints a table of all stages.
+
+It also guards the save file. A found shard is saved by its position in the stage's entity
+list, and `scripts/shard-index.json` records those positions. If a shard's position shifts, the
+check fails. See "Shards" in [how-to.md](how-to.md).
+
+## Checks that run in the browser
+
+Start the test server (`npm run dev:test`) and open one of these. A panel shows progress and
+results; the same results are in `window.__dev` and in `localStorage` under `pipo2-dev-<name>`.
+
+| Address (after `http://127.0.0.1:4175/`) | What it checks | Time |
+| --- | --- | --- |
+| `?dev=gates` | 3 units of open ground past every gate | instant |
+| `?dev=courses` | every air course can be flown to its crown, with fast and slow thumbs | 10 s |
+| `?dev=routes` | every stage can be finished by the starting form | about an hour |
+| `?dev=locks` | no gate can be skipped | 5 min |
+| `?dev=audio` | every track's level, peak and clipping | several minutes |
+| `?dev=perf` | milliseconds per frame in every stage (limits: 4 ms logic, 10 ms a frame, on a desktop) | 20 s |
+| `?dev=trace`, `?dev=powers`, `?dev=pixels` | fingerprints (below) | 10 s each |
+| `?dev=at&stage=3&x=40&y=6&z=0` | not a check: puts Pipo at a spot to look at | |
+
+Options: `&stages=3-5` or `&stages=0,6,9` limits `routes`, `locks` and `perf`;
+`&budget=1800` gives each stage that many seconds in `routes`.
+
+The harness is `src/dev/harness.js`. It only exists on the dev server; the production build
+leaves it out.
+
+### Fingerprints: proving a refactor changed nothing
+
+Three checks play fixed scripts with seeded random numbers and fold everything that happens
+into one number per stage or form. Same code, same numbers.
+
+- `?dev=trace`: each stage, played for about 18 seconds of button mashing from three places,
+  with enemies, powers and bosses. Positions, health, shots and experience are folded in.
+- `?dev=powers`: each of the 64 forms casts its Power, Apex Skill and Pulse, on the ground and
+  in the air, next to enemies. Button labels are folded in too.
+- `?dev=pixels`: each stage drawn at three places, every pixel folded in.
+
+To use them: open each with `&save=1` before the change (it records the numbers), make the
+change, open them again without `&save=1`. Any stage or form whose number differs is listed.
+Record and compare in the same tab without resizing it, because `pixels` depends on window size.
+
+They are for refactors. A deliberate change to movement, a stage, a power or the art is supposed
+to change them; then they are still useful for seeing exactly which stages or forms were
+touched.
+
+### The route audit
+
+`src/dev/routeAudit.js` answers "can this stage be finished?" by flooding outward from the spawn
+point with the real game. From every spot Pipo can stand on it tries walking and jumping in
+eight directions, steering in mid-air after a launch, kicking off kick walls and pulsing. Gates
+open only when their real trigger is reached. It plays the starting form (one jump, the Pulse),
+so a pass means no evolution is ever required.
+
+Reading a row: `finish` must be `yes`. `relics` and `shards` say how many it happened to
+collect. A shard it missed is not a failure: the flood only reports what it flew through, and
+some shards are meant for evolved forms. It skips enemies and bosses, and it assumes a crate can be pushed onto a plate once both have been
+reached at the same height.
+
+`?dev=locks` runs the same flood with every gate held shut and the crates frozen. It passes when
+the exit is **not** reached in any stage that has a gate. A failure names the gate that was
+skipped and the two spots the route passed between.
+
+Practical notes, learned the slow way:
+
+- **Time.** Most stages take 15 s to 5 min. The slow ones are 1-1 and 2-1 (about 10 min each)
+  and 4-1 and 6-1 (about 7 min). Give them room: `&budget=1800`. A stage that reports
+  `TIMED OUT` has not failed, it has not finished; run it again with a larger budget.
+- **Two tabs.** Two tabs on the same port run side by side at full speed. Split the list
+  between them with the slow stages spread out, for example
+  `?dev=routes&stages=0,6,1,2,4,5,7,8&budget=1800` and
+  `?dev=routes&stages=3,15,9,10,11,12,13,14,16,17&budget=1800`.
+- **Do not edit `src/` while it runs.** Vite reloads the page on any change and the audit is
+  gone. To keep working during a long audit, run it from a frozen copy:
+
+  ```bash
+  git commit -am "wip"                       # the copy is taken from a commit
+  git worktree add --detach ../pipo-audit HEAD
+  # Windows: link node_modules instead of installing again
+  cmd //c "mklink /J ..\pipo-audit\node_modules node_modules"
+  (cd ../pipo-audit && npx vite --host 127.0.0.1 --port 4176 --strictPort)
+  # ... open http://127.0.0.1:4176/?dev=routes ...
+  # afterwards: stop the server, then
+  cmd //c "rmdir ..\pipo-audit\node_modules"
+  git worktree remove --force ../pipo-audit
+  ```
+- **Geysers.** The audit starts every attempt with each geyser a moment from erupting, as a
+  player who waited for it would find it. A new timed piece needs the same treatment in
+  `place()` in `routeAudit.js`, or the flood will only ever meet it at one point of its cycle.
+
+### Air courses
+
+`?dev=courses` (`src/dev/courseCheck.js`) flies each of the six air courses the way a player
+does: climb between the kick walls, board the wheel, leap to the bubble, land on the perch, take
+the crown. It flies each twice, once kicking at once and once waiting a quarter of a second on
+each wall like a slow thumb. All 12 runs must end with the crown.
+
+### Audio
+
+`?dev=audio` renders 18 seconds of every track offline through the real mixer
+(`src/dev/audioCheck.js`) and measures it. It passes when nothing clips, the peak is under
+-12 dB and the level is between -36 and -29 dB RMS. As of December 2026 the nine tracks sit
+between -31.3 and -33.3 dB RMS with peaks under -16.5 dB.
+
+For mixing, from the console on the test port:
+
+```js
+const a = await import('/src/dev/audioCheck.js');
+await a.renderTrack('sunken', 30);            // level, peak, clipping, bass share, width, five bands
+await a.soloLevels('sunken', 20);             // the level of each part alone:
+                                              // lead, seq, keys, pad, bass, kit, perc
+```
+
+Offline rendering is slow, so start it and come back. Measurements say whether a mix is
+balanced and safe. They do not say whether it sounds good: listen before shipping music.
+
+To check the live scheduler, click the page so audio starts, switch tracks with
+`__PIPO2_GAME__.audio.playMusic('glacier')`, and watch the console. The scheduler swallows
+errors inside a `try`, so wrap `_scheduleStep` to count them when hunting a bug.
+
+### Poking at one mechanic
+
+For a single piece (does this geyser throw Pipo onto that ledge?) drive the game from the
+console on the test port:
+
+```js
+const g = __PIPO2_GAME__;
+g.saveGame = () => {}; g.ui.startDialogue = (l, done) => done && done();
+g.loadStage(3, false);
+const step = Object.getPrototypeOf(g).update.bind(g);
+g.update = () => {};                 // take the frame loop's hands off
+g._renderFrame = () => {};
+Object.assign(g.player, { x: 13.6, y: 0.8, z: -3.8, vx: 0, vy: 0, vz: 0 });
+g.input.joyX = 1;                    // hold right
+for (let f = 0; f < 240; f++) { g.mode = 'playing'; step(1 / 60); }
+[g.player.x, g.player.y, g.player.z, g.player.onGround];
+```
+
+Reload the page afterwards. To look rather than measure, use `?dev=at` and take a screenshot.
+
+`dev/forms.html` (open `/dev/forms.html` on the dev server) shows every form of Pipo and Vex on
+one sheet, for art work.
+
+## The last full run
+
+December 2026, after the code was reorganised (results recorded in the commit message):
+`check` clean; all three fingerprints identical before and after; level data identical byte for
+byte; 12 of 12 air courses; gates clean; all nine tracks in range; and the full route audit and
+lock pass on all 18 stages.

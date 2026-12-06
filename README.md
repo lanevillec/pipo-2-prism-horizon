@@ -1,25 +1,47 @@
 # Pipo 2: Prism Horizon
 
-A full 3D stylized toy-platformer, puzzle, and branching-evolution sequel to *Pipo: Primordial Evolution*—built with Three.js + Vite for desktop, phones, and iPad/tablets (with full PWA offline support).
+A pixel-diorama platformer with branching evolutions, the sequel to *Pipo: Primordial
+Evolution*. Built with Three.js and Vite for phones, tablets and desktop, installable as a
+home-screen app that works offline. All of its art and sound is generated in code.
 
-## Highlights
-- **Full 3D Floating-Island Platforming & Smart Auto-Camera** (Kirby & the Forgotten Land / Mario 3D World style with crisp drop-shadow rings so 3D jumps feel effortless on mobile and desktop)
-- **Smooth Stylized Toy/Squishy 3D Art** — glossy squash-and-stretch Pipo with distinct procedural 3D accessories (lightning crests, crystal horns, sakura blossoms, floating halos, 2/4/6 angel wings, abyssal horns & bat wings, and Tier 3–5 crowns & aura rings!)
-- **6 New 3D Sequel Realms / 18 Handcrafted Stages** (Sunpetal Isles, Sunken Temple Ruins, Frostprism Glacier, Nimbus Archipelago, Moonbloom Canopy, Prism Citadel & The Prism Horizon)
-- **62 Playable 3D Evolutions across 10 Elemental Paths & 5 Tiers** + 6 Stat Upgrades + 15 Tier Perks
-- **Opposite-Element Rival AI (`Vex`)** dynamically counter-evolves in 3D into your exact opposite element (including Six-Winged Golden Archangel Vex when you choose Shadow!)
-- **3D Area Guardians** (Queen Buzzy II, King Clack, Empress Lumina) & 3-Phase Final Showdown with Aether Pylons
-- **Mobile-First Controls** — Dynamic 360° Virtual Analog Thumbstick + Multi-Touch Action Cluster (`JUMP`, `PULSE`, `POWER`, `APEX`), Graphics Quality toggle (`AUTO`/`HIGH`/`ECO`), and installable PWA
+## The game
 
-## Local Play
+- **18 stages across six realms** (Sunpetal Isles, Sunken Temple Ruins, Frostprism Glacier,
+  Nimbus Archipelago, Moonbloom Canopy, the Prism Citadel) and a final summit.
+- **A 3D world drawn as pixel art.** Blocks have depth and Pipo moves in all three directions,
+  seen through a fixed oblique camera. A landing ring, a jump arc and a lock-on frame make jumps
+  readable on a small screen.
+- **64 forms of Pipo** across ten elements and five tiers, each with its own body shape, a
+  Power and, higher up, an Apex Skill. Six stat upgrades and fifteen tier perks.
+- **Vex, the rival**, who always evolves into the opposite element of whatever Pipo becomes.
+- **A guardian or a clash with Vex** at the end of each realm, and a three-phase final fight.
+- **A soundtrack per realm**, synthesized live: warm, straight-time techno through a tape chain.
+- **Touch first**: a floating thumbstick and four action buttons; keyboard on desktop.
+
+## Run it
+
 ```bash
 npm install
 npm run dev
 ```
+
 Then open `http://localhost:4174`.
 
-## Production Build / Netlify
+## Build
+
 ```bash
 npm run build
 ```
-Publishes cleanly from `dist/` via `netlify.toml`.
+
+The site is published from `dist/` (see `netlify.toml`).
+
+## Working on it
+
+```bash
+npm run check       # static code check and data check
+npm run dev:test    # a second dev server on port 4175 for the browser checks
+```
+
+- [docs/architecture.md](docs/architecture.md): how the code is laid out
+- [docs/how-to.md](docs/how-to.md): changing stages, stage pieces, powers, music and art
+- [docs/testing.md](docs/testing.md): the checks and how to run them

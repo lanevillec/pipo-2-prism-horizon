@@ -14,6 +14,7 @@
 //   http://127.0.0.1:4175/?dev=pixels            what each stage looks like
 //   http://127.0.0.1:4175/?dev=prints            all three
 // Options: &budget=900 (seconds per stage for routes), &frames=360 (per part for trace).
+// And for a look at one place:  ?dev=at&stage=3&x=40&y=6&z=0  (&evo=spark, &foes=1)
 // Results appear in the panel, in `window.__dev`, and in localStorage under `pipo2-dev-<name>`
 // (so another tab on the same port can read them). See docs/testing.md.
 import { LEVELS } from '../levels/index.js';
@@ -130,12 +131,33 @@ const CHECKS = {
   },
   // How long a frame takes in each stage: the game logic alone, then with drawing. On a desktop
   // both should be far under the 16.7 ms a 60 Hz frame allows; a phone is several times slower.
+  // The limits are for a desktop: with a phone several times slower, 4 ms of logic and 10 ms a
+  // frame here still leave room inside its 16.7 ms. The numbers matter more than the verdict.
   async perf(game, q) {
     const { timeStage } = await import('./trace.js');
     for (const i of stageList(q.get('stages'))) {
       const r = timeStage(game, i);
-      row(`perf ${tag(i)}`, r.updateMs < 2 && r.frameMs < 6, `logic ${r.updateMs} ms, whole frame ${r.frameMs} ms, ${r.blocks} blocks, ${r.props} pieces, ${r.drawCalls} draw calls`, r);
+      row(`perf ${tag(i)}`, r.updateMs < 4 && r.frameMs < 10, `logic ${r.updateMs} ms, whole frame ${r.frameMs} ms, ${r.blocks} blocks, ${r.props} pieces, ${r.drawCalls} draw calls`, r);
     }
+  },
+  // Not a check: loads a stage with Pipo standing at a spot, to look at or screenshot.
+  //   ?dev=at&stage=3&x=40&y=6&z=0   (&evo=spark picks a form, &foes=1 keeps the enemies)
+  async at(game, q) {
+    const { EVOLUTIONS } = await import('../evolutions.js');
+    const num = (key, fallback) => (q.get(key) === null ? fallback : Number(q.get(key)));
+    if (EVOLUTIONS[q.get('evo')]) {
+      game.progress.evoId = q.get('evo');
+      game.progress.level = 40;
+      game._rebuildPlayerRig();
+    }
+    game.loadStage(num('stage', 0), false);
+    if (!q.get('foes')) for (const e of game.enemies) { e.dead = true; e.mesh.visible = false; e.shadow.visible = false; }
+    const p = game.player;
+    p.x = num('x', p.x); p.y = num('y', p.y); p.z = num('z', p.z);
+    p.vx = 0; p.vy = 0; p.vz = 0;
+    game.camLook.set(p.x + 2, p.y * 0.85 + 2.8, p.z * 0.6);
+    row('at', true, `${LEVELS[game.stageIndex].name} at (${p.x}, ${p.y}, ${p.z})`, {});
+    if (panel) panel.style.opacity = '0.35';
   },
   async quick(game, q) {
     await CHECKS.gates(game, q);

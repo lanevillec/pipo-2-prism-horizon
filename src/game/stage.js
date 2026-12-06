@@ -15,8 +15,10 @@ import { scatterIslandDecor, buildLandmark } from '../pixel/decor.js';
 
 // Realms whose islands stand in water. The others float over open sky.
 const WATER_REALMS = new Set(['sunpetal', 'sunken', 'glacier', 'moonbloom']);
-
 const SEA_Y = -1.5;
+
+// Health of the tougher and frailer enemies before stage scaling; the rest have 5
+const ENEMY_HP = { beetle: 10, popper: 6, golem_mini: 12, crystal_crab: 7, wisp_foe: 3 };
 
 export const stageMethods = {
   _clearWorld() {
@@ -223,7 +225,7 @@ export const stageMethods = {
         shadow.position.set(eCfg.x, eCfg.y + 0.03, eCfg.z);
         this.worldGroup.add(mesh);
         this.worldGroup.add(shadow);
-        const hpBase = { beetle: 10, popper: 6, golem_mini: 12, crystal_crab: 7, wisp_foe: 3 }[eCfg.kind] || 5;
+        const hpBase = ENEMY_HP[eCfg.kind] || 5;
         const hp = Math.round((hpBase + Math.floor(this.stageIndex * 0.45)) * (this.isHeroic() ? 1.3 : 1));
         this.enemies.push({
           kind: eCfg.kind,
