@@ -88,7 +88,6 @@ export class Game {
     this.reviveUsed = false;
     this.dewStreak = 0;
     this.portalLockedByBoss = false;
-    this.voidY = -10;
     this.killY = -10;
     this.horizonZ = -14;
 
@@ -296,7 +295,7 @@ export class Game {
       // Keep sprites breathing during dialogue and menus
       this._drawPlayerSprite();
       for (const e of this.enemies) if (!e.dead) e.mesh.userData.update(this.time, e, 0);
-      if (this.boss) this.boss.idle(this.time);
+      if (this.boss) this.boss.animate(this.time);
       this._updateVfx(clampedDt);
     }
 
@@ -369,7 +368,7 @@ export class Game {
     let targetZ = p.z * 0.6;
 
     // Frame the whole arena during a boss fight
-    if (this.boss && this.boss.active && !this.boss.defeated) {
+    if (this.boss?.active) {
       targetX = p.x * 0.5 + this.boss.centerX * 0.5;
       targetY = this.boss.floorY + 2.4;
       targetZ = this.boss.centerZ * 0.7 + p.z * 0.15;

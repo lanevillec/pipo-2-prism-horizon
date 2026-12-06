@@ -160,7 +160,7 @@ export const effectsMethods = {
         let ty = null;
         let tz = null;
         let bestD = 14;
-        if (this.boss && this.boss.active && !this.boss.defeated) {
+        if (this.boss?.active) {
           const d = Math.hypot(this.boss.x - pr.x, this.boss.z - pr.z);
           if (d < bestD) { bestD = d; tx = this.boss.x; ty = this.boss.y + 0.9; tz = this.boss.z; }
         }
@@ -231,7 +231,7 @@ export const effectsMethods = {
       }
 
       // Hit boss
-      if (!hit && this.boss && this.boss.active && !this.boss.defeated) {
+      if (!hit && this.boss?.active) {
         if (Math.hypot(this.boss.x - pr.x, this.boss.z - pr.z) < pr.radius + this.boss.radius && Math.abs(this.boss.y + 0.9 - pr.y) < (pr.orbit ? 2.6 : 1.8)) {
           if (!pr.pierce) {
             this.boss.takeDamage(pr.dmg, this);

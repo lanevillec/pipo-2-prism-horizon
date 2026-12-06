@@ -17,6 +17,9 @@ const SEA_Y = -1.5; // the water's surface, in the realms that stand in water
 // Health of the tougher and frailer enemies before stage scaling; the rest have 5
 const ENEMY_HP = { beetle: 10, popper: 6, golem_mini: 12, crystal_crab: 7, wisp_foe: 3 };
 
+// Pickups that hang in the air cast a small shadow, so it is clear which depth lane they are over
+const FLOATING = new Set(['dew', 'shard', 'relic', 'berry', 'bubble', 'crown']);
+
 export const stageMethods = {
   _clearWorld() {
     disposeGroup(this.worldGroup);
@@ -155,22 +158,19 @@ export const stageMethods = {
 
   loadStage(index, showIntro = true) {
     // The new stage is built under a curtain that lifts at once, so the swap is never seen
-    const wipe = this.ui && this.ui.el && this.ui.el.stageWipe;
-    if (wipe) {
-      wipe.classList.remove('run');
-      void wipe.offsetWidth;
-      wipe.classList.add('run');
-    }
+    const wipe = this.ui.el.stageWipe;
+    wipe.classList.remove('run');
+    void wipe.offsetWidth;
+    wipe.classList.add('run');
     const lvl = LEVELS[index] || LEVELS[0];
     this.stageIndex = lvl.id;
     this.progress.maxUnlockedStage = Math.max(this.progress.maxUnlockedStage, this.stageIndex);
-    this.voidY = lvl.voidY ?? -10;
 
     this._clearWorld();
     this._enterRealm(lvl.realm, lvl.blocks);
 
     // Falling into the water (or off a sky island) costs a heart and puts Pipo back on the ledge
-    this.killY = this.seaY != null ? this.seaY - 0.45 : this.voidY;
+    this.killY = this.seaY != null ? this.seaY - 0.45 : lvl.voidY;
 
     // Build all blocks: islands, platforms, walls, gates
     for (const bCfg of lvl.blocks) this._addBlock(bCfg);
@@ -213,74 +213,9 @@ export const stageMethods = {
       if (shardKey && this.progress.foundShards[shardKey]) eCfg = { ...eCfg, type: 'dew' };
       if (eCfg.type === 'cache' && this.progress.caches[this.stageIndex]) continue;
       if (eCfg.type === 'crown' && this.progress.crowns[this.stageIndex]) continue;
-      if (eCfg.type === 'enemy') {
-        const mesh = buildEnemySprite(eCfg.kind);
-        const shadow = createPixelShadow(0.5);
-        mesh.position.set(eCfg.x, eCfg.y, eCfg.z);
-        shadow.position.set(eCfg.x, eCfg.y + 0.03, eCfg.z);
-        this.worldGroup.add(mesh);
-        this.worldGroup.add(shadow);
-        const hpBase = ENEMY_HP[eCfg.kind] || 5;
-        const hp = Math.round((hpBase + Math.floor(this.stageIndex * 0.45)) * (this.isHeroic() ? 1.3 : 1));
-        this.enemies.push({
-          kind: eCfg.kind,
-          mesh, shadow,
-          homeX: eCfg.x, homeY: eCfg.y, homeZ: eCfg.z,
-          x: eCfg.x, y: eCfg.y, z: eCfg.z,
-          vx: 0, vy: 0, vz: 0,
-          range: eCfg.range || 2.4,
-          phase: Math.random() * Math.PI * 2,
-          hp, maxHp: hp,
-          flash: 0, chill: 0, shootCd: 1.5 + Math.random(),
-          // Used by the enemies that do more than patrol
-          state: 'idle', timer: 0, walk: Math.random() * 6, ox: 0, oz: 0, sx: 0, sz: 0, tx: 0, tz: 0,
-          faceX: -1,
-          dead: false,
-        });
-      } else if (eCfg.type === 'crate') {
-        const mesh = buildPixelCrate();
-        mesh.position.set(eCfg.x, eCfg.y, eCfg.z);
-        this.worldGroup.add(mesh);
-        this.crates.push({
-          mesh,
-          homeX: eCfg.x, homeY: eCfg.y, homeZ: eCfg.z,
-          x: eCfg.x, y: eCfg.y, z: eCfg.z,
-          vx: 0, vy: 0, vz: 0,
-          half: 0.625,
-          size: 1.25,
-        });
-      } else {
-        const mesh = buildPropSprite(eCfg.type, eCfg, propIndex++);
-        if (!mesh) continue;
-        mesh.position.set(eCfg.x, eCfg.y, eCfg.z);
-        this.worldGroup.add(mesh);
-        if (eCfg.type === 'relic') this.relicsTotal++;
-        if (eCfg.type === 'portal' && eCfg.lockedByBoss) {
-          this.portalLockedByBoss = true;
-          mesh.userData.setState('locked');
-        }
-        // Floating pickups cast a small shadow, so it is clear which depth lane they hang over
-        let shadow = null;
-        if (eCfg.type === 'dew' || eCfg.type === 'shard' || eCfg.type === 'relic' || eCfg.type === 'berry' || eCfg.type === 'bubble' || eCfg.type === 'crown') {
-          const ground = this._groundBelow(eCfg.x, eCfg.y, eCfg.z, true) ?? this.seaY;
-          if (ground != null && eCfg.y - ground > 0.3) {
-            shadow = createPixelShadow(0.25);
-            shadow.position.set(eCfg.x, ground + 0.03, eCfg.z);
-            this.worldGroup.add(shadow);
-          }
-        }
-        this.props.push({
-          ...eCfg,
-          shardKey: eCfg.type === 'shard' ? shardKey : null,
-          mesh,
-          shadow,
-          baseY: eCfg.y,
-          collected: false,
-          active: false,
-          cooldown: 0,
-          squish: 0,
-        });
-      }
+      if (eCfg.type === 'enemy') this._addEnemy(eCfg);
+      else if (eCfg.type === 'crate') this._addCrate(eCfg);
+      else this._addProp(eCfg, eCfg.type === 'shard' ? shardKey : null, propIndex++);
     }
 
     // Build Boss if present
@@ -308,23 +243,83 @@ export const stageMethods = {
       ? getStageIntroDialogue(this.stageIndex, this.progress.evoId)
       : null;
 
-    if (intro) {
-      this.progress.seenStageIntros[this.stageIndex] = true;
-      this.saveGame();
-      this.ui.startDialogue(intro, () => {
-        this._showStageHint(lvl.hint);
-        if (this.stageIndex === 17 && this.boss) {
-          this.boss.active = true;
-          this.audio.playMusic('boss');
-        }
-      });
-    } else {
+    const begin = () => {
       this._showStageHint(lvl.hint);
-      if (this.stageIndex === 17 && this.boss) {
+      // The last fight has no walk up to the arena: it starts at once
+      if (this.boss?.isFinal) {
         this.boss.active = true;
         this.audio.playMusic('boss');
       }
+    };
+    if (intro) {
+      this.progress.seenStageIntros[this.stageIndex] = true;
+      this.saveGame();
+      this.ui.startDialogue(intro, begin);
+    } else {
+      begin();
     }
+  },
+
+  _addEnemy(cfg) {
+    const mesh = buildEnemySprite(cfg.kind);
+    const shadow = createPixelShadow(0.5);
+    mesh.position.set(cfg.x, cfg.y, cfg.z);
+    shadow.position.set(cfg.x, cfg.y + 0.03, cfg.z);
+    this.worldGroup.add(mesh);
+    this.worldGroup.add(shadow);
+    const hpBase = ENEMY_HP[cfg.kind] || 5;
+    const hp = Math.round((hpBase + Math.floor(this.stageIndex * 0.45)) * (this.isHeroic() ? 1.3 : 1));
+    this.enemies.push({
+      kind: cfg.kind,
+      mesh, shadow,
+      homeX: cfg.x, homeY: cfg.y, homeZ: cfg.z,
+      x: cfg.x, y: cfg.y, z: cfg.z,
+      range: cfg.range || 2.4,
+      phase: Math.random() * Math.PI * 2,
+      hp, maxHp: hp,
+      flash: 0, chill: 0, shootCd: 1.5 + Math.random(),
+      // Used by the enemies that do more than patrol
+      state: 'idle', timer: 0, walk: Math.random() * 6, ox: 0, oz: 0, sx: 0, sz: 0, tx: 0, tz: 0,
+      faceX: -1,
+      dead: false,
+    });
+  },
+
+  _addCrate(cfg) {
+    const mesh = buildPixelCrate();
+    mesh.position.set(cfg.x, cfg.y, cfg.z);
+    this.worldGroup.add(mesh);
+    this.crates.push({
+      mesh,
+      homeX: cfg.x, homeY: cfg.y, homeZ: cfg.z,
+      x: cfg.x, y: cfg.y, z: cfg.z,
+      vx: 0, vy: 0, vz: 0,
+      half: 0.625,
+      size: 1.25,
+    });
+  },
+
+  /** A pickup or stage piece (anything in PROPS). `index` varies the look of repeated pieces. */
+  _addProp(cfg, shardKey, index) {
+    const mesh = buildPropSprite(cfg.type, cfg, index);
+    if (!mesh) return;
+    mesh.position.set(cfg.x, cfg.y, cfg.z);
+    this.worldGroup.add(mesh);
+    if (cfg.type === 'relic') this.relicsTotal++;
+    if (cfg.type === 'portal' && cfg.lockedByBoss) {
+      this.portalLockedByBoss = true;
+      mesh.userData.setState('locked');
+    }
+    let shadow = null;
+    if (FLOATING.has(cfg.type)) {
+      const ground = this._groundBelow(cfg.x, cfg.y, cfg.z, true) ?? this.seaY;
+      if (ground != null && cfg.y - ground > 0.3) {
+        shadow = createPixelShadow(0.25);
+        shadow.position.set(cfg.x, ground + 0.03, cfg.z);
+        this.worldGroup.add(shadow);
+      }
+    }
+    this.props.push({ ...cfg, shardKey, mesh, shadow, baseY: cfg.y, collected: false, active: false, cooldown: 0, squish: 0 });
   },
 
   _addBlock(cfg) {

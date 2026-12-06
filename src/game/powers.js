@@ -161,7 +161,7 @@ const POWERS = [
           hit = true;
         }
       }
-      if (g.boss && g.boss.active && Math.hypot(g.boss.x - tx, g.boss.z - tz) < 3.6 + g.boss.radius) {
+      if (g.boss?.active && Math.hypot(g.boss.x - tx, g.boss.z - tz) < 3.6 + g.boss.radius) {
         g.boss.takeDamage(g.rollDamage(1.5, true), g);
         hit = true;
       }
@@ -211,7 +211,7 @@ const APEX_SKILLS = [
       for (const e of g.enemies) {
         if (!e.dead && Math.hypot(e.x - p.x, e.z - p.z) < 6.0) g._hitEnemy(e, g.rollDamage(1.5));
       }
-      if (g.boss && g.boss.active && Math.hypot(g.boss.x - p.x, g.boss.z - p.z) < 6.5) {
+      if (g.boss?.active && Math.hypot(g.boss.x - p.x, g.boss.z - p.z) < 6.5) {
         g.boss.takeDamage(g.rollDamage(1.6, true), g);
       }
     },
@@ -385,7 +385,7 @@ export const powersMethods = {
     }
 
     // Damage boss!
-    if (this.boss && this.boss.active && !this.boss.defeated) {
+    if (this.boss?.active) {
       if (Math.hypot(this.boss.x - p.x, this.boss.z - p.z) < radius + this.boss.radius && Math.abs(this.boss.y - p.y) < 2.4) {
         this.boss.takeDamage(this.rollDamage(1.0, true), this);
         if (this.hasPerk('siphon_spark')) this.gainEnergy(6);
@@ -448,7 +448,7 @@ export const powersMethods = {
         this._hitEnemy(e, this.rollDamage(1.65));
       }
     }
-    if (this.boss && this.boss.active && Math.hypot(this.boss.x - p.x, this.boss.z - p.z) < rad + this.boss.radius) {
+    if (this.boss?.active && Math.hypot(this.boss.x - p.x, this.boss.z - p.z) < rad + this.boss.radius) {
       this.boss.takeDamage(this.rollDamage(1.65, true), this);
     }
   },

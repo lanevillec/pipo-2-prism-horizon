@@ -552,7 +552,7 @@ export const propsMethods = {
   _activatePylon(pr) {
     pr.cooldown = 12;
     pr.mesh.userData.setState('off');
-    if (this.boss && this.boss.active && !this.boss.defeated) {
+    if (this.boss?.active) {
       this.boss.stun(3.8, this);
     }
   },

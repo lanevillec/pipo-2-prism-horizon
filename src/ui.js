@@ -472,7 +472,7 @@ export class UIManager {
       this.el.abilities.innerHTML = abHtml;
     }
 
-    if (g.boss && g.boss.active && !g.boss.defeated) {
+    if (g.boss?.active) {
       this.el.bossHud.classList.remove('hidden');
       put('bossName', this.el.bossName, 'textContent', g.boss.name);
       put('bossPhase', this.el.bossPhase, 'textContent', g.boss.getPhaseLabel());

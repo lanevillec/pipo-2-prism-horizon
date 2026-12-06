@@ -252,7 +252,7 @@ export const enemiesMethods = {
 
     this.boss.update(dt, this.time, this);
 
-    if (this.boss.active && !this.boss.defeated) {
+    if (this.boss.active) {
       const dx = p.x - this.boss.x;
       const dz = p.z - this.boss.z;
       const hd = Math.hypot(dx, dz);
