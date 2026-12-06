@@ -4,6 +4,8 @@
 import { AudioEngine } from '../audio/engine.js';
 import { SOUNDTRACKS } from '../audio/songs.js';
 import { prepareSong } from '../audio/arrange.js';
+import { SFX } from '../audio/sfx.js';
+import { seeded } from './trace.js';
 
 const db = (v) => +(20 * Math.log10(Math.max(v, 1e-9))).toFixed(1);
 
@@ -81,6 +83,33 @@ export async function renderTrack(name, seconds = 30, opts = {}) {
     width: +(Math.sqrt(side / Math.max(sum, 1e-12))).toFixed(2),
     bandsDb: bandSum.map((v) => db(Math.sqrt(v / L.length))),
   };
+}
+
+/**
+ * Renders one sound effect through the mixer: its peak level, and a fingerprint of its samples
+ * for proving that a change to the engine left the effects sounding exactly as they did.
+ */
+export async function renderEffect(name) {
+  const rate = 44100;
+  const ctx = new OfflineAudioContext(1, rate * 3, rate);
+  // The engine only plays into a running context; an offline one is 'suspended' until rendered
+  Object.defineProperty(ctx, 'state', { value: 'running' });
+  const realRandom = Math.random;
+  Math.random = seeded(7);
+  const eng = new AudioEngine();
+  eng.ctx = ctx;
+  eng._build();
+  Math.random = realRandom;
+  SFX[name](eng);
+  const data = (await ctx.startRendering()).getChannelData(0);
+  let peak = 0;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < data.length; i++) {
+    peak = Math.max(peak, Math.abs(data[i]));
+    hash ^= Math.round(data[i] * 32767) & 0xffff;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return { name, peakDb: db(peak), print: hash.toString(16).padStart(8, '0') };
 }
 
 export async function checkAll(seconds = 30) {

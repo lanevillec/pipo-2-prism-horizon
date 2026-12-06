@@ -121,6 +121,10 @@ export class AudioEngine {
     this.musicGain.gain.value = MUSIC_LEVEL;
     this.musicGain.connect(this.masterGain);
 
+    this.sfxGain = ctx.createGain();
+    this.sfxGain.gain.value = 0.58;
+    this.sfxGain.connect(this.masterGain);
+
     // The tape: a very short delay whose length drifts (slow wow, a trace of flutter), so the
     // pitch of everything wanders by a few cents together, then gentle saturation.
     this.musicIn = ctx.createGain();

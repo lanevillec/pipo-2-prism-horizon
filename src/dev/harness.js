@@ -12,6 +12,7 @@
 //   http://127.0.0.1:4175/?dev=trace             how each stage plays
 //   http://127.0.0.1:4175/?dev=powers            what every evolution's buttons do
 //   http://127.0.0.1:4175/?dev=pixels            what each stage looks like
+//   http://127.0.0.1:4175/?dev=ui                how every screen of the interface is styled
 //   http://127.0.0.1:4175/?dev=prints            all three
 // Options: &budget=900 (seconds per stage for routes and locks), &frames=360 (per part for trace).
 // And for a look at one place:  ?dev=at&stage=3&x=40&y=6&z=0  (&evo=spark, &foes=1)
@@ -103,14 +104,25 @@ const CHECKS = {
     for (const b of bad) row(`gate ${b.stage.slice(0, 3)} ${b.gate}`, false, `only ${b.porch} of open ground past x ${b.x}`, b);
     if (!bad.length) row('gates', true, 'every gate has its open ground', {});
   },
-  async audio() {
-    const { renderTrack } = await import('./audioCheck.js');
+  async audio(game, q) {
+    const { renderTrack, renderEffect } = await import('./audioCheck.js');
+    const { SFX } = await import('../audio/sfx.js');
     const { SOUNDTRACKS } = await import('../audio/songs.js');
     for (const name of Object.keys(SOUNDTRACKS)) {
       const r = await renderTrack(name, 18);
       const ok = r.clipped === 0 && r.peakDb < -12 && r.rmsDb > -36 && r.rmsDb < -29;
       row(`audio ${name}`, ok, `rms ${r.rmsDb} dB, peak ${r.peakDb} dB, clipped ${r.clipped}, bass share ${r.bassShare}`, r);
     }
+    // Every sound effect must reach the output, and (compared with a record) sound as it did
+    const prints = {};
+    const quiet = [];
+    for (const name of Object.keys(SFX)) {
+      const r = await renderEffect(name);
+      prints[name] = r.print;
+      if (r.peakDb < -60 || r.peakDb > -3) quiet.push(`${name} ${r.peakDb} dB`);
+    }
+    row('effects', !quiet.length, quiet.length ? `out of range: ${quiet.join(', ')}` : `all ${Object.keys(SFX).length} sound effects are audible`, {});
+    if (q.get('save') || localStorage.getItem('pipo2-dev-effects-record')) fingerprint('effects', prints, q);
   },
   // The three fingerprints: how each stage plays, what each evolution's buttons do, what is drawn
   async trace(game, q) {
@@ -124,6 +136,23 @@ const CHECKS = {
   async pixels(game, q) {
     const { tracePixels } = await import('./trace.js');
     fingerprint('pixels', tracePixels(game), q);
+  },
+  // The interface: every element's style on every screen, recorded per window size
+  async ui(game, q) {
+    const { traceUi, compareUi, saveUiRecord, loadUiRecord } = await import('./uiTrace.js');
+    const size = `${innerWidth}x${innerHeight}`;
+    if (q.get('save')) {
+      const shot = traceUi(game);
+      await saveUiRecord(shot);
+      row('ui', true, `recorded ${Object.keys(shot.screens).length} screens at ${size}`, {});
+      return;
+    }
+    const before = await loadUiRecord();
+    if (!before) { row('ui', false, `nothing recorded at ${size}: run it with &save=1 before the change`, {}); return; }
+    const lines = compareUi(before, traceUi(game, before.props));
+    lines.slice(0, 40).forEach((line, i) => row(`ui ${i + 1}`, false, line, {}));
+    if (lines.length > 40) row('ui more', false, `... and ${lines.length - 40} more differences`, {});
+    if (!lines.length) row('ui', true, `all ${Object.keys(before.screens).length} screens match the record at ${size}`, {});
   },
   async prints(game, q) {
     await CHECKS.trace(game, q);

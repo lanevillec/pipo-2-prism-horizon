@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
 
 const GLOBALS = new Set(`
-  window document console navigator location localStorage sessionStorage performance globalThis
+  window document console navigator location localStorage sessionStorage caches Response performance globalThis
   Math JSON Object Array Number String Boolean Symbol Set Map WeakMap WeakSet Promise Error TypeError
   RegExp Date Float32Array Float64Array Uint8Array Uint8ClampedArray Uint16Array Uint32Array Int8Array
   Int16Array Int32Array ArrayBuffer parseInt parseFloat isNaN isFinite undefined NaN Infinity
